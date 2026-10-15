@@ -262,29 +262,43 @@ func TestEquipmentOverdue(t *testing.T) {
 	require.Empty(t, found)
 }
 
-func TestLettersNoOwner(t *testing.T) {
+// The Admin only receives from the Secretariat: the two old checks about its letters and actions are gone, and
+// whatever they left behind is cleared the next time the watcher runs.
+func TestRemovedSecretariatChecksAreGoneAndTheirLeftoversCleared(t *testing.T) {
 	db, admin, now := baseTest(t)
-	e := secModel.RegisterEntry{Direction: secModel.DirIn, RefCode: "KSF/IN/2026/0001", Party: "Ministry", Subject: "Permit", Status: secModel.RegReceived,
-		CreatedBy: admin.ID, CreatedAt: now.Add(-30 * time.Hour)}
-	require.NoError(t, db.Create(&e).Error)
-	f := lifecycle(t, db, KindLettersNoOwner, now, "warning",
-		func() { db.Model(&e).Update("with_user_id", 0) },
-		func() { db.Model(&e).Update("with_user_id", admin.ID) })
-	require.Contains(t, f.Why, "KSF/IN/2026/0001")
-	// a fresh letter is not yet a finding
-	db.Model(&e).Updates(map[string]interface{}{"with_user_id": 0, "created_at": now.Add(-2 * time.Hour)})
-	found, _ := detectorFor(t, KindLettersNoOwner).Detect(db, now, DefaultSettings())
-	require.Empty(t, found)
-}
+	for _, d := range Detectors() {
+		require.NotEqual(t, "letters_no_owner", d.Kind)
+		require.NotEqual(t, "actions_no_owner", d.Kind)
+	}
+	for _, c := range CheckCatalog() {
+		require.NotEqual(t, "letters_no_owner", c.Kind)
+		require.NotEqual(t, "actions_no_owner", c.Kind)
+	}
+	// an old open finding, an old heartbeat and an old stored limit from before the removal
+	require.NoError(t, db.Create(&model.Finding{DedupeKey: "letters_no_owner:register:0", Kind: "letters_no_owner", SubjectType: "register", Severity: "warning",
+		Title: "2 letters nobody is dealing with", Why: "x", Status: model.StatusOpen, FirstSeen: now, LastSeen: now, OpenedAt: now, Occurrences: 1}).Error)
+	require.NoError(t, db.Create(&model.JobRun{Name: "detector:actions_no_owner", ExpectedEverySeconds: 60, LastOK: true}).Error)
+	require.NoError(t, db.Create(&model.FindingSetting{Key: "check.letters_no_owner.hours", Value: "48"}).Error)
+	// a letter and an action nobody holds no longer raise anything
+	require.NoError(t, db.Create(&secModel.RegisterEntry{Direction: secModel.DirIn, RefCode: "KSF/IN/2026/0001", Party: "Ministry", Subject: "Permit", Status: secModel.RegReceived,
+		CreatedBy: admin.ID, CreatedAt: now.Add(-30 * time.Hour)}).Error)
+	require.NoError(t, db.Create(&secModel.Action{Text: "Book the hall", Status: secModel.ActionOpen, CreatedBy: admin.ID, CreatedAt: now.Add(-26 * time.Hour)}).Error)
 
-func TestActionsNoOwner(t *testing.T) {
-	db, admin, now := baseTest(t)
-	a := secModel.Action{Text: "Book the hall", Status: secModel.ActionOpen, CreatedBy: admin.ID, CreatedAt: now.Add(-26 * time.Hour)}
-	require.NoError(t, db.Create(&a).Error)
-	f := lifecycle(t, db, KindActionsNoOwner, now, "warning",
-		func() { db.Model(&a).Update("owner_id", 0) },
-		func() { db.Model(&a).Update("owner_id", admin.ID) })
-	require.Contains(t, f.Why, "Book the hall")
+	runAllAt(db, Detectors(), now)
+
+	var n int64
+	db.Model(&model.Finding{}).Where("kind IN ?", []string{"letters_no_owner", "actions_no_owner"}).Count(&n)
+	require.EqualValues(t, 0, n)
+	db.Model(&model.JobRun{}).Where("name LIKE ?", "detector:%no_owner").Count(&n)
+	require.EqualValues(t, 0, n)
+	var all []model.Finding
+	require.NoError(t, db.Find(&all).Error)
+	for _, f := range all {
+		require.NotContains(t, f.Why, "KSF/IN/2026/0001")
+		require.NotContains(t, f.Why, "Book the hall")
+	}
+	_, err := ListChecks(admin)
+	require.NoError(t, err, "a stored limit for a removed check must not matter")
 }
 
 func TestCheckinRefusals(t *testing.T) {

@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { router } from 'expo-router'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { TourTarget } from '../../tutor/TourTarget'
-import { useGetMySecActionsQuery, useGetSecInvitationsQuery, useGetMySecNoticesQuery } from '../../../state/features/apiSlice'
+import { useGetMySecActionsQuery, useGetSecInvitationsQuery, useGetMySecNoticesQuery, useGetMySecSummaryQuery } from '../../../state/features/apiSlice'
 import { InvitationRow, MyActionRow, NoticeRow } from '../../secretariat/components/MyWorkRows'
 import { Banner } from '../../secretariat/components/ui'
 
@@ -21,6 +21,7 @@ export const SecretariatForYouCard: React.FC = () => {
   const actions = useGetMySecActionsQuery(undefined, opts)
   const invites = useGetSecInvitationsQuery(undefined, opts)
   const notices = useGetMySecNoticesQuery(undefined, opts)
+  const summary = useGetMySecSummaryQuery(undefined, opts)
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null)
 
   const open = (actions.data ?? [])
@@ -28,7 +29,8 @@ export const SecretariatForYouCard: React.FC = () => {
     .sort((a, b) => Number(b.overdue) - Number(a.overdue) || (b.days_overdue ?? 0) - (a.days_overdue ?? 0))
   const toAnswer = (invites.data ?? []).filter((m) => m.status === 'planned' && m.my_reply !== 'coming' && m.my_reply !== 'cannot')
   const unread = (notices.data ?? []).filter((n) => !n.read)
-  const total = open.length + toAnswer.length + unread.length
+  const lettersUnread = summary.data?.letters_unread ?? 0
+  const total = open.length + toAnswer.length + unread.length + lettersUnread
 
   if (total === 0 && !msg) return null
 
@@ -59,10 +61,22 @@ export const SecretariatForYouCard: React.FC = () => {
       {toAnswer.slice(0, SHOW).map((m) => <InvitationRow key={m.id} m={m} onMessage={(t, bad) => setMsg({ text: t, bad: !!bad })} />)}
       {more(toAnswer.length)}
 
+      {lettersUnread > 0 && (
+        <TouchableOpacity style={styles.letters} onPress={() => router.push('/(app)/secMyLetters' as any)} accessibilityRole="button" accessibilityLabel={`${lettersUnread} new letters. Open Letters for me`}>
+          <Ionicons name="mail-unread" size={20} color={theme.colors.primary} />
+          <Text style={styles.lettersText}>{lettersUnread} new {lettersUnread === 1 ? 'letter' : 'letters'}</Text>
+          <Ionicons name="chevron-forward" size={18} color={theme.colors.textSecondary} />
+        </TouchableOpacity>
+      )}
+
       {unread.length > 0 && <Text style={styles.group}>New notices · {unread.length}</Text>}
       {unread.slice(0, SHOW).map((n) => <NoticeRow key={n.id} n={n} />)}
       {more(unread.length)}
 
+      <TouchableOpacity style={styles.library} onPress={() => router.push('/(app)/secMyLetters' as any)} accessibilityRole="button" accessibilityLabel="Open Letters for me">
+        <Ionicons name="mail-outline" size={18} color={theme.colors.primary} />
+        <Text style={styles.libraryText}>Letters for me</Text>
+      </TouchableOpacity>
       <TouchableOpacity style={styles.library} onPress={() => router.push('/(app)/secLibrary' as any)} accessibilityRole="button" accessibilityLabel="Open the Library">
         <Ionicons name="library-outline" size={18} color={theme.colors.primary} />
         <Text style={styles.libraryText}>Open the Library</Text>
@@ -80,7 +94,9 @@ const createStyles = (theme: any) => StyleSheet.create({
   sub: { fontSize: 12, color: theme.colors.textSecondary },
   group: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: theme.colors.textSecondary, textTransform: 'uppercase' },
   more: { fontSize: 13, fontWeight: '800', color: theme.colors.primary, textAlign: 'right' },
-  library: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
+  letters: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.primary, paddingHorizontal: 12 },
+  lettersText: { flex: 1, fontSize: 14, fontWeight: '800', color: theme.colors.text },
+  library: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, minHeight: 44 },
   libraryText: { fontSize: 14, fontWeight: '800', color: theme.colors.primary },
 })
 

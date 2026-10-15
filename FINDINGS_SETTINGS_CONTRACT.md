@@ -17,7 +17,7 @@ and it opens nothing new. Turning it back on lets it open normally again (a retu
 All limits are whole numbers.
 
 ### GET /findings/checks
-`data = { "checks": [CheckState x 13], "count": 13 }`
+`data = { "checks": [CheckState x 11], "count": 11 }`
 
 CheckState:
 ```json
@@ -67,8 +67,6 @@ No body. Puts the check back to its standard limits and switches it on. `data` =
 | incident_stale | Incident not updated for hours | hours | hours | 6 | 1 | 168 |
 | | | moderate_factor | times | 2 | 1 | 20 |
 | equipment_overdue | Equipment overdue | (none) | | | | |
-| letters_no_owner | Letters nobody holds | hours | hours | 24 | 1 | 168 |
-| actions_no_owner | Actions nobody owns | hours | hours | 24 | 1 | 168 |
 | checkin_refusals | Repeated refused check-ins | warn_count | count | 3 | 1 | 50 |
 | | | critical_count (>= warn_count) | count | 6 | 1 | 100 |
 | routine_unanswered | Routine check not answered | hours | hours | 6 | 1 | 168 |
@@ -99,8 +97,8 @@ Read-only, worked out when asked (never mutates). `data`:
       "gideon": "", "roster_count": 0, "needs": "no Gideon yet and nobody on the roster yet" }
   ],
   "overdue": {
-    "equipment_holders": 1, "secretariat_actions": 1, "letters_waiting": 1, "routine_unanswered": 0,
-    "lines": [ "1 person or operation holds equipment that should already be back.", "1 action is past its due date.", "1 letter is still waiting for a reply after the reply date." ]
+    "equipment_holders": 1, "routine_unanswered": 0,
+    "lines": [ "1 person or operation holds equipment that should already be back." ]
   },
   "yesterday": { "incidents": 1, "critical_incidents": 1, "check_ins": 12, "refused_check_ins": 1 },
   "lines": [ "Good morning.", "3 problems are open: 1 critical, 2 warning.", "Most important: Incident INC-7 has nobody assigned.",
@@ -112,8 +110,7 @@ Read-only, worked out when asked (never mutates). `data`:
 - `problems` counts open + acknowledged findings; `top` is up to 3, most important first (`[]` when none).
 - `starting_today` = operations whose event date is today (Nigerian time) with status `scheduled` or `active`, plus operations that started
   earlier and are still running; ordered by `start_time`. `needs` is "" when nothing is missing; `gideon` is "" when there is none.
-- `overdue`: `equipment_holders` = people or operations holding equipment past its due date; `secretariat_actions` = open actions past their
-  due date; `letters_waiting` = incoming letters past their reply date and not answered/closed; `routine_unanswered` = routine-check requests
+- `overdue`: `equipment_holders` = people or operations holding equipment past its due date; `routine_unanswered` = routine-check requests
   on running operations unanswered longer than the configured hours. `lines` is `[]` when nothing is overdue.
 - `yesterday` = Nigerian yesterday (check-ins = accepted ones; refused = recorded refused attempts).
 - `lines` = the whole summary as 2 to 10 short sentences, starting with "Good morning." ("Good afternoon." / "Good evening." later in the
@@ -149,3 +146,5 @@ inside `safego`. The heartbeat is unchanged.
 ### Moderate incidents (incident_unassigned, incident_stale)
 Serious (critical, or the older "high") incidents use the limits as before. A MODERATE incident is judged against the same
 limits multiplied by `moderate_factor` (1 = same limits) and its finding is never above `warning`. Minor incidents are never watched.
+
+2026-10-15: the Admin only RECEIVES from the Secretariat, so no Secretariat number is shown to the Admin. The two Secretariat checks (letters nobody holds, actions nobody owns) and the morning counts `secretariat_actions` and `letters_waiting` were removed.

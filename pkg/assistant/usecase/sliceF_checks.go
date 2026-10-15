@@ -89,10 +89,6 @@ func limitSentence(kind string, p findings.ParamInfo, v float64) string {
 			return "counts a check-in as forgotten after " + a
 		case "incident_stale":
 			return "warns after " + a + " without an update"
-		case "letters_no_owner":
-			return "warns after a letter has waited " + a
-		case "actions_no_owner":
-			return "warns after an action has had no owner for " + a
 		case "routine_unanswered":
 			return "warns when a routine check is unanswered after " + a
 		}
@@ -229,8 +225,6 @@ var checkAliases = []aliasSet{
 	aliases("incident_unassigned", `unassigned incidents?`, `incidents? nobody (has )?(taken|picked|assigned)`, `incidents? (is |are )?not assigned`, `incidents? (with )?nobody assigned`, `untaken incidents?`, `incidents? (that )?(nobody|no one)`, `incidents? with ?out (an? )?(owner|team|one)`),
 	aliases("incident_stale", `stale incidents?`, `incidents? not (been )?updated`, `incidents? (with )?no updates?`, `incidents? (that )?(has|have|had) not been updated`, `incident updates?`, `old incidents?`, `incidents? (is |are )?(stale|stuck)`),
 	aliases("equipment_overdue", `equipment`, `radios?`, `vests?`, `gear`, `torch(es)?`, `overdue (items?|kit)`, `things not returned`),
-	aliases("letters_no_owner", `letters? nobody`, `unowned letters?`, `letters? with ?out (an )?owner`, `letters?`, `received letters?`, `mail`),
-	aliases("actions_no_owner", `actions? nobody`, `unowned actions?`, `actions? with ?out (an )?owner`, `meeting actions?`, `actions? (with )?no owner`, `ownerless actions?`, `actions`),
 	aliases("checkin_refusals", `refused check ins?`, `rejected check ins?`, `denied check ins?`, `failed check ins?`, `blocked check ins?`, `check ins? (refusals?|rejections?)`, `refusals?`, `repeated refus\w+`, `check in warnings?`),
 	aliases("routine_unanswered", `routine checks?`, `unanswered routine`, `routine (not answered|unanswered|requests?)`, `routine`),
 	aliases("op_stuck", `stuck operations?`, `operations? (is |are )?stuck`, `operations? (that )?(did not|didnt|has not|hasnt|have not) start(ed)?`, `late starts?`, `(not|never) started`, `still running`, `overrunning`, `overrun`),
@@ -240,7 +234,7 @@ var checkAliases = []aliasSet{
 
 var titleWords = map[string]*regexp.Regexp{}
 
-// matchCheckKind says which of the 13 checks a (tidied) sentence is about, or "" when it names none or more than one.
+// matchCheckKind says which of the 11 checks a (tidied) sentence is about, or "" when it names none or more than one.
 func matchCheckKind(n string) string {
 	best, bestLen, tie := "", 0, false
 	consider := func(kind string, l int) {
@@ -884,7 +878,7 @@ func init() {
 			Pre:      checkSetPre,
 			Fields: []fieldDef{
 				{Key: "check", Kind: model.KindChoice, Prompt: "Which check?", Options: checkChoiceOptions,
-					Why: "There are 13 problem checks, each watching for one kind of trouble. I need to know which one you mean."},
+					Why: "There are 11 problem checks, each watching for one kind of trouble. I need to know which one you mean."},
 				{Key: "what", Kind: model.KindChoice, Prompt: "What should I do with it?", Options: checkWhatOptions,
 					Why: "A check can be switched off or on, one of its limits can be changed, or it can be put back to the standard limits it always had."},
 				{Key: "param", Kind: model.KindChoice, Prompt: "Which limit?", Options: checkParamOptions,

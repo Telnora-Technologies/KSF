@@ -1889,7 +1889,7 @@ export interface SecTemplate { key: string; name: string; kind: 'letter' | 'memo
 export interface SecDocument {
   id: number; created_at: string; updated_at: string; kind: 'letter' | 'memo' | 'circular'; template?: string; ref_code?: string; subject: string; to?: string;
   body: string; audience?: string; status: 'draft' | 'awaiting' | 'sealed' | 'withdrawn'; return_note?: string; withdrawn_reason?: string;
-  operation_id?: number; sealed_at?: string; creator_name: string; missing?: string[]; footer?: string; matter_id?: number;
+  operation_id?: number; sealed_at?: string; creator_name: string; missing?: string[]; footer?: string; matter_id?: number; recipient_count?: number;
 }
 export interface SecDocIn { template?: string; kind?: string; subject?: string; to?: string; body?: string; audience?: string; operation_id?: number; vars?: Record<string, string> }
 export interface SecNotice { id: number; created_at: string; title: string; body: string; audience: string; ref_code?: string; creator_name: string; read: boolean; total?: number; read_count?: number }
@@ -1908,7 +1908,12 @@ export interface SecBrief {
   priorities?: { score: number; kind: string; title: string; why: string; flow?: string }[];
   patterns?: { kind: string; text: string; who?: string; count: number }[];
 }
-export interface SecSummary { open_actions: number; overdue_actions: number; invitations: number; invitations_unanswered: number; unread_notices: number }
+export interface SecSummary { open_actions: number; overdue_actions: number; invitations: number; invitations_unanswered: number; unread_notices: number; letters_unread?: number }
+// "Letters for me": letters, memos and circulars the Secretary sent to this person (any role).
+export interface SecMyLetter { id: number; kind: 'letter' | 'memo' | 'circular'; ref_code: string; subject: string; from: string; sealed_at: string; read: boolean; preview: string }
+export interface SecMyLetterFull extends SecMyLetter { to?: string; body: string; attachments: unknown[] | null }
+export interface SecMyLetters { items: SecMyLetter[]; total: number; unread: number }
+export interface SecAudienceSummary { count: number; label: string; names: string[] }
 export interface SecOperationFile {
   name: string; venue: string; dates: string; times?: string; status: string; gideon?: string;
   roster: { name: string; role: string }[]; attendance: { name: string; days: number; hours: number; first_check_in?: string }[];
@@ -1974,7 +1979,7 @@ export interface MorningSummary {
   date: string; greeting_time_of_day: string;
   problems: { total: number; critical: number; warning: number; info: number; top: Finding[] };
   starting_today: MorningOperation[];
-  overdue: { equipment_holders: number; secretariat_actions: number; letters_waiting: number; routine_unanswered: number; lines: string[] };
+  overdue: { equipment_holders: number; routine_unanswered: number; lines: string[] };
   yesterday: { incidents: number; critical_incidents: number; check_ins: number; refused_check_ins: number };
   lines: string[];
 }

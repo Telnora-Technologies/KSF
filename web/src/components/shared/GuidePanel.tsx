@@ -97,6 +97,7 @@ const GUIDE_PAGES: Record<string, { pages: string[]; notOn?: string[] }> = {
   'sec-my-actions': { pages: ['dashboard'] },
   'sec-my-invitation': { pages: ['dashboard'] },
   'sec-my-notices': { pages: ['dashboard'] },
+  'sec-my-letters': { pages: ['dashboard'] },
   // Inventory (the Guardian's section)
   'inv-issue': { pages: ['items'] },
   'inv-return': { pages: ['items'] },

@@ -9,7 +9,7 @@ func init() {
 		guideTopic{Topic: model.Topic{
 			ID: "admin-checks-settings", Title: "How do I change what the system watches for?", Category: "Admin", Audience: []string{model.AudienceAdmin},
 			Keywords: []string{"problem checks", "turn off a check", "check limits", "limits", "settings", "morning summary", "daily summary", "morning notification", "warn after", "what the system watches", "switch off check"},
-			Intro:    "The system runs 13 problem checks by itself. You can switch any of them off, change how soon they warn you, and choose whether a short summary reaches you every morning.",
+			Intro:    "The system runs 11 problem checks by itself. You can switch any of them off, change how soon they warn you, and choose whether a short summary reaches you every morning.",
 			Steps: []string{
 				"Open “Problems”, then go to the Settings section.",
 				"To switch a check off, use its switch. While it is off the system stops looking for that kind of problem, and problems of that kind that are open now close themselves at the next round (within 5 minutes).",

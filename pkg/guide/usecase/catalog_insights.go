@@ -10,7 +10,7 @@ func init() {
 		Keywords: []string{"chart", "charts", "graph", "trend", "forecast", "predict", "pie chart", "bar chart", "analytics", "statistics", "compare", "why did it go up"},
 		Intro:    "Charts are built from your real records. A forecast is an estimate from past numbers, always labelled as one.",
 		Steps: []string{
-			"Open “Insights” (Analytics Studio) from your home screen. It opens with an overview: check-ins, incidents, attendance by operation, routine checks, refused check-ins and overdue actions.",
+			"Open “Insights” (Analytics Studio) from your home screen. It opens with an overview: check-ins, incidents, attendance by operation, routine checks and refused check-ins.",
 			"Pick what to chart (check-ins, incidents, hours, routine checks and more), the period, how to split it, and the kind of chart: line, area, bar, pie, donut, ranking or table.",
 			"Tick “Predict the next days” for a forecast with a range and a confidence level. Tick “Compare with the previous period” to see this period against the one before.",
 			"Or just ask the Assistant: “show incidents by severity as a pie chart”, “predict check-ins for next week”, “compare check-ins this month with last month”, “top 5 operations by incidents” or “why did incidents go up”.",

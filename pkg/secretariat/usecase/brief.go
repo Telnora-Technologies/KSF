@@ -135,6 +135,8 @@ type MySummary struct {
 	Invitations   int `json:"invitations"`
 	Unanswered    int `json:"invitations_unanswered"`
 	UnreadNotices int `json:"unread_notices"`
+	// LettersUnread: letters, memos and circulars sent to this person and not opened yet (the "Letters for me" list).
+	LettersUnread int `json:"letters_unread"`
 }
 
 func Summary(actor userModel.Users) MySummary {
@@ -156,5 +158,6 @@ func Summary(actor userModel.Users) MySummary {
 	}
 	db.Model(&model.NoticeRecipient{}).Where("user_id = ? AND read_at IS NULL", actor.ID).Count(&n)
 	s.UnreadNotices = int(n)
+	s.LettersUnread = UnreadLetters(actor.ID)
 	return s
 }

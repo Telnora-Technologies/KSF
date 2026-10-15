@@ -479,6 +479,7 @@ export default function AppLayout() {
     secLibrary: { title: 'Library', icon: 'library-outline' },
     secOperationFile: { title: 'Operation file', icon: 'folder-open-outline' },
     secMyWork: { title: 'For you', icon: 'person-circle-outline' },
+    secMyLetters: { title: 'Letters for me', icon: 'mail-unread-outline' },
     secAttendance: { title: 'Attendance', icon: 'checkmark-done-outline' },
     secMatters: { title: 'Matters', icon: 'albums-outline' },
     financeMoneyIn: { title: 'Money in', icon: 'arrow-down-circle-outline' },

@@ -240,7 +240,8 @@ func secretaryIDs(db *gorm.DB) []uint {
 	return ids
 }
 
-// audienceIDs works out who a circular or notice goes to: "all", "role:<name>" or "operation:<id>".
+// audienceIDs works out who a circular, notice, letter or memo goes to: "all", "role:<name>", "operation:<id>" or
+// "user:<id>[,<id>...]" (named people).
 func audienceIDs(db *gorm.DB, audience string) ([]uint, string, error) {
 	audience = strings.TrimSpace(strings.ToLower(audience))
 	var ids []uint
@@ -277,8 +278,28 @@ func audienceIDs(db *gorm.DB, audience string) ([]uint, string, error) {
 			return nil, "", fmt.Errorf("nobody is on %s yet", name)
 		}
 		return ids, "the people on " + name, nil
+	case strings.HasPrefix(audience, "user:"):
+		seen := map[uint]bool{}
+		for _, part := range strings.Split(strings.TrimPrefix(audience, "user:"), ",") {
+			var id uint
+			if _, err := fmt.Sscanf(strings.TrimSpace(part), "%d", &id); err != nil || id == 0 {
+				return nil, "", errors.New("say which people (user:<id>,<id>)")
+			}
+			seen[id] = true
+		}
+		list := make([]uint, 0, len(seen))
+		for id := range seen {
+			list = append(list, id)
+		}
+		sort.Slice(list, func(i, j int) bool { return list[i] < list[j] })
+		db.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND status = ? AND id IN ?`, userModel.USER_STATUS_ACTIVE, list).Scan(&ids)
+		if len(ids) != len(list) {
+			return nil, "", errors.New("one of the people you chose cannot receive letters (not found or not active)")
+		}
+		sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+		return ids, fmt.Sprintf("%d named people", len(ids)), nil
 	}
-	return nil, "", errors.New("the audience must be all, role:<name> or operation:<id>")
+	return nil, "", errors.New("the audience must be all, role:<name>, operation:<id> or user:<id>,<id>")
 }
 
 // canSee: who may open a record with this confidentiality. Named people are given by the caller.

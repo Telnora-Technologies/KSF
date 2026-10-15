@@ -54,8 +54,10 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
       // Secretariat: an action given to the person, a meeting invitation, a notice. "For you" is open to every role.
       return '/(app)/secMyWork';
     case 'sec_document':
-      // A letter waiting for the Admin's approval, or the Secretary's own letter approved/sent back.
-      return canAccessScreen(role, 'secLetters') ? '/(app)/secLetters' : '/(app)/secMyWork';
+      // The Secretary keeps her own Letters screen. Everybody else (the Admin included) is a recipient: the letter opens
+      // in "Letters for me" (secMyLetters is open to every role).
+      if (canAccessScreen(role, 'secLetters')) return '/(app)/secLetters';
+      return referenceId ? `/(app)/secMyLetters?id=${referenceId}` : '/(app)/secMyLetters';
     case 'sec_register':
       // A letter passed to the person (anyone), or a reminder to the Secretary.
       return canAccessScreen(role, 'secRegister') ? '/(app)/secRegister' : '/(app)/secMyWork';

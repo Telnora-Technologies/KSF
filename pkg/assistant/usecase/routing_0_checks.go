@@ -30,7 +30,7 @@ func init() {
 		rule(`\b(is|are)\b.*\b(morning|daily)\b.*\b(summary|notifications?|messages?)\b.*\b(on|off|working|switched|enabled|set)\b`, "adm-checks-list"),
 		rule(`\b(what time|when|which hour)\b.*\b(morning|daily)\b.*\b(summary|notifications?|messages?|briefing)\b`, "adm-checks-list"),
 
-		// ---- one check: put back to standard, turn off / on, change a limit (the sentence must name one of the 13 checks)
+		// ---- one check: put back to standard, turn off / on, change a limit (the sentence must name one of the 11 checks)
 		rule(`\b(reset|put back|set back|go back|revert|restore|back to (standard|normal|default|usual|original)|standard limits?|default limits?)\b`, "adm-check-set").
 			needs(hasCheckKind).veto(`\b(password|pin|device|account|user|phone number)\b|` + askLead),
 		rule(`\b((turn|switch) (it |them )?(off|of|on)|stop|disable|enable|mute|silence|ignore|pause|resume|activate|deactivate|dont|do not|no more|skip|start)\b.*\b(checks?|watching|watch|warning|warnings|warn|alerts?|monitoring|monitor|problems?|reminders?|looking|checking)\b`, "adm-check-set").

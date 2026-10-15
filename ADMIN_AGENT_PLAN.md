@@ -52,8 +52,8 @@ deliberately NOT part of this: the safety is built inside the Assistant, so the 
 - Menu: `adm-`, `sec2-`, `inv2-` flows never appear on the short menu (reached by saying what is wanted).
 
 ### Proactive watching (pkg/findings, merged, NOT deployed; creates tables `findings` and `job_runs`)
-- 13 detectors every 5 min (first run 2 min after start-up): op_no_gideon, op_thin_roster, open_checkin_old,
-  incident_unassigned, incident_stale, equipment_overdue, letters_no_owner, actions_no_owner, checkin_refusals,
+- 11 detectors every 5 min (was 13; letters_no_owner and actions_no_owner removed 2026-10-15) (first run 2 min after start-up): op_no_gideon, op_thin_roster, open_checkin_old,
+  incident_unassigned, incident_stale, equipment_overdue, checkin_refusals,
   routine_unanswered, op_stuck, job_stale, no_push_token_admin. One notification per Admin when a finding opens, one
   escalation after 24 h if a critical one is still unseen. Auto-resolve, reopen, ack/resolve by the Admin, ranking with a
   stated reason. Heartbeats (`job_runs`) written by 9 existing schedulers (Beat lines only). API /api/v1/findings (Admin).
@@ -102,11 +102,11 @@ deliberately NOT part of this: the safety is built inside the Assistant, so the 
   changes something. Admin-only API: GET /findings/checks, PUT /findings/checks/{kind}, POST /findings/checks/{kind}/reset, GET /findings/morning,
   GET/PUT /findings/digest. Contract: FINDINGS_SETTINGS_CONTRACT.md.
 - Morning summary (`Morning`): problems (top 3 with the reason for the order), operations on today (with "no Gideon yet" etc.), overdue items
-  (equipment, Secretariat actions, letters, routine checks), yesterday's numbers. Daily notification to every active Admin: default ON at 07:00
+  (equipment, routine checks; the Secretariat's actions and letters were removed on 2026-10-15), yesterday's numbers. Daily notification to every active Admin: default ON at 07:00
   Nigerian time (hour 4-12, switchable), type `morning_summary`.
 - Assistant: adm-morning, adm-checks-list, adm-check-set, adm-digest-set (+ one extra line in the Admin opening greeting), routing_0_checks.go,
   sentences_checks_test.go (108 sentences), Guide topic admin-checks-settings (82 topics).
-- Web + phone: Problems page/screen got a "Today" section and a "Settings" tab ("What I watch for") with the 13 checks and the daily summary card.
+- Web + phone: Problems page/screen got a "Today" section and a "Settings" tab ("What I watch for") with the 11 checks and the daily summary card.
 - REAL PASS on local MySQL + browser 2026-10-13: tables migrate (the column named `key` works), limits save/refuse plainly, turning a check off
   closes its problems, reset works, morning text correct, the website page shows real data and saving a limit through the page works, Assistant
   flows work (summary, Yes, read-back). NOT tested: the actual morning notification (sends only after 04:00 WAT, test was at ~02:00; check it the
@@ -136,3 +136,6 @@ deliberately NOT part of this: the safety is built inside the Assistant, so the 
 3. "What needs attention and why" + multi-step plans with one confirm; web + phone findings list; guide topics.
 4. Real passes: browser + emulator on a local copy (never create accounts or type passwords on the live system).
 5. Optional last: second lock inside backend functions (only if the owner wants it).
+
+## 2026-10-15 note
+- The Admin only RECEIVES from the Secretariat: every Secretariat-derived number was removed from what the Admin sees (the two Secretariat problem checks, the morning summary counts, four Insights measures, the briefing line about overdue meeting actions, roll calls and the Secretariat audit lines in the Operation record). The Secretary keeps her own equivalents.

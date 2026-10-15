@@ -53,7 +53,7 @@ func TestMorningOnAnEmptyDatabaseSaysNothingNeedsYou(t *testing.T) {
 	}
 	require.Equal(t, []interface{}{}, m["starting_today"])
 	require.Equal(t, []interface{}{}, m["problems"].(map[string]interface{})["top"])
-	for _, k := range []string{"equipment_holders", "secretariat_actions", "letters_waiting", "routine_unanswered", "lines"} {
+	for _, k := range []string{"equipment_holders", "routine_unanswered", "lines"} {
 		require.Contains(t, m["overdue"], k)
 	}
 	for _, k := range []string{"incidents", "critical_incidents", "check_ins", "refused_check_ins"} {
@@ -73,7 +73,7 @@ func TestMorningListsARealisticWorld(t *testing.T) {
 	// an operation on another day is not listed
 	fop(t, db, "Next Week", "scheduled", now.Add(7*24*time.Hour), 0)
 
-	// overdue things
+	// overdue things (the Secretariat rows below must NOT show: the Admin only receives from the Secretariat)
 	require.NoError(t, db.Create(&secModel.Action{Text: "Send the permit", Status: secModel.ActionOpen, OwnerID: admin.ID, DueDate: "2026-10-10", CreatedBy: admin.ID, CreatedAt: now.Add(-100 * time.Hour)}).Error)
 	require.NoError(t, db.Create(&secModel.Action{Text: "Not yet due", Status: secModel.ActionOpen, OwnerID: admin.ID, DueDate: "2026-10-20", CreatedBy: admin.ID, CreatedAt: now.Add(-1 * time.Hour)}).Error)
 	require.NoError(t, db.Create(&secModel.RegisterEntry{Direction: secModel.DirIn, RefCode: "IN/9", Party: "Ministry", Subject: "Permit", Status: secModel.RegWith,
@@ -126,10 +126,8 @@ func TestMorningListsARealisticWorld(t *testing.T) {
 	require.Equal(t, "", lp.Needs)
 
 	require.Equal(t, 1, s.Overdue.EquipmentHolders)
-	require.Equal(t, 1, s.Overdue.SecretariatAction)
-	require.Equal(t, 1, s.Overdue.LettersWaiting)
 	require.Equal(t, 0, s.Overdue.RoutineUnanswered)
-	require.Len(t, s.Overdue.Lines, 3)
+	require.Len(t, s.Overdue.Lines, 1, "overdue Secretariat actions and letters are not shown to the Admin")
 
 	require.Greater(t, s.Problems.Total, 0)
 	require.Greater(t, s.Problems.Critical, 0)
@@ -144,8 +142,9 @@ func TestMorningListsARealisticWorld(t *testing.T) {
 	require.Contains(t, all, "Dawn March at 10:00")
 	require.Contains(t, all, "Dawn March has no Gideon yet and nobody on the roster yet.")
 	require.Contains(t, all, "equipment that should already be back")
-	require.Contains(t, all, "1 action is past its due date")
-	require.Contains(t, all, "1 letter is still waiting for a reply")
+	require.NotContains(t, all, "action is past its due date")
+	require.NotContains(t, all, "action")
+	require.NotContains(t, all, "letter")
 	require.Contains(t, all, "Yesterday: 1 incident (1 critical), 1 check-in, 1 refused check-in.")
 	require.NotContains(t, all, "Nothing needs you today.", "things do need the Admin")
 	require.LessOrEqual(t, len(s.Lines), 10)

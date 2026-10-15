@@ -103,7 +103,7 @@ func TestListOfChecksShowsStateLimitsAndOpenProblems(t *testing.T) {
 	r := send(t, admin, model.Response{}, "which checks are on", "", false)
 	require.Equal(t, "adm-checks-list", r.Flow, said(r))
 	out := said(r)
-	require.Contains(t, out, "There are 13 problem checks: 12 on, 1 off.")
+	require.Contains(t, out, "There are 11 problem checks: 10 on, 1 off.")
 	require.Contains(t, out, "Incident nobody has taken: on, warns after 20 minutes, urgent after 60 minutes,")
 	require.Contains(t, out, "Equipment overdue: OFF (no limits to change).")
 	require.Contains(t, out, "Changed from the standard.")

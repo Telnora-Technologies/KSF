@@ -32,7 +32,7 @@ func secDB(t *testing.T) *gorm.DB {
 		&attModel.Attendance{}, &rcModel.RoutineCheck{}, &incModel.IncidentLocation{}, &incModel.Incident{},
 		&invModel.Location{}, &invModel.Item{}, &invModel.Move{},
 		&model.Counter{}, &model.Meeting{}, &model.MeetingPerson{}, &model.Minute{}, &model.Decision{}, &model.Action{},
-		&model.Document{}, &model.Notice{}, &model.NoticeRecipient{}, &model.RegisterEntry{}, &model.LibraryItem{}, &model.Matter{}, &model.RollCall{}, &model.RollCallEntry{}))
+		&model.Document{}, &model.DocumentRecipient{}, &model.Notice{}, &model.NoticeRecipient{}, &model.RegisterEntry{}, &model.LibraryItem{}, &model.Matter{}, &model.RollCall{}, &model.RollCallEntry{}))
 	database.SetTestDB(db)
 	return db
 }

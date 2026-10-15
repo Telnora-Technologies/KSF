@@ -16,7 +16,6 @@ import (
 	opModel "github.com/ksf-service/pkg/operations/model"
 	rcModel "github.com/ksf-service/pkg/routine_check/model"
 	reModel "github.com/ksf-service/pkg/rule_engine/model"
-	secModel "github.com/ksf-service/pkg/secretariat/model"
 	shModel "github.com/ksf-service/pkg/shifts/model"
 	srModel "github.com/ksf-service/pkg/special_roles/model"
 	trModel "github.com/ksf-service/pkg/transport/model"
@@ -196,37 +195,6 @@ func InventoryRequests(opID uint) ([]invModel.Request, error) {
 	var rows []invModel.Request
 	err := db().Where("operation_id = ?", opID).Order("created_at asc, id asc").Find(&rows).Error
 	return rows, err
-}
-
-func RollCalls(opID uint) ([]secModel.RollCall, error) {
-	var rows []secModel.RollCall
-	err := db().Where("operation_id = ?", opID).Order("created_at asc, id asc").Find(&rows).Error
-	return rows, err
-}
-
-// RollCallCounts returns, per roll call, how many entries carry each status (withdrawn entries are never counted).
-func RollCallCounts(ids []uint) (map[uint]map[string]int, error) {
-	out := map[uint]map[string]int{}
-	type r struct {
-		RollCallID uint
-		Status     string
-		N          int
-	}
-	for _, c := range chunks(ids) {
-		var rows []r
-		err := db().Model(&secModel.RollCallEntry{}).Select("roll_call_id, status, count(*) as n").
-			Where("roll_call_id IN ? AND removed_at IS NULL", c).Group("roll_call_id, status").Scan(&rows).Error
-		if err != nil {
-			return nil, err
-		}
-		for _, x := range rows {
-			if out[x.RollCallID] == nil {
-				out[x.RollCallID] = map[string]int{}
-			}
-			out[x.RollCallID][x.Status] = x.N
-		}
-	}
-	return out, nil
 }
 
 func TransportPrograms(opID uint) ([]trModel.TransportProgram, error) {

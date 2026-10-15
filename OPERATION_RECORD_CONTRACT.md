@@ -76,7 +76,7 @@ Filters are combined with AND.
 - `at` RFC3339 UTC; `at_local` is Nigerian time, format `Mon 2 Jan 2006, 15:04` (day not zero-padded).
 - `person` is `null` when the line is about nobody. `role_labels`: what the person does on THIS operation first (roster role, with `(team lead)` when they lead), then their permanent roles. Plain words; Finance is never listed. Never any phone or email.
 - `severity` / `status` are `null` when the category has none (see below).
-- `ref.type` is one of: `incident`, `routine_check`, `routine_request`, `attendance`, `audit`, `broadcast`, `shift`, `rule_log`, `inventory_move`, `inventory_request`, `roll_call`, `transport_program`, `chat`, `check_attempt`.
+- `ref.type` is one of: `incident`, `routine_check`, `routine_request`, `attendance`, `audit`, `broadcast`, `shift`, `rule_log`, `inventory_move`, `inventory_request`, `transport_program`, `chat`, `check_attempt`.
 
 On the **timeline** `category` is the original category and `kind` is prefixed: `incidents.reported`, `routine_checks.check`, `routine_checks.request`, `attendance.check_in`, `attendance.check_out`, `activity.<kind>`. Category extras are also present on timeline items (where the extra is called `kind`, the timeline's own prefixed `kind` wins).
 
@@ -94,11 +94,11 @@ On the **timeline** `category` is the original category and `kind` is prefixed: 
 `kind` = same as `event`. `severity` and `status` are null. A check-in is "late" when it is more than 15 minutes after the operation's start time on that day (same grace as Daily Analytics); `late_minutes` is then the minutes after the start time, otherwise null (also null when the operation has no start time and for check-outs). `detail` says in words whether it was inside the venue, the address, a fake-location warning, and hours worked on a check-out.
 
 ### activity - extras
-`action` (the audit action or the module's own word), `source` (module in plain words: `Operation`, `Roster`, `Incidents`, `Audit log`, `Broadcasts`, `Shifts`, `Alert rules`, `Equipment`, `Roll calls`, `Transport`, `Chat`, `Check-in`), `description` (full text, same as `detail`).
-Built from: the shared audit log (only lines that name this operation, or an incident code of this operation; Finance and money lines are removed; the export lines of this very feature are hidden), broadcasts addressed to the operation, shifts planned for it, alert-rule firings tied to its incidents or its people while it ran, equipment issued/returned/requested for it, roll calls, linked transport programmes, group chats made for it, and refused check-ins/check-outs.
+`action` (the audit action or the module's own word), `source` (module in plain words: `Operation`, `Roster`, `Incidents`, `Audit log`, `Broadcasts`, `Shifts`, `Alert rules`, `Equipment`, `Transport`, `Chat`, `Check-in`), `description` (full text, same as `detail`).
+Built from: the shared audit log (only lines that name this operation, or an incident code of this operation; Finance and money lines are removed; the export lines of this very feature are hidden), broadcasts addressed to the operation, shifts planned for it, alert-rule firings tied to its incidents or its people while it ran, equipment issued/returned/requested for it, linked transport programmes, group chats made for it, and refused check-ins/check-outs.
 
 `kind` values:
-`operation_change`, `roster_added`, `roster_removed`, `team_lead_set`, `team_lead_removed`, `gideon_removed`, `incident_closed`, `incident_note`, `incident_released`, `incident_reassigned`, `audit_<action>` (any other audit line), `broadcast_sent` (severity `critical` for an emergency broadcast), `shift_scheduled`, `shift_missed`, `rule_triggered`, `equipment_issue`, `equipment_return`, `equipment_lost`, `equipment_writeoff`, `equipment_adjust`, `equipment_undo`, `equipment_requested`, `equipment_request_decided`, `roll_call_taken`, `roll_call_closed`, `transport_program_planned`, `group_chat_opened`, `check_refused`.
+`operation_change`, `roster_added`, `roster_removed`, `team_lead_set`, `team_lead_removed`, `gideon_removed`, `incident_closed`, `incident_note`, `incident_released`, `incident_reassigned`, `audit_<action>` (any other audit line), `broadcast_sent` (severity `critical` for an emergency broadcast), `shift_scheduled`, `shift_missed`, `rule_triggered`, `equipment_issue`, `equipment_return`, `equipment_lost`, `equipment_writeoff`, `equipment_adjust`, `equipment_undo`, `equipment_requested`, `equipment_request_decided`, `transport_program_planned`, `group_chat_opened`, `check_refused`.
 
 (A section that cannot be read is left out and named in `summary.notes`; it never fails the whole answer.)
 
@@ -131,3 +131,5 @@ Response headers: `Content-Type: text/csv; charset=utf-8` or `application/pdf`; 
 - Item `id` is a string (see above); there is no numeric `id`.
 - The person filter list can come from the people in `summary` / earlier results (`person.id`, `person.name`); there is no separate people endpoint.
 - `kind` filter values for the dropdowns: incidents `reported`; routine_checks `check`, `request`; attendance `check_in`, `check_out`; activity the list above; timeline `<category>.<kind>`.
+
+2026-10-15: the Admin only RECEIVES from the Secretariat, so no Secretariat number is shown to the Admin. The "Roll calls" activity source (kinds `roll_call_taken` and `roll_call_closed`) was removed, and the Secretariat's own audit lines (action `secretariat`) are hidden. Every other source stays.

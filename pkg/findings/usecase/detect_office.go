@@ -1,6 +1,6 @@
 package usecase
 
-// Detectors about the store and the paperwork: overdue equipment, letters and actions nobody has, Admins who
+// Detectors about the store and the paperwork: overdue equipment, Admins who
 // cannot be reached by push.
 
 import (
@@ -10,14 +10,11 @@ import (
 	"time"
 
 	invModel "github.com/ksf-service/pkg/inventory/model"
-	secModel "github.com/ksf-service/pkg/secretariat/model"
 	"gorm.io/gorm"
 )
 
 const (
 	KindEquipmentOverdue = "equipment_overdue"
-	KindLettersNoOwner   = "letters_no_owner"
-	KindActionsNoOwner   = "actions_no_owner"
 	KindNoPushTokenAdmin = "no_push_token_admin"
 )
 
@@ -119,75 +116,6 @@ func detectEquipmentOverdue(db *gorm.DB, now time.Time, _ Settings) ([]Detected,
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].SubjectLabel < out[j].SubjectLabel })
 	return out, nil
-}
-
-// detectLettersNoOwner: letters received more than 24 hours ago that nobody is dealing with. One finding.
-func detectLettersNoOwner(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
-	noOwnerAfter := cfg.Dur(KindLettersNoOwner, "hours")
-	var rows []secModel.RegisterEntry
-	if err := db.Where("direction = ? AND status = ? AND with_user_id = 0 AND (withdrawn = '' OR withdrawn IS NULL)", secModel.DirIn, secModel.RegReceived).
-		Order("id").Find(&rows).Error; err != nil {
-		return nil, err
-	}
-	old := []secModel.RegisterEntry{}
-	for _, e := range rows {
-		if now.Sub(e.CreatedAt) > noOwnerAfter {
-			old = append(old, e)
-		}
-	}
-	if len(old) == 0 {
-		return []Detected{}, nil
-	}
-	refs := []string{}
-	oldest := old[0].CreatedAt
-	for i, e := range old {
-		if i < 4 {
-			refs = append(refs, e.RefCode)
-		}
-		if e.CreatedAt.Before(oldest) {
-			oldest = e.CreatedAt
-		}
-	}
-	more := ""
-	if len(old) > 4 {
-		more = fmt.Sprintf(" and %d more", len(old)-4)
-	}
-	return []Detected{{
-		SubjectType: "register", SubjectLabel: "Correspondence register", Severity: "warning",
-		Title:      fmt.Sprintf("%s nobody is dealing with", plural(len(old), "letter", "letters")),
-		Why:        fmt.Sprintf("Letters received more than %s ago that nobody is dealing with: %d (the oldest came %s ago): %s%s.", hoursText(noOwnerAfter), len(old), human(now.Sub(oldest)), strings.Join(refs, ", "), more),
-		Suggestion: "Open the register and hand each letter to the person who should deal with it.",
-	}}, nil
-}
-
-// detectActionsNoOwner: open actions with nobody responsible for more than 24 hours. One finding.
-func detectActionsNoOwner(db *gorm.DB, now time.Time, cfg Settings) ([]Detected, error) {
-	noOwnerAfter := cfg.Dur(KindActionsNoOwner, "hours")
-	var rows []secModel.Action
-	if err := db.Where("status = ? AND owner_id = 0", secModel.ActionOpen).Order("id").Find(&rows).Error; err != nil {
-		return nil, err
-	}
-	old := []secModel.Action{}
-	for _, a := range rows {
-		if now.Sub(a.CreatedAt) > noOwnerAfter {
-			old = append(old, a)
-		}
-	}
-	if len(old) == 0 {
-		return []Detected{}, nil
-	}
-	oldest := old[0].CreatedAt
-	for _, a := range old {
-		if a.CreatedAt.Before(oldest) {
-			oldest = a.CreatedAt
-		}
-	}
-	return []Detected{{
-		SubjectType: "actions", SubjectLabel: "Actions from meetings", Severity: "warning",
-		Title:      fmt.Sprintf("%s with nobody responsible", plural(len(old), "action", "actions")),
-		Why:        fmt.Sprintf("Actions open for more than %s with no owner: %d (the oldest for %s), for example: \"%s\".", hoursText(noOwnerAfter), len(old), human(now.Sub(oldest)), trim(old[0].Text, 80)),
-		Suggestion: "Give each action to someone, or withdraw it if it is not needed.",
-	}}, nil
 }
 
 // detectNoPushTokenAdmin: active Admins whose phone has never registered for notifications, so these findings

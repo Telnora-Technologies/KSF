@@ -9,7 +9,6 @@ import (
 	"github.com/ksf-service/pkg/findings/model"
 	incModel "github.com/ksf-service/pkg/incident/model"
 	rcModel "github.com/ksf-service/pkg/routine_check/model"
-	secModel "github.com/ksf-service/pkg/secretariat/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -33,7 +32,7 @@ func boolp(b bool) *bool { return &b }
 
 func TestCatalogCoversEveryDetectorWithTheOldDefaults(t *testing.T) {
 	cat := CheckCatalog()
-	require.Len(t, cat, 13)
+	require.Len(t, cat, 11)
 	byKind := map[string]CheckInfo{}
 	for _, c := range cat {
 		byKind[c.Kind] = c
@@ -59,8 +58,6 @@ func TestCatalogCoversEveryDetectorWithTheOldDefaults(t *testing.T) {
 		KindIncidentUnassigned: {"minutes_warning": 15, "minutes_critical": 60, "moderate_factor": 2},
 		KindIncidentStale:      {"hours": 6, "moderate_factor": 2},
 		KindEquipmentOverdue:   {},
-		KindLettersNoOwner:     {"hours": 24},
-		KindActionsNoOwner:     {"hours": 24},
 		KindCheckinRefusals:    {"warn_count": 3, "critical_count": 6},
 		KindRoutineUnanswered:  {"hours": 6},
 		KindOpStuck:            {"hours_after_end": 12, "minutes_late_start": 30},
@@ -83,7 +80,7 @@ func TestListChecksShowsDefaultsAndOpenCounts(t *testing.T) {
 	round(t, db, KindOpNoGideon, now)
 	list, err := ListChecks(admin)
 	require.NoError(t, err)
-	require.Len(t, list, 13)
+	require.Len(t, list, 11)
 	var got CheckState
 	for _, c := range list {
 		require.True(t, c.Enabled)
@@ -140,24 +137,6 @@ func TestEveryDetectorHonoursItsChangedLimit(t *testing.T) {
 	require.Len(t, detect(t, db, KindIncidentStale, now), 1)
 	params(t, admin, KindIncidentStale, map[string]float64{"hours": 12})
 	require.Empty(t, detect(t, db, KindIncidentStale, now))
-
-	// letters_no_owner: the wording follows the limit
-	require.NoError(t, db.Create(&secModel.RegisterEntry{Direction: secModel.DirIn, RefCode: "IN/1", Party: "P", Subject: "S", Status: secModel.RegReceived,
-		CreatedBy: admin.ID, CreatedAt: now.Add(-30 * time.Hour)}).Error)
-	found := detect(t, db, KindLettersNoOwner, now)
-	require.Len(t, found, 1)
-	require.Contains(t, found[0].Why, "more than 24 hours ago")
-	params(t, admin, KindLettersNoOwner, map[string]float64{"hours": 48})
-	require.Empty(t, detect(t, db, KindLettersNoOwner, now))
-	params(t, admin, KindLettersNoOwner, map[string]float64{"hours": 12})
-	found = detect(t, db, KindLettersNoOwner, now)
-	require.Contains(t, found[0].Why, "more than 12 hours ago")
-
-	// actions_no_owner
-	require.NoError(t, db.Create(&secModel.Action{Text: "Book the hall", Status: secModel.ActionOpen, CreatedBy: admin.ID, CreatedAt: now.Add(-26 * time.Hour)}).Error)
-	require.Len(t, detect(t, db, KindActionsNoOwner, now), 1)
-	params(t, admin, KindActionsNoOwner, map[string]float64{"hours": 30})
-	require.Empty(t, detect(t, db, KindActionsNoOwner, now))
 
 	// routine_unanswered
 	rop := fop(t, db, "Day Shift", "active", now.Add(-10*time.Hour), 9)
@@ -327,18 +306,17 @@ func TestSettingsAreAdminOnly(t *testing.T) {
 
 func TestResetCheckAndSettingsDoNotLeakBetweenKinds(t *testing.T) {
 	db, admin, _ := baseTest(t)
-	params(t, admin, KindLettersNoOwner, map[string]float64{"hours": 48})
-	params(t, admin, KindActionsNoOwner, map[string]float64{"hours": 72})
+	params(t, admin, KindOpenCheckinOld, map[string]float64{"hours": 48})
+	params(t, admin, KindRoutineUnanswered, map[string]float64{"hours": 72})
 	_, err := SetCheck(admin, KindOpStuck, boolp(false), map[string]float64{"hours_after_end": 20})
 	require.NoError(t, err)
 	cfg := LoadSettings(db)
-	require.Equal(t, 48.0, cfg.Num(KindLettersNoOwner, "hours"))
-	require.Equal(t, 72.0, cfg.Num(KindActionsNoOwner, "hours"))
-	require.Equal(t, 24.0, cfg.Num(KindOpenCheckinOld, "hours"), "untouched kinds keep the standard")
+	require.Equal(t, 48.0, cfg.Num(KindOpenCheckinOld, "hours"))
+	require.Equal(t, 72.0, cfg.Num(KindRoutineUnanswered, "hours"))
+	require.Equal(t, 24.0, cfg.Num(KindOpNoGideon, "hours_ahead"), "untouched kinds keep the standard")
 	require.Equal(t, 6.0, cfg.Num(KindIncidentStale, "hours"))
-	require.Equal(t, 6.0, cfg.Num(KindRoutineUnanswered, "hours"))
 	require.False(t, cfg.Enabled(KindOpStuck))
-	require.True(t, cfg.Enabled(KindLettersNoOwner))
+	require.True(t, cfg.Enabled(KindOpenCheckinOld))
 
 	st, err := ResetCheck(admin, KindOpStuck)
 	require.NoError(t, err)
@@ -346,13 +324,13 @@ func TestResetCheckAndSettingsDoNotLeakBetweenKinds(t *testing.T) {
 	require.False(t, st.Customised)
 	require.Equal(t, 12.0, st.Values["hours_after_end"])
 	cfg = LoadSettings(db)
-	require.Equal(t, 48.0, cfg.Num(KindLettersNoOwner, "hours"), "reset touches only its own check")
+	require.Equal(t, 48.0, cfg.Num(KindOpenCheckinOld, "hours"), "reset touches only its own check")
 	_, err = ResetCheck(admin, "nope")
 	require.ErrorContains(t, err, "I do not know")
 	// resetting a check that was never changed is fine and changes nothing
-	_, err = ResetCheck(admin, KindActionsNoOwner)
+	_, err = ResetCheck(admin, KindIncidentStale)
 	require.NoError(t, err)
-	require.Equal(t, 24.0, LoadSettings(db).Num(KindActionsNoOwner, "hours"))
+	require.Equal(t, 6.0, LoadSettings(db).Num(KindIncidentStale, "hours"))
 }
 
 func TestSettingChangesAreAudited(t *testing.T) {
@@ -380,10 +358,10 @@ func TestSettingChangesAreAudited(t *testing.T) {
 func TestUnknownStoredValuesFallBackToTheDefault(t *testing.T) {
 	db, _, _ := baseTest(t)
 	require.NoError(t, db.Create(&model.FindingSetting{Key: "check.incident_stale.hours", Value: "banana"}).Error)
-	require.NoError(t, db.Create(&model.FindingSetting{Key: "check.letters_no_owner.hours", Value: "99999"}).Error)
+	require.NoError(t, db.Create(&model.FindingSetting{Key: "check.open_checkin_old.hours", Value: "99999"}).Error)
 	cfg := LoadSettings(db)
 	require.Equal(t, 6.0, cfg.Num(KindIncidentStale, "hours"))
-	require.Equal(t, 24.0, cfg.Num(KindLettersNoOwner, "hours"))
+	require.Equal(t, 24.0, cfg.Num(KindOpenCheckinOld, "hours"))
 	require.Equal(t, 0.0, cfg.Num("unknown", "x"))
 }
 

@@ -3,6 +3,8 @@
 Admin only. Rule-based statistics (no AI): sums, averages, linear trend, weekday pattern, simple forecasts with a range. Every forecast is labelled
 as an estimate. All numbers come from the real tables; nothing is invented. Times are Nigerian time.
 
+2026-10-15: the Admin only RECEIVES from the Secretariat, so no Secretariat number is shown to the Admin. The metrics `actions` (Secretariat actions created), `overdue_actions`, `letters` (letters sealed) and `rollcalls` (roll-call attendance) were removed. They are not in `GET /metrics`, a chart request for them is refused, and the overview has 5 charts (check-ins, incidents, attendance rate, routine checks, refused check-ins). The Assistant answers a request for them with "I do not have that measure" and offers the real ones.
+
 ## Endpoints (Admin only, `/api/v1/insights`)
 - `GET  /metrics`  -> `[{ id, title, description, groups: string[], chart_types: string[], supports_forecast: boolean, default_type: string }]`
 - `POST /chart`    -> body = Query below, answer = Chart below (envelope `{success, data, message}` like every other endpoint)

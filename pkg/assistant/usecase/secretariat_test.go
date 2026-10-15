@@ -103,10 +103,11 @@ func TestDeskOpeningForTheSecretaryAndPersonalLinesForEveryone(t *testing.T) {
 		}
 	}
 	require.True(t, found)
-	// the Admin is told in the briefing
+	// the Admin only receives from the Secretariat: an overdue meeting action is NOT in the Admin's briefing
 	r, err = Message(w.admin, model.Request{})
 	require.NoError(t, err)
-	require.Contains(t, said(r), "overdue")
+	require.NotContains(t, said(r), "overdue")
+	require.NotContains(t, said(r), "given out in meetings")
 }
 
 func TestAskTheRecordsFromTheAssistant(t *testing.T) {

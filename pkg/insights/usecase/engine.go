@@ -238,8 +238,6 @@ func build(q model.Query) (model.Chart, error) {
 	switch m.Special {
 	case "attendance_rate":
 		c = buildAttendanceRate(db, m, q, cur)
-	case "overdue_actions":
-		c = buildOverdue(db, m, q)
 	default:
 		t := q.Type
 		if t == "" || t == model.TypeAuto {
@@ -737,86 +735,6 @@ func buildAttendanceRate(db *gorm.DB, m *metricDef, q model.Query, cur window) m
 	return c
 }
 
-func buildOverdue(db *gorm.DB, m *metricDef, q model.Query) model.Chart {
-	c := model.Chart{ID: "overdue-actions", Title: m.Title, Subtitle: "Open actions past their date, as of today", Type: model.TypeHBar, Unit: "actions", Insights: []string{}}
-	if q.Type == model.TypeTable || q.Type == model.TypeBar || q.Type == model.TypePie || q.Type == model.TypeDonut {
-		c.Type = q.Type
-	}
-	if !has(db, "sec_actions") {
-		return c
-	}
-	var rows []struct {
-		Owner string
-		N     int
-		Worst int
-	}
-	today := dayStart(time.Now()).Format("2006-01-02")
-	var acts []struct {
-		OwnerID   uint
-		OwnerText string
-		DueDate   string
-	}
-	db.Raw(`SELECT owner_id, owner_text, due_date FROM sec_actions WHERE status = 'open' AND due_date <> '' AND due_date < ?`, today).Scan(&acts)
-	by := map[string]*struct{ n, worst int }{}
-	for _, a := range acts {
-		name := strings.TrimSpace(a.OwnerText)
-		if a.OwnerID != 0 {
-			var u struct{ Firstname, Lastname string }
-			db.Raw(`SELECT firstname, lastname FROM users WHERE id = ?`, a.OwnerID).Scan(&u)
-			name = strings.TrimSpace(u.Firstname + " " + u.Lastname)
-		}
-		if name == "" {
-			name = "Nobody yet"
-		}
-		d1, _ := time.Parse("2006-01-02", a.DueDate)
-		d2, _ := time.Parse("2006-01-02", today)
-		late := int(d2.Sub(d1).Hours() / 24)
-		if by[name] == nil {
-			by[name] = &struct{ n, worst int }{}
-		}
-		by[name].n++
-		if late > by[name].worst {
-			by[name].worst = late
-		}
-	}
-	_ = rows
-	type kv struct {
-		k     string
-		n     int
-		worst int
-	}
-	var list []kv
-	for k, v := range by {
-		list = append(list, kv{k, v.n, v.worst})
-	}
-	sort.Slice(list, func(i, j int) bool {
-		if list[i].n != list[j].n {
-			return list[i].n > list[j].n
-		}
-		return list[i].worst > list[j].worst
-	})
-	s := model.Series{Name: "Overdue actions"}
-	total := 0
-	for _, x := range list {
-		s.Points = append(s.Points, model.Point{Label: x.k, Value: float64(x.n), Note: fmt.Sprintf("longest %d day(s) late", x.worst)})
-		total += x.n
-	}
-	c.Series = []model.Series{s}
-	if c.Type == model.TypeTable {
-		c.Columns = []string{"Owner", "Overdue", "Longest late (days)"}
-		for _, x := range list {
-			c.Rows = append(c.Rows, []string{x.k, fmt.Sprint(x.n), fmt.Sprint(x.worst)})
-		}
-	}
-	if total == 0 {
-		c.Insights = append(c.Insights, "No open action is past its date.")
-		return c
-	}
-	c.Stats = append(c.Stats, model.Stat{Label: "Overdue", Value: fmt.Sprint(total), Tone: "bad"})
-	c.Insights = append(c.Insights, fmt.Sprintf("%d action(s) are overdue; %s holds the most (%d).", total, list[0].k, list[0].n))
-	return c
-}
-
 // ---------------------------------------------------------------- why did it change (drivers)
 
 // Drivers shows which groups account for a change against the period before, e.g. which operations explain a rise
@@ -930,7 +848,6 @@ func Overview(actor userModel.Users, period string) ([]model.Chart, error) {
 		{Metric: "attendance_rate", Period: period},
 		{Metric: "routine_checks", Period: period, Type: "bar", GroupBy: "status"},
 		{Metric: "refused_checkins", Period: period, Type: "pie", GroupBy: "reason"},
-		{Metric: "overdue_actions", Period: period},
 	}
 	out := make([]model.Chart, len(queries))
 	errs := make([]error, len(queries))

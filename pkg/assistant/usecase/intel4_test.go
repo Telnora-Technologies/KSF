@@ -104,7 +104,7 @@ func TestTheAdminAsksForChartsInEverydayWords(t *testing.T) {
 	// the overview
 	r = say(t, w.admin, "give me the analytics overview")
 	require.Equal(t, "ins-overview", r.Flow, said(r))
-	require.Len(t, r.Charts, 6)
+	require.Len(t, r.Charts, 5)
 }
 
 func TestOnlyTheAdminGetsAnalyticsFromTheAssistant(t *testing.T) {
@@ -122,4 +122,26 @@ func TestOnlyTheAdminGetsAnalyticsFromTheAssistant(t *testing.T) {
 	// the endpoint itself refuses too
 	_, err := insUsecase.Overview(w.sec, "30d")
 	require.Error(t, err)
+}
+
+// The Admin only receives from the Secretariat: asking for its numbers gets a plain "I do not have that measure",
+// never a neighbouring chart (for example meeting attendance must not turn into check-in turnout).
+func TestTheAdminCannotChartTheSecretariatsNumbers(t *testing.T) {
+	w := newSecAsstWorld(t)
+	insUsecase.ClearCache()
+	// Some of these are caught first by the Secretariat wall (a refusal), the rest reach the chart task: none ever
+	// draws a chart, and the ones that reach it say plainly that the measure does not exist.
+	for _, ask := range []string{"show a chart of letters sealed", "show a chart of roll call attendance", "draw a graph of attendance at meetings",
+		"show a chart of actions created", "pie chart of overdue actions", "show the trend of secretariat actions"} {
+		r := say(t, w.admin, ask)
+		require.Empty(t, r.Charts, ask+": "+said(r))
+		if r.Flow == "ins-chart" {
+			require.Contains(t, said(r), "I do not have that measure", ask)
+		}
+	}
+	r := say(t, w.admin, "draw a graph of attendance at meetings")
+	require.Equal(t, "ins-chart", r.Flow, said(r))
+	require.Contains(t, said(r), "I do not have that measure")
+	require.Equal(t, "", detectMetric("letters sealed this month"))
+	require.Equal(t, "checkins", detectMetric("check ins this month"))
 }

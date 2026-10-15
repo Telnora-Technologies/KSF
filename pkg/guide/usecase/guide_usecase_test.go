@@ -204,7 +204,7 @@ func TestEveryGuideIsWellFormed(t *testing.T) {
 			require.NotEmpty(t, g.RouteLabel, g.ID)
 		}
 	}
-	require.Len(t, catalog, 96, "48 guides before Inventory, 13 for Inventory, 19 for the Secretariat (one added for announcements, one for what the Admin receives, the approval guide removed), 1 for the Admin analytics, 2 for the Admin problems and agent, 1 for the check settings, 1 for the step-by-step lessons, 11 for Finance (Finance holders only)")
+	require.Len(t, catalog, 97, "48 guides before Inventory, 13 for Inventory, 20 for the Secretariat (one added for announcements, one for what the Admin receives, one for the letters sent to me, the approval guide removed), 1 for the Admin analytics, 2 for the Admin problems and agent, 1 for the check settings, 1 for the step-by-step lessons, 11 for Finance (Finance holders only)")
 }
 
 func TestSearchFindsTheRightGuide(t *testing.T) {

@@ -109,8 +109,6 @@ export interface ApiMorningSummary {
   starting_today: ApiMorningOperation[];
   overdue: {
     equipment_holders: number;
-    secretariat_actions: number;
-    letters_waiting: number;
     routine_unanswered: number;
     lines: string[];
   };
@@ -158,8 +156,6 @@ export const FINDING_KIND_LABELS: Record<string, string> = {
   incident_unassigned: 'Incident nobody has taken',
   incident_stale: 'Incident not updated for hours',
   equipment_overdue: 'Equipment overdue',
-  letters_no_owner: 'Letters nobody holds',
-  actions_no_owner: 'Actions nobody owns',
   checkin_refusals: 'Repeated refused check-ins',
   routine_unanswered: 'Routine check not answered',
   op_stuck: 'Operation stuck',

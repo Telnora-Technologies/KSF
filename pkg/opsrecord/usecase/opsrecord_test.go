@@ -370,3 +370,27 @@ func TestItemShape(t *testing.T) {
 	bobIn, _ := List(w.admin, w.opA.ID, "attendance", q("kind", "check_in", "person_id", fmt.Sprint(w.bob.ID)))
 	require.Equal(t, 60, bobIn.Items[0]["late_minutes"])
 }
+
+// The Admin only receives from the Secretariat: its roll calls and its audit trail never appear in the Admin's
+// Operation record, while every other activity source stays.
+func TestSecretariatRollCallsAndTrailAreNotInTheAdminsRecord(t *testing.T) {
+	w := newWorld(t)
+	seedBoth(t, w)
+	require.NoError(t, w.db.Create(&secModel.RollCall{Kind: "operation", Title: "Morning roll call", OperationID: w.opA.ID, Day: "2026-10-14", Status: "closed", TakenBy: w.ada.ID}).Error)
+	w.audit(t, w.ada.ID, "secretariat", `started a roll call for "Jericho March"`, wat(0, 8, 0))
+	p, err := List(w.admin, w.opA.ID, "activity", q())
+	require.NoError(t, err)
+	require.Greater(t, p.Total, 0, "the other activity stays")
+	for _, it := range p.Items {
+		text := fmt.Sprint(it)
+		require.NotContains(t, text, "Morning roll call")
+		require.NotContains(t, text, "roll_call")
+		require.NotContains(t, text, "Roll call")
+		require.NotContains(t, text, "started a roll call")
+	}
+	p, err = List(w.admin, w.opA.ID, "timeline", q())
+	require.NoError(t, err)
+	for _, it := range p.Items {
+		require.NotContains(t, fmt.Sprint(it), "roll call")
+	}
+}

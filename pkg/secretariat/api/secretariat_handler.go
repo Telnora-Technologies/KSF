@@ -453,6 +453,65 @@ func MyNotices(w http.ResponseWriter, r *http.Request) {
 	ok(w, v, "Your notices")
 }
 
+// ---- "Letters for me": open to every signed-in person; only what was addressed to the caller is ever returned.
+
+func notFoundLetter(w http.ResponseWriter) {
+	req.SendSuccessResponse(w, false, nil, usecase.NotFoundLetter, http.StatusNotFound)
+}
+
+func MyLetters(w http.ResponseWriter, r *http.Request) {
+	me := req.GetLoggedInUser(r)
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	unreadOnly := r.URL.Query().Get("unread") == "1" || r.URL.Query().Get("unread") == "true"
+	items, total, err := usecase.MyLetters(me, unreadOnly, page, limit)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, map[string]interface{}{"items": items, "total": total, "unread": usecase.UnreadLetters(me.ID)}, "Letters for you")
+}
+
+func GetMyLetter(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	if !good {
+		return
+	}
+	v, err := usecase.GetMyLetter(req.GetLoggedInUser(r), id)
+	if err != nil {
+		notFoundLetter(w)
+		return
+	}
+	ok(w, v, "Letter")
+}
+
+func MarkLetterRead(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(w, r)
+	if !good {
+		return
+	}
+	if err := usecase.MarkLetterRead(req.GetLoggedInUser(r), id); err != nil {
+		notFoundLetter(w)
+		return
+	}
+	ok(w, nil, "Marked as read")
+}
+
+func AudiencePreview(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Audience string `json:"audience"`
+	}
+	if !body(w, r, &b) {
+		return
+	}
+	v, err := usecase.AudiencePreview(req.GetLoggedInUser(r), b.Audience)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Who it reaches")
+}
+
 func MarkNoticeRead(w http.ResponseWriter, r *http.Request) {
 	id, good := idParam(w, r)
 	if !good {
@@ -1031,6 +1090,7 @@ func Router(router *mux.Router) {
 	g.HandleFunc("/documents/{id:[0-9]+}/approve", ApproveDocument).Methods("POST")
 	g.HandleFunc("/documents/{id:[0-9]+}/return", ReturnDocument).Methods("POST")
 	g.HandleFunc("/documents/{id:[0-9]+}/withdraw", WithdrawDocument).Methods("POST")
+	g.HandleFunc("/audience/preview", AudiencePreview).Methods("POST")
 	g.HandleFunc("/notices", SendNotice).Methods("POST")
 	g.HandleFunc("/notices", ListNotices).Methods("GET")
 	g.HandleFunc("/notices/{id:[0-9]+}/readers", NoticeReaders).Methods("GET")
@@ -1052,6 +1112,9 @@ func Router(router *mux.Router) {
 	open.HandleFunc("/my/actions", MyActions).Methods("GET")
 	open.HandleFunc("/my/invitations", MyInvitations).Methods("GET")
 	open.HandleFunc("/my/notices", MyNotices).Methods("GET")
+	open.HandleFunc("/my/letters", MyLetters).Methods("GET")
+	open.HandleFunc("/my/letters/{id:[0-9]+}", GetMyLetter).Methods("GET")
+	open.HandleFunc("/my/letters/{id:[0-9]+}/read", MarkLetterRead).Methods("POST")
 	open.HandleFunc("/actions/{id:[0-9]+}/done", MarkDone).Methods("POST")
 	open.HandleFunc("/meetings/{id:[0-9]+}", GetMeeting).Methods("GET")
 	open.HandleFunc("/meetings/{id:[0-9]+}/reply", Reply).Methods("POST")

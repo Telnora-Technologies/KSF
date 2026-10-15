@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { View, Text, Alert } from 'react-native'
 import {
-  useGetSecDocumentQuery, useUpdateSecDocumentMutation, useSubmitSecDocumentMutation, useWithdrawSecDocumentMutation,
+  useGetSecDocumentQuery, useUpdateSecDocumentMutation, useSubmitSecDocumentMutation, useWithdrawSecDocumentMutation, usePreviewSecAudienceMutation,
 } from '../../../state/features/apiSlice'
 import type { SecDocument } from '../../../types'
-import { audienceWords } from './AudiencePicker'
+import { audienceWords, DeliverPicker } from './AudiencePicker'
 import { Btn, Field, Loading, ReasonSheet, Sheet, useSecRole, useSecStyles } from './ui'
 import { errText, fmtDateTimeLong, shareText } from '../utils'
 import { TourModalScope, TourTarget } from '../../tutor/TourTarget'
@@ -47,16 +47,19 @@ export const LetterSheet: React.FC<{ id: number; onClose: () => void; onMessage:
   const [update, { isLoading: saving }] = useUpdateSecDocumentMutation()
   const [submit, { isLoading: submitting }] = useSubmitSecDocumentMutation()
   const [withdraw, { isLoading: withdrawing }] = useWithdrawSecDocumentMutation()
+  const [preview] = usePreviewSecAudienceMutation()
   const [to, setTo] = useState('')
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
+  const [deliver, setDeliver] = useState('') // who in KSF receives a letter or memo in the app (empty = nobody)
   const [ask, setAsk] = useState<null | 'withdraw'>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => { if (d) { setTo(d.to ?? ''); setSubject(d.subject); setBody(d.body) } }, [d?.id, d?.updated_at])
+  useEffect(() => { if (d) { setTo(d.to ?? ''); setSubject(d.subject); setBody(d.body); setDeliver(d.kind === 'circular' ? '' : d.audience ?? '') } }, [d?.id, d?.updated_at])
 
   const finish = (text: string, bad = false) => { onMessage(text, bad); onClose() }
-  const save = async () => update({ id, to, subject, body }).unwrap()
+  // a letter or memo: 'none' takes the people in KSF off again (a circular keeps its own audience)
+  const save = async () => update({ id, to, subject, body, ...(d && d.kind !== 'circular' ? { audience: deliver && deliver !== 'user:' ? deliver : 'none' } : {}) }).unwrap()
 
   if (isLoading || !d) return <Sheet title="Letter" onClose={onClose}><Loading /></Sheet>
 
@@ -80,10 +83,18 @@ export const LetterSheet: React.FC<{ id: number; onClose: () => void; onMessage:
       finish(r.message)
     } catch (e) { setError(errText(e)) }
   }
-  const send = () => {
+  const send = async () => {
+    setError(null)
+    let who = ''
+    if (d.kind !== 'circular' && deliver && deliver !== 'user:') {
+      try {
+        const p = await preview(deliver).unwrap()
+        who = p.count === 0 ? '' : p.count <= 2 ? p.names.slice(0, p.count).join(' and ') : `${p.names[0]} and ${p.count - 1} others`
+      } catch (e) { setError(errText(e)); return }
+    }
     Alert.alert(
       'Send now?',
-      'Send this letter now? It will be numbered KSF-... and cannot be changed after sending.',
+      `Send this letter now${who ? ` to ${who}` : ''}? It will be numbered KSF-... and cannot be changed after sending.`,
       [{ text: 'Cancel', style: 'cancel' }, { text: 'Send', onPress: doSend }],
     )
   }
@@ -102,7 +113,12 @@ export const LetterSheet: React.FC<{ id: number; onClose: () => void; onMessage:
           <Field label="Subject" value={subject} onChangeText={setSubject} />
           <Field label="The words" value={body} onChangeText={setBody} multiline style={{ minHeight: 200 }} />
           {stillBlank ? <Text style={[s.hint, { color: theme.colors.warning, fontWeight: '800' }]}>Some blanks are still in square brackets, like [name]. Fill them in before sending.</Text> : null}
-          {d.kind === 'circular' ? <Text style={s.meta}>Goes to: {audienceWords(d.audience)}</Text> : null}
+          {d.kind === 'circular' ? <Text style={s.meta}>Goes to: {audienceWords(d.audience)}</Text> : (
+            <>
+              <Text style={s.label}>Deliver to people in KSF</Text>
+              <DeliverPicker value={deliver} onChange={setDeliver} />
+            </>
+          )}
           {error ? <Text style={s.error}>{error}</Text> : null}
           <Btn label="Save my changes" tone="plain" busy={saving} onPress={async () => { try { await save(); onMessage('Saved.') ; onClose() } catch (e) { setError(errText(e)) } }} />
           <TourModalScope><TourTarget id="sec.letters_send"><Btn label="Send" tone="success" busy={submitting || saving} disabled={stillBlank} onPress={send} /></TourTarget></TourModalScope>
@@ -111,6 +127,7 @@ export const LetterSheet: React.FC<{ id: number; onClose: () => void; onMessage:
         <LetterPaper d={d} />
       )}
 
+      {d.status === 'sealed' && d.kind !== 'circular' && (d.recipient_count ?? 0) > 0 ? <Text style={s.meta}>Delivered to {d.recipient_count} {d.recipient_count === 1 ? 'person' : 'people'} in KSF. They find it under Letters for me.</Text> : null}
       {d.status === 'sealed' && <Btn label="Share this letter" tone="primary" onPress={() => shareText(d.subject, letterAsText(d))} />}
       {(d.status === 'draft' || d.status === 'awaiting' || d.status === 'sealed') && isSecretary && (
         <Btn label="Withdraw (with a reason)" tone="danger" onPress={() => setAsk('withdraw')} />

@@ -65,9 +65,14 @@ const SEC_PAGES: Record<string, string> = {
   sec_document: 'letters',
   sec_register: 'register',
 };
-function secretariatOpenPath(referenceType: string, base: string): string | null {
+function secretariatOpenPath(referenceType: string, base: string, referenceId?: number): string | null {
   const page = SEC_PAGES[referenceType];
   if (!page) return null;
+  // A letter sent to the person (the Admin included) opens "Letters for me" from the dashboard's "For you" card.
+  // The Secretary keeps her own Letters page.
+  if (referenceType === 'sec_document' && base !== '/secretariat') {
+    return PAGES[base] ? (referenceId ? `${base}?letter=${referenceId}` : base) : null;
+  }
   if (base === '/secretariat') return `/secretariat?page=${page}`;
   if (base === '/admin') return `/admin?page=sec-${page}`;
   return PAGES[base] ? base : null;
@@ -78,7 +83,7 @@ function secretariatOpenPath(referenceType: string, base: string): string | null
 export function notificationOpenPath(referenceType: string | undefined, pathname: string, referenceId?: number): string | null {
   if (!referenceType) return null;
   const base = '/' + (pathname.split('/')[1] || '');
-  if (referenceType.startsWith('sec_')) return secretariatOpenPath(referenceType, base);
+  if (referenceType.startsWith('sec_')) return secretariatOpenPath(referenceType, base, referenceId);
   // Finance. A Finance holder opens the advance itself. There is no "My advances" screen any more (owner decision
   // 2026-10-15), so an old advance notice kept by anybody else has nowhere to go. The private morning notice opens the
   // Warnings page. No notification here ever carries an amount.

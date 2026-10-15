@@ -131,7 +131,10 @@ func TestOnlyTheAdminMayUseTheInsights(t *testing.T) {
 	require.Error(t, err)
 	ms, err := Metrics(w.admin)
 	require.NoError(t, err)
-	require.GreaterOrEqual(t, len(ms), 12)
+	require.GreaterOrEqual(t, len(ms), 8)
+	for _, m := range ms {
+		require.NotContains(t, []string{"actions", "overdue_actions", "letters", "rollcalls"}, m.ID)
+	}
 }
 
 func TestACheckInTrendWithAForecastAndHonestNumbers(t *testing.T) {
@@ -235,12 +238,13 @@ func TestAttendanceRateAndOverdueActions(t *testing.T) {
 	require.Equal(t, 75.0, c.Series[0].Points[0].Value)
 	require.Equal(t, "3 of 4 checked in", c.Series[0].Points[0].Note)
 
+	// The Admin only receives from the Secretariat: its actions, letters and roll calls are not measures here.
 	require.NoError(t, w.db.Create(&secModel.Action{Text: "late", OwnerID: users[0].ID, DueDate: "2020-01-01", Status: secModel.ActionOpen, CreatedBy: w.admin.ID}).Error)
-	require.NoError(t, w.db.Create(&secModel.Action{Text: "late2", OwnerID: users[0].ID, DueDate: "2020-01-02", Status: secModel.ActionOpen, CreatedBy: w.admin.ID}).Error)
-	o, err := Build(w.admin, model.Query{Metric: "overdue_actions", Period: "30d"})
-	require.NoError(t, err)
-	require.Equal(t, 2.0, o.Series[0].Points[0].Value)
-	require.Contains(t, strings.Join(o.Insights, " "), "a T holds the most")
+	for _, id := range []string{"overdue_actions", "actions", "letters", "rollcalls"} {
+		_, err := Build(w.admin, model.Query{Metric: id, Period: "30d"})
+		require.Error(t, err, id)
+		require.Nil(t, metricByID(id), id)
+	}
 }
 
 func TestWhatDroveAChange(t *testing.T) {
@@ -302,7 +306,7 @@ func TestTheCacheMakesTheSecondAskInstantAndTheDashboardBuildsEverything(t *test
 	start := time.Now()
 	charts, err := Overview(w.admin, "30d")
 	require.NoError(t, err)
-	require.Len(t, charts, 6)
+	require.Len(t, charts, 5)
 	require.Less(t, time.Since(start), 3*time.Second)
 	for _, c := range charts {
 		require.NotEmpty(t, c.Title)

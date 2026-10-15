@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollText, CalendarDays, Megaphone, ListChecks, BookOpen, Search } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { ScrollText, CalendarDays, Megaphone, ListChecks, BookOpen, Search, Mail } from 'lucide-react';
 import { secretariatApi, SecAction, SecMeeting, SecNotice, SecLibraryItem } from '../../services/api';
 import { Badge, Btn, ErrorBox, Modal, ReasonDialog, errMsg, inputCls, plainDate, watDay, watTime } from '../../pages/secretariat/ui';
+import LettersForMe from './LettersForMe';
 
 // "For you": what the Secretariat has for this person - actions to do, meetings they are invited to, notices not
 // read yet - on every working role's dashboard. It hides itself when there is nothing for the person and shows
 // nothing at all if the server cannot be reached (it never gets in the way of the dashboard).
+// Letters the Secretary sent to this person show as "N new letters" and open "Letters for me" (a pop-up that works in
+// every role's layout); a tap on a letter notification opens it too (the address carries ?letter=<id>).
 
 const LibraryModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const [q, setQ] = useState('');
@@ -61,6 +65,11 @@ const ForYouCard: React.FC = () => {
   const [cannotFor, setCannotFor] = useState<SecMeeting | null>(null);
   const [reading, setReading] = useState<SecNotice | null>(null);
   const [library, setLibrary] = useState(false);
+  const [lettersUnread, setLettersUnread] = useState(0);
+  const [letters, setLetters] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const letterParam = Number(searchParams.get('letter')) || 0;
+  const [letterId, setLetterId] = useState(0);
   const [busy, setBusy] = useState<number | null>(null);
   const [problem, setProblem] = useState('');
 
@@ -68,7 +77,9 @@ const ForYouCard: React.FC = () => {
     try {
       const s = await secretariatApi.mySummary();
       if (!s.success || !s.data) { setShown(false); return; }
-      if (s.data.open_actions + s.data.invitations + s.data.unread_notices === 0) { setShown(false); setActions([]); setInvites([]); setNotices([]); return; }
+      const lu = s.data.letters_unread ?? 0;
+      setLettersUnread(lu);
+      if (s.data.open_actions + s.data.invitations + s.data.unread_notices + lu === 0) { setShown(false); setActions([]); setInvites([]); setNotices([]); return; }
       const [a, i, n] = await Promise.all([
         s.data.open_actions > 0 ? secretariatApi.myActions() : Promise.resolve(null),
         s.data.invitations > 0 ? secretariatApi.myInvitations() : Promise.resolve(null),
@@ -83,6 +94,11 @@ const ForYouCard: React.FC = () => {
     }
   }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!letterParam) return;
+    setLetterId(letterParam); setLetters(true);
+    const next = new URLSearchParams(searchParams); next.delete('letter'); setSearchParams(next, { replace: true });
+  }, [letterParam]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const reply = async (m: SecMeeting, r: 'coming' | 'cannot', reason?: string) => {
     setBusy(m.id); setProblem('');
@@ -94,7 +110,7 @@ const ForYouCard: React.FC = () => {
     try { await secretariatApi.readNotice(n.id); setNotices((cur) => cur.filter((x) => x.id !== n.id)); } catch { /* it will still be unread next time */ }
   };
 
-  if (!shown && !library) return null;
+  if (!shown && !library && !letters) return null;
 
   const visible = showAll ? actions : actions.slice(0, 4);
 
@@ -154,6 +170,15 @@ const ForYouCard: React.FC = () => {
             </div>
           )}
 
+          {lettersUnread > 0 && (
+            <div className="space-y-2">
+              <button onClick={() => { setLetterId(0); setLetters(true); }} className="w-full text-left rounded-xl border border-indigo-300 bg-indigo-50 p-3 min-h-[56px] flex items-center gap-3">
+                <Mail className="w-5 h-5 text-indigo-700 shrink-0" />
+                <span className="text-sm font-bold text-gray-900">{lettersUnread} new {lettersUnread === 1 ? 'letter' : 'letters'}<span className="block text-xs font-normal text-gray-700">Tap to read them</span></span>
+              </button>
+            </div>
+          )}
+
           {notices.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-gray-500"><Megaphone className="w-4 h-4" />Notices to read · {notices.length}</div>
@@ -166,6 +191,7 @@ const ForYouCard: React.FC = () => {
             </div>
           )}
 
+          <button onClick={() => { setLetterId(0); setLetters(true); }} className="flex items-center gap-2 text-sm font-bold text-indigo-700 min-h-[44px]"><Mail className="w-4 h-4" />Letters for me</button>
           <button onClick={() => setLibrary(true)} className="flex items-center gap-2 text-sm font-bold text-indigo-700 min-h-[44px]"><BookOpen className="w-4 h-4" />Open the library (rules and policies)</button>
         </div>
       )}
@@ -188,6 +214,7 @@ const ForYouCard: React.FC = () => {
         </Modal>
       )}
       {library && <LibraryModal onClose={() => setLibrary(false)} />}
+      {letters && <LettersForMe openId={letterId || undefined} onClose={() => { setLetters(false); setLetterId(0); load(); }} onChanged={() => setLettersUnread((n) => Math.max(0, n - 1))} />}
     </>
   );
 };

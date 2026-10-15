@@ -111,7 +111,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'lost_and_found/index', 'lost_and_found/add', 'lost_and_found/[id]',
       'centralMap', 'dailySummary', 'insights', 'findings', 'operationRecords',
       // The Admin has no Secretariat management screens: the Admin RECEIVES the Secretary's letters, notices,
-      // meeting invitations and reminders like everyone else (secMyWork and secLibrary are open to every role).
+      // meeting invitations and reminders like everyone else (secMyWork, secMyLetters and secLibrary are open to every role).
     ],
     features: {
       incidentReporting: true, incidentManagement: true, incidentClose: true,
@@ -678,7 +678,9 @@ export const canAccessScreen = (role: UserRole, screenName: string, extraScreens
 
   // Secretariat, the person-facing screens: "my actions, invitations and notices" and the read-only
   // Library are for every signed-in role (the server only shows each person what is theirs).
-  if (screenName === 'secMyWork' || screenName === 'secLibrary') return true;
+  // secMyLetters is "Letters for me" (letters and circulars sent to the person); it MUST be listed here or the route guard
+  // sends the person straight back to the dashboard and the card does nothing.
+  if (screenName === 'secMyWork' || screenName === 'secLibrary' || screenName === 'secMyLetters') return true;
 
   const allowed = extraScreens.length ? [...perms.allowedScreens, ...extraScreens] : perms.allowedScreens;
 

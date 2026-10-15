@@ -26,7 +26,7 @@ type metricDef struct {
 	Agg                   string // count, sum, avg
 	Polarity              int    // +1 good when it goes up, -1 bad when it goes up, 0 neutral
 	Forecast              bool
-	Special               string // attendance_rate, overdue_actions
+	Special               string // attendance_rate
 	Load                  func(db *gorm.DB, opID uint, group string, from, to time.Time) []rec
 }
 
@@ -233,55 +233,6 @@ var catalog = []metricDef{
 				key = "COALESCE(o.name,'No operation')"
 			}
 			return scan(db, "SELECT m.created_at AS t, "+key+" AS k, 1 AS v FROM inventory_moves m LEFT JOIN operations o ON o.id = m.operation_id WHERE m.undo_of IS NULL AND m.created_at >= ? AND m.created_at < ?"+f, append([]interface{}{from, to}, fa...)...)
-		},
-	},
-	{
-		ID: "actions", Title: "Secretariat actions created", Desc: "Actions given out in meetings and by the Secretary.", Unit: "actions",
-		DefaultType: "bar", DefaultGroup: "status", Groups: []string{"status"}, Agg: "count", Polarity: 0,
-		Load: func(db *gorm.DB, op uint, g string, from, to time.Time) []rec {
-			if !has(db, "sec_actions") {
-				return nil
-			}
-			key := "'all'"
-			if g == "status" {
-				key = "a.status"
-			}
-			return scan(db, "SELECT a.created_at AS t, "+key+" AS k, 1 AS v FROM sec_actions a WHERE a.created_at >= ? AND a.created_at < ?", from, to)
-		},
-	},
-	{
-		ID: "overdue_actions", Title: "Overdue actions by owner", Desc: "Open actions past their date, by who holds them.", Unit: "actions",
-		DefaultType: "hbar", Special: "overdue_actions", Polarity: -1, Groups: []string{},
-	},
-	{
-		ID: "letters", Title: "Letters sealed", Desc: "Letters, memos and circulars approved and numbered.", Unit: "documents",
-		DefaultType: "bar", DefaultGroup: "kind", Groups: []string{"kind"}, Agg: "count", Polarity: 0,
-		Load: func(db *gorm.DB, op uint, g string, from, to time.Time) []rec {
-			if !has(db, "sec_documents") {
-				return nil
-			}
-			key := "'all'"
-			if g == "kind" {
-				key = "d.kind"
-			}
-			return scan(db, "SELECT d.sealed_at AS t, "+key+" AS k, 1 AS v FROM sec_documents d WHERE d.status = 'sealed' AND d.sealed_at >= ? AND d.sealed_at < ?", from, to)
-		},
-	},
-	{
-		ID: "rollcalls", Title: "Roll-call attendance", Desc: "Who was present, late, absent or excused at roll calls (meetings and gatherings).", Unit: "people",
-		DefaultType: "bar", DefaultGroup: "status", Groups: []string{"status", "kind"}, Agg: "count", Polarity: 0,
-		Load: func(db *gorm.DB, op uint, g string, from, to time.Time) []rec {
-			if !has(db, "sec_roll_calls") {
-				return nil
-			}
-			key := "'all'"
-			switch g {
-			case "status":
-				key = "e.status"
-			case "kind":
-				key = "c.kind"
-			}
-			return scan(db, "SELECT c.created_at AS t, "+key+" AS k, 1 AS v FROM sec_roll_call_entries e JOIN sec_roll_calls c ON c.id = e.roll_call_id WHERE e.removed_at IS NULL AND c.status = 'closed' AND c.created_at >= ? AND c.created_at < ?", from, to)
 		},
 	},
 }

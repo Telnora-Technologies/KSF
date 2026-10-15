@@ -70,17 +70,18 @@ const (
 	RegClosed   = "closed"
 )
 
-func (Meeting) TableName() string         { return "sec_meetings" }
-func (MeetingPerson) TableName() string   { return "sec_meeting_people" }
-func (Minute) TableName() string          { return "sec_minutes" }
-func (Decision) TableName() string        { return "sec_decisions" }
-func (Action) TableName() string          { return "sec_actions" }
-func (Document) TableName() string        { return "sec_documents" }
-func (Notice) TableName() string          { return "sec_notices" }
-func (NoticeRecipient) TableName() string { return "sec_notice_recipients" }
-func (RegisterEntry) TableName() string   { return "sec_register" }
-func (LibraryItem) TableName() string     { return "sec_library" }
-func (Counter) TableName() string         { return "sec_counters" }
+func (Meeting) TableName() string           { return "sec_meetings" }
+func (MeetingPerson) TableName() string     { return "sec_meeting_people" }
+func (Minute) TableName() string            { return "sec_minutes" }
+func (Decision) TableName() string          { return "sec_decisions" }
+func (Action) TableName() string            { return "sec_actions" }
+func (Document) TableName() string          { return "sec_documents" }
+func (Notice) TableName() string            { return "sec_notices" }
+func (DocumentRecipient) TableName() string { return "sec_document_recipients" }
+func (NoticeRecipient) TableName() string   { return "sec_notice_recipients" }
+func (RegisterEntry) TableName() string     { return "sec_register" }
+func (LibraryItem) TableName() string       { return "sec_library" }
+func (Counter) TableName() string           { return "sec_counters" }
 
 // Counter hands out the next reference number per kind and year.
 type Counter struct {
@@ -188,7 +189,7 @@ type Document struct {
 	Subject      string     `gorm:"type:varchar(200);not null" json:"subject"`
 	To           string     `gorm:"column:addressee;type:varchar(200)" json:"to,omitempty"` // addressee as written on the letter
 	Body         string     `gorm:"type:text" json:"body"`
-	Audience     string     `gorm:"type:varchar(60)" json:"audience,omitempty"` // circular: "all", "role:<name>", "operation:<id>"
+	Audience     string     `gorm:"type:varchar(1000)" json:"audience,omitempty"` // who in KSF receives it: "all", "role:<name>", "operation:<id>" or "user:<id>[,<id>...]"
 	Status       string     `gorm:"type:varchar(12);index;not null;default:'draft'" json:"status"`
 	ReturnNote   string     `gorm:"type:varchar(255)" json:"return_note,omitempty"` // legacy: why it was sent back, or the note that an old waiting letter is ready to send
 	Withdrawn    string     `gorm:"type:varchar(255)" json:"withdrawn_reason,omitempty"`
@@ -201,13 +202,24 @@ type Document struct {
 	MatterID     uint       `gorm:"index" json:"matter_id,omitempty"`
 }
 
+// DocumentRecipient is one person in KSF a sealed letter or memo was delivered to (owner decision 2026-10-15: every
+// role has a "Letters sent to me" list). Circulars do not use this table: they reach people as notices, and the
+// combined list joins those in. Legacy letters have no rows here and simply do not appear in anybody's list.
+type DocumentRecipient struct {
+	ID         uint       `json:"id"`
+	CreatedAt  time.Time  `json:"created_at"`
+	DocumentID uint       `gorm:"uniqueIndex:idx_sec_doc_user;index;not null" json:"document_id"`
+	UserID     uint       `gorm:"uniqueIndex:idx_sec_doc_user;index;not null" json:"user_id"`
+	ReadAt     *time.Time `json:"read_at,omitempty"`
+}
+
 // Notice is something sent to a group, with read receipts (who has not read it is a live list).
 type Notice struct {
 	ID         uint      `json:"id"`
 	CreatedAt  time.Time `gorm:"index" json:"created_at"`
 	Title      string    `gorm:"type:varchar(200);not null" json:"title"`
 	Body       string    `gorm:"type:text" json:"body"`
-	Audience   string    `gorm:"type:varchar(60)" json:"audience"`
+	Audience   string    `gorm:"type:varchar(1000)" json:"audience"`
 	RefCode    string    `gorm:"type:varchar(30)" json:"ref_code,omitempty"`
 	DocumentID uint      `gorm:"index" json:"document_id,omitempty"`
 	CreatedBy  uint      `gorm:"index;not null" json:"created_by"`
@@ -345,7 +357,7 @@ type LibraryItem struct {
 func Init() {
 	db := database.GetDB()
 	dbmigrate.Check(db.AutoMigrate(&Counter{}, &Meeting{}, &MeetingPerson{}, &Minute{}, &Decision{}, &Action{},
-		&Document{}, &Notice{}, &NoticeRecipient{}, &RegisterEntry{}, &LibraryItem{}, &Matter{}, &RollCall{}, &RollCallEntry{}))
+		&Document{}, &DocumentRecipient{}, &Notice{}, &NoticeRecipient{}, &RegisterEntry{}, &LibraryItem{}, &Matter{}, &RollCall{}, &RollCallEntry{}))
 	// The old UNIQUE (roll_call_id, user_id) index cannot coexist with withdrawn entries (the same person may be
 	// added again after being withdrawn, and guests all share user_id 0). The plain index above replaces it.
 	if m := db.Migrator(); m.HasIndex(&RollCallEntry{}, "idx_sec_roll_user") {

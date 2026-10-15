@@ -30,21 +30,25 @@ var metricWords = []struct {
 	{"response_time", []string{"response time", "how fast", "accept time", "time to accept", "speed of response", "response speed"}},
 	{"refused_checkins", []string{"refused", "turned away", "rejected check", "blocked check", "denied check"}},
 	{"routine_checks", []string{"routine check", "routine checks", "status update"}},
-	{"overdue_actions", []string{"overdue action", "late action", "overdue task", "late task"}},
-	{"rollcalls", []string{"roll call", "meeting attendance", "attendance at meeting", "attendance at meetings"}},
 	{"hours", []string{"hours worked", "working hours", "time worked", "hours"}},
 	{"operations", []string{"operations created", "new operations", "operations opened"}},
 	{"users", []string{"new users", "users added", "accounts", "signups", "sign ups", "registrations"}},
 	{"broadcasts", []string{"broadcast", "announcements sent"}},
 	{"equipment", []string{"equipment", "stock movements", "inventory moves", "issues and returns", "gear"}},
-	{"actions", []string{"actions created", "secretariat actions", "tasks created"}},
-	{"letters", []string{"letters sealed", "letters", "correspondence"}},
 	{"incidents", []string{"incident", "incidents", "emergencies", "security events", "reports filed"}},
 	{"checkins", []string{"check in", "check ins", "checkin", "checkins", "checked in", "turnout", "attendance", "people present"}},
 }
 
+// removedMeasureRe: things the Secretariat does. The Admin only receives from the Secretariat, so there is no
+// measure for them; such a sentence must not be read as a neighbouring one (for example "attendance at meetings"
+// as check-in turnout).
+var removedMeasureRe = regexp.MustCompile(`\b(roll ?calls?|meeting attendance|attendance (at|in|for) (the )?meetings?|overdue actions?|late actions?|overdue tasks?|late tasks?|actions created|secretariat actions|tasks created|letters?( sealed)?|correspondence)\b`)
+
 func detectMetric(text string) string {
 	n := " " + normalise(text) + " "
+	if removedMeasureRe.MatchString(n) {
+		return ""
+	}
 	best, bestLen := "", 0
 	for _, m := range metricWords {
 		for _, p := range m.phrases {
@@ -136,6 +140,9 @@ func periodOptions2(db *gorm.DB, f fields) []model.Option {
 func insightsPre(db *gorm.DB, text string, f fields) []string {
 	var said []string
 	n := normalise(text)
+	if removedMeasureRe.MatchString(n) {
+		said = append(said, "I do not have that measure. Here is what I can chart.")
+	}
 	if id := detectMetric(text); id != "" {
 		f["metric"] = id
 		if mi, ok := metricInfo(id); ok {

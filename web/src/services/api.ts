@@ -4561,7 +4561,7 @@ export interface SecDocument {
     id: number; created_at: string; updated_at: string; kind: 'letter' | 'memo' | 'circular'; template?: string; ref_code?: string; subject: string;
     to?: string; body: string; audience?: string; status: 'draft' | 'awaiting' | 'sealed' | 'withdrawn'; return_note?: string; withdrawn_reason?: string;
     confidentiality: string; operation_id?: number; created_by: number; approved_by?: number; sealed_at?: string; notice_id?: number;
-    creator_name: string; missing?: string[]; footer?: string; matter_id?: number;
+    creator_name: string; missing?: string[]; footer?: string; matter_id?: number; recipient_count?: number;
 }
 export interface SecDocIn {
     template?: string; kind?: string; subject?: string; to?: string; body?: string; audience?: string; operation_id?: number;
@@ -4591,7 +4591,13 @@ export interface SecBrief {
     priorities?: { score: number; kind: string; title: string; why: string; flow?: string }[];
     patterns?: { kind: string; text: string; who?: string; count: number }[];
 }
-export interface SecSummary { open_actions: number; overdue_actions: number; invitations: number; invitations_unanswered: number; unread_notices: number }
+export interface SecSummary { open_actions: number; overdue_actions: number; invitations: number; invitations_unanswered: number; unread_notices: number; letters_unread?: number }
+
+// "Letters for me": letters, memos and circulars the Secretary sent to this person (any role).
+export interface SecMyLetter { id: number; kind: 'letter' | 'memo' | 'circular'; ref_code: string; subject: string; from: string; sealed_at: string; read: boolean; preview: string }
+export interface SecMyLetterFull extends SecMyLetter { to?: string; body: string; attachments: unknown[] | null }
+export interface SecMyLetters { items: SecMyLetter[] | null; total: number; unread: number }
+export interface SecAudienceSummary { count: number; label: string; names: string[] | null }
 
 export interface SecOperationFile {
     name: string; venue: string; dates: string; times?: string; status: string; gideon?: string;
@@ -4727,4 +4733,9 @@ export const secretariatApi = {
     myActions: () => secCall<SecAction[]>('/my/actions', 'GET'),
     myInvitations: () => secCall<SecMeeting[]>('/my/invitations', 'GET'),
     myNotices: () => secCall<SecNotice[]>('/my/notices', 'GET'),
+    myLetters: (unread?: boolean) => secCall<SecMyLetters>(`/my/letters${secQs({ unread: unread ? '1' : undefined, limit: '100' })}`, 'GET'),
+    myLetter: (id: number) => secCall<SecMyLetterFull>(`/my/letters/${id}`, 'GET'),
+    readLetter: (id: number) => secCall<null>(`/my/letters/${id}/read`, 'POST'),
+    // the Secretary: how many people a choice of "who gets it" reaches
+    audiencePreview: (audience: string) => secCall<SecAudienceSummary>('/audience/preview', 'POST', { audience }),
 };

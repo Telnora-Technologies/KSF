@@ -55,7 +55,7 @@ func TestSentencesChecks(t *testing.T) {
 		// ---- turn a check off or on
 		a("turn off the equipment check", "adm-check-set"),
 		a("please turn off the equipment check", "adm-check-set"),
-		a("stop watching letters nobody holds", "adm-check-set"),
+		a("stop watching letters nobody holds", ""),
 		a("switch off the unassigned incident check", "adm-check-set"),
 		a("turn off the check for operations without a gideon", "adm-check-set"),
 		a("disable the stale incident check", "adm-check-set"),
@@ -67,7 +67,7 @@ func TestSentencesChecks(t *testing.T) {
 		a("abeg stop the routine check warning", "adm-check-set"),
 		a("turn off the empty roster check", "adm-check-set"),
 		a("turn of the equipment check", "adm-check-set"),
-		a("stop warning me about actions nobody owns", "adm-check-set"),
+		a("stop warning me about actions nobody owns", ""),
 		a("silence the check for admins who cannot get phone alerts", "adm-check-set"),
 		a("turn off the check for forgotten check ins", "adm-check-set"),
 		a("kindly switch off the stuck operation check", "adm-check-set"),
@@ -80,8 +80,8 @@ func TestSentencesChecks(t *testing.T) {
 		a("make the refused check in warning 4", "adm-check-set"),
 		a("change the stale incident limit to 8 hours", "adm-check-set"),
 		a("set the equipment limit to 5", "adm-check-set"),
-		a("change the letters limit to 48 hours", "adm-check-set"),
-		a("wait 12 hours before warning me about actions nobody owns", "adm-check-set"),
+		a("change the letters limit to 48 hours", ""),
+		a("wait 12 hours before warning me about actions nobody owns", ""),
 		a("raise the refused check in limit to 5", "adm-check-set"),
 		a("make the routine check warning 3 hours", "adm-check-set"),
 		a("change the problem check limits", "adm-check-set"),
@@ -96,7 +96,7 @@ func TestSentencesChecks(t *testing.T) {
 		// ---- put one back
 		a("reset the stale incident check", "adm-check-set"),
 		a("put the equipment check back to standard", "adm-check-set"),
-		a("reset the letters nobody holds check", "adm-check-set"),
+		a("reset the letters nobody holds check", ""),
 		a("restore the standard limits for refused check ins", "adm-check-set"),
 		a("please reset the unassigned incident limits", "adm-check-set"),
 

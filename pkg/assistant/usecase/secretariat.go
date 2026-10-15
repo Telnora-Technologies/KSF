@@ -570,6 +570,27 @@ func secretariatFlows() []flowDef {
 				return result{Messages: append(msgs, "Open the “For you” card on your home screen to read them.")}, nil
 			},
 		},
+		{
+			// Letters, memos and circulars the Secretary sent to ME (every role, the Admin included).
+			ID: "sec-my-letters", Title: "Did I get any letters?", Who: everyoneWho,
+			Keywords: []string{"my letters", "letters for me", "any letter for me", "what letters did i get", "letters sent to me", "new letters"},
+			Lookup: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
+				unread, subjects := secUsecase.LettersLine(actorOf(f).ID)
+				if len(subjects) == 0 {
+					return result{Messages: []string{"No letters have been sent to you."}}, nil
+				}
+				var msgs []string
+				if unread == 0 {
+					msgs = append(msgs, "You have no new letters. The latest sent to you:")
+				} else {
+					msgs = append(msgs, fmt.Sprintf("You have %d new letter(s). The latest sent to you:", unread))
+				}
+				for _, s := range subjects {
+					msgs = append(msgs, "• "+s)
+				}
+				return result{Messages: append(msgs, "Open the “For you” card on your home screen and tap “Letters for me” to read them.")}, nil
+			},
+		},
 	}
 }
 
@@ -646,6 +667,10 @@ func personalOpening(actor userModel.Users) ([]string, []model.Option) {
 	if s.UnreadNotices > 0 {
 		lines = append(lines, fmt.Sprintf("• %d notice(s) you have not read.", s.UnreadNotices))
 		fixes = append(fixes, model.Option{Value: "fix-my-notices", Label: "Show my notices", Flow: "sec-my-notices"})
+	}
+	if s.LettersUnread > 0 {
+		lines = append(lines, fmt.Sprintf("• %d new letter(s) were sent to you.", s.LettersUnread))
+		fixes = append(fixes, model.Option{Value: "fix-my-letters", Label: "Show my letters", Flow: "sec-my-letters"})
 	}
 	return lines, fixes
 }

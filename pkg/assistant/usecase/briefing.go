@@ -137,10 +137,6 @@ func buildBriefing(db *gorm.DB, actor userModel.Users) []briefingItem {
 	if n := countWhere(db, "incidents", "archived = ? AND LOWER(status) IN ? AND LOWER(severity) IN ?", false, []string{"open", "in progress"}, []string{"high", "critical"}); n > 0 {
 		items = append(items, briefingItem{line: fmt.Sprintf("• %d serious incident(s) (high or critical) are still open.", n)})
 	}
-	if n := countWhere(db, "sec_actions", "status = ? AND due_date <> '' AND due_date < ?", "open", today); n > 0 {
-		// The number stays; the Secretary tracks the actions, so there is no button into the Secretary's list.
-		items = append(items, briefingItem{line: fmt.Sprintf("• %d action(s) given out in meetings are overdue.", n)})
-	}
 	if n := countWhere(db, "guide_questions", "created_at > ?", time.Now().AddDate(0, 0, -7)); n > 0 {
 		items = append(items, briefingItem{line: fmt.Sprintf("• Staff asked the KSF Guide %d question(s) it could not answer in the last 7 days.", n)})
 	}

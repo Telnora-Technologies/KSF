@@ -26,10 +26,12 @@ acknowledged_by_id?, acknowledged_at?, note?, notified_at?, escalated_at?, opera
 ## Kinds (for friendly labels)
 op_no_gideon "Operation without a Gideon", op_thin_roster "Operation with nobody on its roster", open_checkin_old "Check-ins never closed",
 incident_unassigned "Incident nobody has taken", incident_stale "Incident not updated for hours", equipment_overdue "Equipment overdue",
-letters_no_owner "Letters nobody holds", actions_no_owner "Actions nobody owns", checkin_refusals "Repeated refused check-ins",
+checkin_refusals "Repeated refused check-ins",
 routine_unanswered "Routine check not answered", op_stuck "Operation stuck", job_stale "Background job stopped",
 no_push_token_admin "Admins who cannot get phone alerts".
 
 ## Notifications
 When a finding opens, every active Admin gets one notification: `type = "finding"`, `reference_type = "finding"`, `reference_id = <finding id>`.
 Tapping it should open the finding (web: `?page=findings&id=<id>`; phone: `/findings` with param `id`).
+
+2026-10-15: the Admin only RECEIVES from the Secretariat, so no Secretariat number is shown to the Admin. The checks `letters_no_owner` and `actions_no_owner` were removed (11 checks now). At the next run their open and old findings and their heartbeat rows are deleted; any stored limit for them is ignored.

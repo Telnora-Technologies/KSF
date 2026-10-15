@@ -279,6 +279,7 @@ func runAllAt(db *gorm.DB, detectors []Detector, now time.Time) RunSummary {
 	defer runMu.Unlock()
 	sum := RunSummary{StartedAt: now, Detectors: len(detectors), Failed: []string{}, Results: []Result{}}
 	_ = repository.StartJob(db, findingsJob, FindingsEverySeconds, now)
+	retireRemovedChecks(db)
 	cfg := LoadSettings(db) // read once for the whole run
 	for _, d := range detectors {
 		job := "detector:" + d.Kind
@@ -319,6 +320,24 @@ func runAllAt(db *gorm.DB, detectors []Detector, now time.Time) RunSummary {
 	}
 	_ = repository.FinishJob(db, findingsJob, FindingsEverySeconds, now, errText)
 	return sum
+}
+
+// retiredKinds are checks that no longer exist. The Admin only receives from the Secretariat, so the two checks
+// that looked into its letters and actions were removed (2026-10-15).
+var retiredKinds = []string{"letters_no_owner", "actions_no_owner"}
+
+// retireRemovedChecks clears what the removed checks left behind, so the Admin never sees it again: their findings
+// (open or old) and their heartbeat rows (otherwise the "background job stopped" check would raise them as stale).
+// Stored limits for them (check.<kind>.*) are simply never read. Safe to run every time; a failure is only logged.
+func retireRemovedChecks(db *gorm.DB) {
+	for _, k := range retiredKinds {
+		if err := db.Where("kind = ?", k).Delete(&model.Finding{}).Error; err != nil {
+			log.Printf("findings: could not clear the removed check %s: %v", k, err)
+		}
+		if err := db.Where("name = ?", "detector:"+k).Delete(&model.JobRun{}).Error; err != nil {
+			log.Printf("findings: could not clear the heartbeat of the removed check %s: %v", k, err)
+		}
+	}
 }
 
 // RunScheduled is what the scheduler calls every few minutes.

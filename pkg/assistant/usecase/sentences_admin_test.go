@@ -352,6 +352,8 @@ func TestSentencesAdmin(t *testing.T) {
 		a("draw a graph of attendance", "ins-chart"),
 		a("show me a bar chart", "ins-chart"),
 		a("chart of routine checks", "ins-chart"),
+		a("chart of roll call attendance", "sec-refused"),
+		a("graph of overdue actions", "sec-refused"),
 		sc("admin", "how are we trending", "ins-chart|ins-overview"),
 		a("why did check ins drop", "ins-why"),
 		a("why did incidents go up", "ins-why"),

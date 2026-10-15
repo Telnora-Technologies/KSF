@@ -112,12 +112,19 @@ type DocView struct {
 	CreatorName string   `json:"creator_name"`
 	Missing     []string `json:"missing,omitempty"`
 	Footer      string   `json:"footer,omitempty"` // "Approved by ... " once sealed
+	// RecipientCount: how many people in KSF a sealed letter or memo was delivered to (circulars: see the notice).
+	RecipientCount int `json:"recipient_count,omitempty"`
 }
 
 func docView(db *gorm.DB, d model.Document) DocView {
 	v := DocView{Document: d, CreatorName: personName(db, d.CreatedBy)}
 	if d.Status == model.DocSealed {
 		v.Footer = fmt.Sprintf("%s. Approved by %s on %s.", d.RefCode, personName(db, d.ApprovedBy), d.SealedAt.In(WAT).Format("2 Jan 2006"))
+		if d.Kind != model.KindCircular {
+			var n int64
+			db.Model(&model.DocumentRecipient{}).Where("document_id = ?", d.ID).Count(&n)
+			v.RecipientCount = int(n)
+		}
 	}
 	return v
 }
@@ -184,6 +191,9 @@ func DraftDocument(actor userModel.Users, in DocIn) (DocView, error) {
 	if d.Kind == model.KindCircular && d.Audience == "" {
 		d.Audience = "all"
 	}
+	if err := checkAudience(db, d.Audience, d.Confidential); err != nil {
+		return DocView{}, err
+	}
 	if err := db.Create(&d).Error; err != nil {
 		return DocView{}, err
 	}
@@ -229,11 +239,21 @@ func UpdateDocument(actor userModel.Users, id uint, in DocIn) (DocView, error) {
 	if in.Body != "" {
 		upd["body"] = strings.TrimSpace(in.Body)
 	}
+	newAud, newConf := d.Audience, d.Confidential
 	if in.Audience != "" {
-		upd["audience"] = strings.TrimSpace(in.Audience)
+		if strings.EqualFold(strings.TrimSpace(in.Audience), "none") && d.Kind != model.KindCircular {
+			newAud = "" // take the people in KSF off a letter or memo again
+		} else {
+			newAud = strings.TrimSpace(in.Audience)
+		}
+		upd["audience"] = newAud
 	}
 	if in.Confidence != "" {
-		upd["confidential"] = cleanConf(in.Confidence)
+		newConf = cleanConf(in.Confidence)
+		upd["confidential"] = newConf
+	}
+	if err := checkAudience(db, newAud, newConf); err != nil {
+		return DocView{}, err
 	}
 	if len(upd) > 0 {
 		db.Model(&model.Document{}).Where("id = ?", id).Updates(upd)
@@ -260,6 +280,9 @@ func SubmitDocument(actor userModel.Users, id uint) (DocView, string, error) {
 	}
 	if strings.Contains(d.Body, "[") && placeholderLeft(d.Body) {
 		return DocView{}, "", errors.New("some blanks are not filled in yet (words in square brackets)")
+	}
+	if err := checkAudience(db, d.Audience, d.Confidential); err != nil {
+		return DocView{}, "", err
 	}
 	return sealDocument(actor, d)
 }
@@ -290,6 +313,19 @@ func sealDocument(actor userModel.Users, d model.Document) (DocView, string, err
 		kind = model.RefMemo
 	}
 	msg := ""
+	// Letters and memos can also be delivered to people in KSF (never the sender herself).
+	var deliverTo []uint
+	if d.Kind != model.KindCircular && strings.TrimSpace(d.Audience) != "" {
+		ids, _, err := audienceIDs(db, d.Audience)
+		if err != nil {
+			return DocView{}, "", err
+		}
+		for _, id := range ids {
+			if id != actor.ID {
+				deliverTo = append(deliverTo, id)
+			}
+		}
+	}
 	err := db.Transaction(func(tx *gorm.DB) error {
 		ref, err := nextRef(tx, kind)
 		if err != nil {
@@ -312,10 +348,28 @@ func sealDocument(actor userModel.Users, d model.Document) (DocView, string, err
 			}
 			msg = "Sealed as " + ref + " and sent. It is entered in the correspondence register."
 		}
+		for _, id := range deliverTo {
+			if err := tx.Create(&model.DocumentRecipient{DocumentID: d.ID, UserID: id}).Error; err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 	if err != nil {
 		return DocView{}, "", err
+	}
+	// The notification says only that a letter has arrived: the letter itself is opened from "Letters for me".
+	for _, id := range deliverTo {
+		notify(id, "You have a letter: "+d.Subject, "Open Letters for me to read it.", "sec_document", d.ID)
+	}
+	if len(deliverTo) > 0 {
+		audit(actor, fmt.Sprintf("delivered %s %s to %d people in KSF", d.Kind, d.RefCode, len(deliverTo)))
+		if d.Kind != model.KindCircular {
+			msg = fmt.Sprintf("Sealed as %s and sent to %d people in KSF.", d.RefCode, len(deliverTo))
+			if d.Kind == model.KindLetter {
+				msg += " It is entered in the correspondence register."
+			}
+		}
 	}
 	if d.Kind == model.KindCircular {
 		n, err := sendNotice(db, actor, d.Subject, d.Body, d.Audience, d.ID, d.RefCode)

@@ -124,8 +124,6 @@ func Detectors() []Detector {
 		{KindIncidentUnassigned, detectIncidentUnassigned},
 		{KindIncidentStale, detectIncidentStale},
 		{KindEquipmentOverdue, detectEquipmentOverdue},
-		{KindLettersNoOwner, detectLettersNoOwner},
-		{KindActionsNoOwner, detectActionsNoOwner},
 		{KindCheckinRefusals, detectCheckinRefusals},
 		{KindRoutineUnanswered, detectRoutineUnanswered},
 		{KindOpStuck, detectOpStuck},

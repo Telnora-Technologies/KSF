@@ -133,7 +133,7 @@ import {
   InventoryHolder,
   InventoryReadiness,
   SecBrief, SecHit, SecPerson, SecUser, SecPersonAttendance, SecOpAttSummary, SecOpAttendance, SecRollSummary, SecRollCallView, SecRollIn, SecAttStatus, SecMeeting, SecMeetingIn, SecMeetingEdit, SecMeetingEditResult, SecClashResult, SecMinutesResult, SecMinute, SecMinuteView, SecAction, SecMatter, SecMatterView,
-  SecTemplate, SecDocument, SecDocIn, SecNotice, SecReaders, SecRegisterEntry, SecRegisterIn, SecLibraryItem, SecOperationFile, SecSummary,
+  SecTemplate, SecDocument, SecDocIn, SecNotice, SecReaders, SecRegisterEntry, SecRegisterIn, SecLibraryItem, SecOperationFile, SecSummary, SecMyLetters, SecMyLetterFull, SecAudienceSummary,
   AssistantResponse,
   Chart, InsightsMetric, InsightsQuery,
   Finding, FindingsList, FindingsSummary, FindingsRunResult,
@@ -3430,6 +3430,26 @@ export const apiSlice = createApi({
         query: (id) => `secretariat/operation-file/${id}`,
         transformResponse: (response: { data: SecOperationFile }) => response.data,
     }),
+    getMySecLetters: builder.query<SecMyLetters, void>({
+        query: () => 'secretariat/my/letters?limit=100',
+        transformResponse: (response: { data: SecMyLetters }) => ({ items: response.data?.items ?? [], total: response.data?.total ?? 0, unread: response.data?.unread ?? 0 }),
+        providesTags: ['Secretariat'],
+    }),
+    getMySecLetter: builder.query<SecMyLetterFull, number>({
+        query: (id) => `secretariat/my/letters/${id}`,
+        transformResponse: (response: { data: SecMyLetterFull }) => response.data,
+        // opening a letter marks it read, so the list and the card refresh afterwards
+        providesTags: ['Secretariat'],
+    }),
+    readSecLetter: builder.mutation<{ message: string }, number>({
+        query: (id) => ({ url: `secretariat/my/letters/${id}/read`, method: 'POST' }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Marked as read.' }),
+        invalidatesTags: ['Secretariat'],
+    }),
+    previewSecAudience: builder.mutation<SecAudienceSummary, string>({
+        query: (audience) => ({ url: 'secretariat/audience/preview', method: 'POST', body: { audience } }),
+        transformResponse: (response: { data: SecAudienceSummary }) => ({ count: response.data?.count ?? 0, label: response.data?.label ?? '', names: response.data?.names ?? [] }),
+    }),
     getMySecSummary: builder.query<SecSummary, void>({
         query: () => 'secretariat/my/summary',
         transformResponse: (response: { data: SecSummary }) => response.data,
@@ -4562,6 +4582,10 @@ export const {
   useReviseSecLibraryMutation,
   useGetSecOperationFileQuery,
   useGetMySecSummaryQuery,
+  useGetMySecLettersQuery,
+  useGetMySecLetterQuery,
+  useReadSecLetterMutation,
+  usePreviewSecAudienceMutation,
   useGetInventoryItemsQuery,
   useAddInventoryStockMutation,
   useIssueInventoryMutation,

@@ -29,7 +29,7 @@ func init() {
 				"Incidents: “which incidents are open”, details, add a note, reassign to a team, close a report.",
 				"Messages: recall a broadcast nobody has read, and see who has read one.",
 				"Records: look up the blacklist, add or lift an entry, switch a rule on or off, see parking zones, the audit trail and lost and found.",
-				"Secretariat and store: cancel or hold a meeting, move or withdraw an action, withdraw a letter or minutes, edit an item or set its count, see equipment requests.",
+				"Store: edit an item or set its count, see equipment requests. (The Secretariat's own work, such as meetings, letters and actions, is done by the Secretary, not here.)",
 				"Some things stay on the screens on purpose: uploads, the map pin, permanent delete, giving the Admin role, and emergency push.",
 			},
 			Tip: "Tapping Yes twice never does it twice. If something goes wrong half way, the Assistant tells you exactly what was done and what was not.",

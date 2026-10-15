@@ -16,7 +16,6 @@ package usecase
 //	rule_triggered        an alert rule fired about the operation
 //	equipment_issue / equipment_return / equipment_lost / equipment_writeoff / equipment_adjust / equipment_undo
 //	equipment_requested   equipment was asked for                   equipment_request_decided   the store decided
-//	roll_call_taken       a roll call was started                   roll_call_closed   it was closed
 //	transport_program_planned   a transport programme was linked to the operation
 //	group_chat_opened     a group chat was made for the operation
 //	check_refused         a check-in or check-out was refused (outside the venue, weak signal, wrong phone...)
@@ -25,7 +24,6 @@ package usecase
 import (
 	"fmt"
 	"log"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -44,7 +42,6 @@ func (b *builder) activityRows() ([]Row, error) {
 	b.optional("shifts", func() error { r, e := b.shiftRows(); rows = append(rows, r...); return e })
 	b.optional("alert rules", func() error { r, e := b.ruleRows(); rows = append(rows, r...); return e })
 	b.optional("equipment", func() error { r, e := b.equipmentRows(); rows = append(rows, r...); return e })
-	b.optional("roll calls", func() error { r, e := b.rollCallRows(); rows = append(rows, r...); return e })
 	b.optional("transport", func() error { r, e := b.transportRows(); rows = append(rows, r...); return e })
 	b.optional("group chats", func() error { r, e := b.chatRows(); rows = append(rows, r...); return e })
 	b.optional("refused check-ins", func() error { r, e := b.attemptRows(); rows = append(rows, r...); return e })
@@ -74,7 +71,10 @@ var auditKinds = map[string][3]string{ // action -> kind, source, title
 }
 
 // skippedAudit are lines that are about reading the record, not about the operation itself.
-var skippedAudit = map[string]bool{"opsrecord": true, "operation_export": true, "incident_export": true}
+//
+// "secretariat" is the Secretariat's own trail (roll calls, letters, meetings). The Admin only receives from the
+// Secretariat, so none of it is shown in the Admin's Operation record.
+var skippedAudit = map[string]bool{"opsrecord": true, "operation_export": true, "incident_export": true, "secretariat": true}
 
 // Finance is private to the Steward: no line of its trail, and no line about money, is ever shown here. The shared
 // audit log does not hold Finance lines at all; this is a second lock in case one ever appears.
@@ -314,44 +314,6 @@ func ifs(ok bool, s string) string {
 		return s
 	}
 	return ""
-}
-
-func (b *builder) rollCallRows() ([]Row, error) {
-	list, err := repository.RollCalls(b.op.ID)
-	if err != nil {
-		return nil, err
-	}
-	var ids []uint
-	for _, r := range list {
-		ids = append(ids, r.ID)
-	}
-	counts, err := repository.RollCallCounts(ids)
-	if err != nil {
-		return nil, err
-	}
-	var rows []Row
-	for _, r := range list {
-		var parts []string
-		keys := make([]string, 0, len(counts[r.ID]))
-		for k := range counts[r.ID] {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			parts = append(parts, fmt.Sprintf("%s %d", k, counts[r.ID][k]))
-		}
-		detail := "Roll call for " + r.Day
-		if len(parts) > 0 {
-			detail += ": " + strings.Join(parts, ", ")
-		}
-		rows = append(rows, act("roll_call_taken", "Roll calls", fmt.Sprintf("rollcall:%d", r.ID), r.CreatedAt, []uint{r.TakenBy},
-			"Roll call: "+r.Title, detail, "", r.Status, "roll_call", r.ID, "roll_call"))
-		if r.ClosedAt != nil {
-			rows = append(rows, act("roll_call_closed", "Roll calls", fmt.Sprintf("rollcall-closed:%d", r.ID), *r.ClosedAt, []uint{r.TakenBy},
-				"Roll call closed: "+r.Title, detail, "", r.Status, "roll_call", r.ID, "roll_call"))
-		}
-	}
-	return rows, nil
 }
 
 func (b *builder) transportRows() ([]Row, error) {

@@ -89,12 +89,6 @@ var catalog = []CheckInfo{
 	{Kind: KindEquipmentOverdue, Title: "Equipment overdue",
 		Description: "Watches equipment that people or operations still hold after the day it was due back.",
 		Params:      []ParamInfo{}},
-	{Kind: KindLettersNoOwner, Title: "Letters nobody holds",
-		Description: "Watches received letters that nobody is dealing with.",
-		Params:      []ParamInfo{{"hours", "Warn when a letter has been waiting this many hours", "hours", 24, 1, 168}}},
-	{Kind: KindActionsNoOwner, Title: "Actions nobody owns",
-		Description: "Watches open actions from meetings that nobody is responsible for.",
-		Params:      []ParamInfo{{"hours", "Warn when an action has had no owner for this many hours", "hours", 24, 1, 168}}},
 	{Kind: KindCheckinRefusals, Title: "Repeated refused check-ins",
 		Description: "Watches people whose check-in was refused again and again in a day (a phone that is not theirs, or a faked location).",
 		Params: []ParamInfo{
@@ -116,7 +110,7 @@ var catalog = []CheckInfo{
 		Params:      []ParamInfo{}},
 }
 
-// CheckCatalog lists the 13 checks with their plain-language names and the limits that can be changed.
+// CheckCatalog lists the 11 checks with their plain-language names and the limits that can be changed.
 func CheckCatalog() []CheckInfo {
 	out := make([]CheckInfo, len(catalog))
 	for i, c := range catalog {

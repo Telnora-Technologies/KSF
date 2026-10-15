@@ -21,7 +21,6 @@ import (
 	notificationsUsecase "github.com/ksf-service/pkg/notifications/usecase"
 	opModel "github.com/ksf-service/pkg/operations/model"
 	rcModel "github.com/ksf-service/pkg/routine_check/model"
-	secModel "github.com/ksf-service/pkg/secretariat/model"
 	srModel "github.com/ksf-service/pkg/special_roles/model"
 	userModel "github.com/ksf-service/pkg/users/model"
 	"gorm.io/gorm"
@@ -55,8 +54,6 @@ type MorningOp struct {
 // MorningOverdue counts what is late.
 type MorningOverdue struct {
 	EquipmentHolders  int      `json:"equipment_holders"`
-	SecretariatAction int      `json:"secretariat_actions"`
-	LettersWaiting    int      `json:"letters_waiting"`
 	RoutineUnanswered int      `json:"routine_unanswered"`
 	Lines             []string `json:"lines"`
 }
@@ -230,22 +227,6 @@ func morningOverdue(db *gorm.DB, now time.Time, today string, cfg Settings, s *M
 		}
 		o.EquipmentHolders = len(found)
 	}
-	if hasTable(db, &secModel.Action{}) {
-		n, err := countWhere(db, &secModel.Action{}, "status = ? AND due_date <> '' AND due_date < ?", secModel.ActionOpen, today)
-		if err != nil {
-			return errors.New("could not look at overdue actions")
-		}
-		o.SecretariatAction = n
-	}
-	if hasTable(db, &secModel.RegisterEntry{}) {
-		n, err := countWhere(db, &secModel.RegisterEntry{},
-			"direction = ? AND reply_due <> '' AND reply_due < ? AND status NOT IN ? AND (withdrawn = '' OR withdrawn IS NULL)",
-			secModel.DirIn, today, []string{secModel.RegAnswered, secModel.RegClosed})
-		if err != nil {
-			return errors.New("could not look at letters waiting for a reply")
-		}
-		o.LettersWaiting = n
-	}
 	if hasTable(db, &rcModel.Request{}) && hasTable(db, &rcModel.RequestTarget{}) && hasTable(db, &opModel.Operations{}) {
 		found, err := detectRoutineUnanswered(db, now, cfg)
 		if err != nil {
@@ -255,12 +236,6 @@ func morningOverdue(db *gorm.DB, now time.Time, today string, cfg Settings, s *M
 	}
 	if o.EquipmentHolders > 0 {
 		o.Lines = append(o.Lines, fmt.Sprintf("%s equipment that should already be back.", holdersText(o.EquipmentHolders)))
-	}
-	if o.SecretariatAction > 0 {
-		o.Lines = append(o.Lines, fmt.Sprintf("%s past its due date.", plural(o.SecretariatAction, "action is", "actions are")))
-	}
-	if o.LettersWaiting > 0 {
-		o.Lines = append(o.Lines, fmt.Sprintf("%s still waiting for a reply after the reply date.", plural(o.LettersWaiting, "letter is", "letters are")))
 	}
 	if o.RoutineUnanswered > 0 {
 		o.Lines = append(o.Lines, fmt.Sprintf("%s still not answered by everyone.", plural(o.RoutineUnanswered, "routine check request is", "routine check requests are")))
@@ -310,7 +285,7 @@ func morningLines(s *MorningSummary) []string {
 		}
 	}
 	o := s.Overdue
-	overdueTotal := o.EquipmentHolders + o.SecretariatAction + o.LettersWaiting + o.RoutineUnanswered
+	overdueTotal := o.EquipmentHolders + o.RoutineUnanswered
 	s.nothingNeedsYou = s.Problems.Total == 0 && opNeeds == 0 && overdueTotal == 0
 
 	// problems
@@ -411,7 +386,7 @@ func headline(s MorningSummary) string {
 	if need > 0 {
 		parts = append(parts, plural(need, "operation needs attention", "operations need attention"))
 	}
-	if n := s.Overdue.EquipmentHolders + s.Overdue.SecretariatAction + s.Overdue.LettersWaiting + s.Overdue.RoutineUnanswered; n > 0 {
+	if n := s.Overdue.EquipmentHolders + s.Overdue.RoutineUnanswered; n > 0 {
 		parts = append(parts, fmt.Sprintf("%d overdue", n))
 	}
 	return strings.Join(parts, ", ")

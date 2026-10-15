@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Plus, Printer, FileText } from 'lucide-react';
 import { secretariatApi, SecDocument, SecTemplate } from '../../services/api';
 import ApprovalRow from './ApprovalRow';
-import AudiencePicker from './AudiencePicker';
+import AudiencePicker, { DeliverPicker } from './AudiencePicker';
 import OperationSelect from './OperationSelect';
 import {
   Badge, Btn, Card, Empty, ErrorBox, Field, Good, Muted, Page, PaperSheet, ReasonDialog, Spinner,
@@ -112,7 +112,8 @@ const DocumentView: React.FC<{ id: number }> = ({ id }) => {
   const curTo = to ?? d?.to ?? '';
   const curSubject = subject ?? d?.subject ?? '';
   const curBody = body ?? d?.body ?? '';
-  const curAudience = audience ?? d?.audience ?? 'all';
+  const circular = d?.kind === 'circular';
+  const curAudience = audience ?? d?.audience ?? (circular ? 'all' : '');
   const blanks = useMemo(() => blanksIn(curSubject, curBody), [curSubject, curBody]);
 
   const fillIn = (text: string) => text.replace(BLANK_RE, (m, k: string) => (fills[k]?.trim() ? fills[k].trim() : m));
@@ -123,7 +124,9 @@ const DocumentView: React.FC<{ id: number }> = ({ id }) => {
     setBusy('save'); setErr('');
     try {
       const r = await secretariatApi.updateDocument(d.id, {
-        to: curTo, subject: curSubject, body: curBody, audience: d.kind === 'circular' ? curAudience : undefined,
+        to: curTo, subject: curSubject, body: curBody,
+        // a letter or memo: 'none' takes the people in KSF off again; a circular always has an audience
+        audience: d.kind === 'circular' ? curAudience : audience === null ? undefined : (audience === '' || audience === 'user:' ? 'none' : audience),
       });
       if (!r.success) throw new Error(r.message || 'Could not save.');
       setTo(null); setSubject(null); setBody(null); setAudience(null);
@@ -134,7 +137,17 @@ const DocumentView: React.FC<{ id: number }> = ({ id }) => {
   const saveOnly = async () => { if (await save()) { setMsg('Saved.'); reload(); } };
   const send = async () => {
     if (!d) return;
-    if (!window.confirm('Send this letter now? It will be numbered KSF-... and cannot be changed after sending.')) return;
+    const aud = curAudience === 'user:' ? '' : curAudience;
+    let who = '';
+    if (d.kind !== 'circular' && aud) {
+      try {
+        const p = await secretariatApi.audiencePreview(aud);
+        const names = p.data?.names ?? [];
+        const n = p.data?.count ?? 0;
+        who = n === 0 ? '' : n === 1 || n === 2 ? names.slice(0, n).join(' and ') : `${names[0]} and ${n - 1} others`;
+      } catch (e) { setErr(errMsg(e)); return; }
+    }
+    if (!window.confirm(`Send this letter now${who ? ` to ${who}` : ''}? It will be numbered KSF-... and cannot be changed after sending.`)) return;
     if (!(await save())) return;
     setBusy('send'); setErr('');
     try {
@@ -176,6 +189,11 @@ const DocumentView: React.FC<{ id: number }> = ({ id }) => {
                 <Field label="About"><input value={curSubject} onChange={(e) => setSubject(e.target.value)} className={inputCls} /></Field>
                 <Field label="The words"><textarea value={curBody} onChange={(e) => setBody(e.target.value)} rows={12} className={textareaCls} /></Field>
                 {d.kind === 'circular' && <Field label="Who gets it"><AudiencePicker value={curAudience} onChange={setAudience} /></Field>}
+                {d.kind !== 'circular' && (
+                  <Field label="Deliver to people in KSF" hint="They get a short notification and find the letter under Letters for me. Leave it as 'Nobody' to only print it and enter it in the Register.">
+                    <DeliverPicker value={curAudience} onChange={setAudience} />
+                  </Field>
+                )}
                 {err && <ErrorBox>{err}</ErrorBox>}
                 <div className="flex flex-col sm:flex-row gap-2">
                   <Btn kind="plain" busy={busy === 'save'} onClick={saveOnly} className="flex-1">Save</Btn>
@@ -200,6 +218,7 @@ const DocumentView: React.FC<{ id: number }> = ({ id }) => {
               </div>
               <div className="rounded-lg border border-gray-200 overflow-hidden bg-white"><SealedSheet d={d} /></div>
               {d.kind === 'letter' && <Muted>It is also entered in the Register.</Muted>}
+              {d.kind !== 'circular' && (d.recipient_count ?? 0) > 0 && <Muted>Delivered to {d.recipient_count} {d.recipient_count === 1 ? 'person' : 'people'} in KSF. They find it under Letters for me.</Muted>}
               {d.kind === 'circular' && <Btn kind="plain" full onClick={() => nav.go('notices', d.notice_id ? { id: d.notice_id } : undefined)}>See who has read it</Btn>}
             </>
           )}
