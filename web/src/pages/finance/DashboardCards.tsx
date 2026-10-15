@@ -1,12 +1,11 @@
 import React from 'react';
 import { HandCoins, ShieldAlert } from 'lucide-react';
 import { Section } from '../../components/dashboard/DashboardParts';
-import MyAdvances from '../../components/shared/MyAdvances';
 import { financeApi } from '../../services/financeApi';
 import { Async, Badge, Btn, Card, useLoad } from './ui';
 
-// The Steward's extra dashboard sections (listed in FinanceDashboard's EXTRA_SECTIONS): the private warnings, the
-// advances out, and any advance the Steward has been given as a person.
+// The Steward's extra dashboard sections (listed in FinanceDashboard's EXTRA_SECTIONS): the private warnings and the
+// advances out.
 type SectionProps = { go: (page: string, extra?: Record<string, string>) => void };
 
 export const WarningsSection: React.FC<SectionProps> = ({ go }) => {
@@ -53,6 +52,3 @@ export const AdvancesSection: React.FC<SectionProps> = ({ go }) => {
     </Section>
   );
 };
-
-/** The Steward may also be given an advance by the other holder. Draws nothing when there is none. */
-export const MyAdvancesSection: React.FC<SectionProps> = () => <MyAdvances />;

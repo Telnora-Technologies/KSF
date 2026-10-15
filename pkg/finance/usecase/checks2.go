@@ -267,9 +267,6 @@ func checkAdvanceOverdue(c *checkCtx) []hit {
 		}
 		why := fmt.Sprintf("%s received %s on %s for \"%s\". It was due on %s, %d %s ago, and it has not been retired.",
 			a.PersonName, Kobo(a.AmountKobo).Format(), fmtDay(a.GivenOn), a.Purpose, fmtDay(a.DueOn), late, plural(late, "day", "days"))
-		if a.Status == model.AdvWaitingConfirm {
-			why += " They have not even confirmed receiving it."
-		}
 		out = append(out, hit{Subject: fmt.Sprintf("adv:%d", a.ID), Severity: sev, Title: a.PersonName + " is late retiring an advance", Why: why,
 			Data: map[string]interface{}{"advance": a.ID, "person_id": a.PersonID, "amount_kobo": a.AmountKobo, "due_on": a.DueOn, "days_late": late}})
 	}

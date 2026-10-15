@@ -464,12 +464,11 @@ func GetSummary(actor userModel.Users) (Summary, error) {
 
 // ---------------------------------------------------------------- the scheduled round and the daily digest
 
-// RunScheduledJobs is one round of the Finance background job: the checks, the advance reminders and, once a day
+// RunScheduledJobs is one round of the Finance background job: the checks and, once a day
 // after 07:00 Nigerian time, the private digest. Each part is protected on its own.
 func RunScheduledJobs() {
 	db := dbh()
 	safego.Run("finance checks", func() { runAllChecks(db, now()) })
-	safego.Run("finance advance reminders", func() { RunAdvanceReminders() })
 	safego.Run("finance digest", func() { RunDigest() })
 }
 

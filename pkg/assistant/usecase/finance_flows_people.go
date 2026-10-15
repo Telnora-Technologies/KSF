@@ -1,7 +1,8 @@
 package usecase
 
 // The Finance Assistant, part 6: advances. Give an advance to a person, record that a person retired (accounted
-// for) one, and the one money answer anybody may ask: "what do I owe Finance" (their OWN advance only).
+// for) one. Owner decision 2026-10-15: advances are recorded by the Steward only, so there is no money answer for
+// anybody else any more (the old "what do I owe Finance" flow was removed).
 
 import (
 	"errors"
@@ -17,7 +18,7 @@ import (
 )
 
 func financePeopleFlows() []flowDef {
-	return []flowDef{advanceFlow(), retireFlow(), mineFlow()}
+	return []flowDef{advanceFlow(), retireFlow()}
 }
 
 // ---------------------------------------------------------------- give an advance
@@ -72,9 +73,7 @@ func advanceFlow() flowDef {
 			}),
 			finAccountField("account", "Which account does the cash come from?", autoIncomeAccountCash),
 			{Key: "due", Kind: model.KindDate, Prompt: "By when must they account for it?", Options: dueOptionsFinance, Check: checkDueDate,
-				Why: "I remind the person on the due day, then 3 and 7 days later, then weekly, until they account for it."},
-			{Key: "inperson", Kind: model.KindYesNo, Prompt: "Did they take the cash from you in person? (If not, they confirm receiving it on their phone.)", Default: "no",
-				Why: "If they use the app, they confirm with their fingerprint or PIN, which is your proof. If they collected it from you, I record it as received on your word."},
+				Why: "The date is kept with the advance, and an advance that is still open after it shows on your Warnings as overdue."},
 		},
 	}
 	fl.Pre = preAdvance
@@ -83,8 +82,8 @@ func advanceFlow() flowDef {
 	fl.Verify = verifyAdvance
 	fl.Explain = func(db *gorm.DB, f fields) []string {
 		return []string{"Giving an advance takes the cash out of the account at once, but it is not spending: it is cash that a person holds until they account for it.",
-			"The person then reports what was spent and what is handed back, and you accept it. Whatever was spent is recorded then, against the right category.",
-			"Their reminders carry no amount or purpose, only “you have an advance that needs attention”."}
+			"Record it when you hand the cash over: an advance is always recorded as handed over in person, so it is open at once and the person is not asked to confirm anything.",
+			"When they account for it, you record their report for them (what was spent and what is handed back), and you accept it. Whatever was spent is recorded then, against the right category."}
 	}
 	warners["fin-advance"] = warnAdvance
 	return fl
@@ -122,10 +121,6 @@ func preAdvance(db *gorm.DB, text string, f fields) []string {
 			said = append(said, msg)
 		}
 	}
-	if inPersonRe.MatchString(text) && !notInPersonRe.MatchString(text) {
-		f["inperson"] = "yes"
-		said = append(said, "I will record it as handed over in person: no confirmation is needed on their phone.")
-	}
 	words := p.Cues["from"]
 	if words != "" {
 		said = append(said, accountFromWords(db, fl, f, "account", words, true)...)
@@ -142,11 +137,7 @@ func sumAdvance(db *gorm.DB, f fields) []string {
 	lines := []string{fmt.Sprintf("Give %s an advance of %s from %s.", personName(db, f["person"]), formatNaira(k), accountName(accts, aid)),
 		"For: " + f["purpose"] + " (" + catName(finCategories(act, "expense"), cid) + ").",
 		"They must account for it by " + prettyDate(f["due"]) + "."}
-	if f["inperson"] == "yes" {
-		lines = append(lines, "They took the cash from you in person, so it is recorded as received now.")
-	} else {
-		lines = append(lines, "They get a notice and confirm receiving it on their phone with their fingerprint or PIN.")
-	}
+	lines = append(lines, "Record it when you hand the cash over. It is recorded as handed over in person, so it is open at once.")
 	lines = append(lines, notesFor(f, "category", "account")...)
 	lines = append(lines, amountCheckLines(f, "amount")...)
 	for _, a := range accts {
@@ -198,7 +189,7 @@ func execAdvance(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
 	aid, _ := choiceID("a", f["account"])
 	cid, _ := choiceID("c", f["category"])
 	av, err := finUsecase.GiveAdvance(actor, finUsecase.AdvanceIn{
-		PersonID: pid, Amount: finAmount(koboOfField(f["amount"])), AccountID: aid, Purpose: f["purpose"], CategoryID: cid, DueOn: f["due"], CollectedInPerson: f["inperson"] == "yes",
+		PersonID: pid, Amount: finAmount(koboOfField(f["amount"])), AccountID: aid, Purpose: f["purpose"], CategoryID: cid, DueOn: f["due"],
 	})
 	if err != nil {
 		return result{}, err
@@ -206,9 +197,6 @@ func execAdvance(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
 	f["done_id"] = strconv.FormatUint(uint64(av.ID), 10)
 	msg := fmt.Sprintf("Advance #%d recorded: %s to %s from %s, for “%s”, to be accounted for by %s.", av.ID, av.Amount, av.PersonName, av.AccountName, av.Purpose, prettyDate(av.DueOn))
 	msgs := []string{msg}
-	if av.Status == "waiting_confirm" {
-		msgs = append(msgs, av.PersonName+" has been told to confirm receiving it on their phone. Until then it shows as waiting for them.")
-	}
 	return result{Messages: msgs, Follow: []model.Option{{Value: "adv-" + f["done_id"], Label: "Undo that (reverse it)", Flow: "fin-reverse", Fields: map[string]string{"entry": "#" + strconv.Itoa(int(av.LedgerID))}}}}, nil
 }
 
@@ -227,7 +215,7 @@ func verifyAdvance(db *gorm.DB, actor userModel.Users, f fields) []string {
 func advanceStatusWords(s string) string {
 	switch s {
 	case "waiting_confirm":
-		return "waiting for them to confirm"
+		return "open"
 	case "open":
 		return "open"
 	case "retirement_pending":
@@ -515,7 +503,7 @@ func preRetire(db *gorm.DB, text string, f fields) []string {
 		act := finActor(db, f)
 		if len(openAdvancesOf(act, pid)) == 0 {
 			if all, err := finUsecase.ListAdvances(act, finUsecase.AdvanceFilter{Status: "active", PersonID: pid}); err == nil && len(all) > 0 {
-				said = append(said, personName(db, f["person"])+" has an advance, but it is still waiting for them to confirm receiving it. It can be accounted for once it is confirmed.")
+				said = append(said, personName(db, f["person"])+" has an advance, but its report is already waiting for you to accept or send back.")
 			} else {
 				said = append(said, personName(db, f["person"])+" has no advance waiting to be accounted for.")
 			}
@@ -527,42 +515,6 @@ func preRetire(db *gorm.DB, text string, f fields) []string {
 	return said
 }
 
-// ---------------------------------------------------------------- what do I owe Finance (anybody, their own only)
-
-func mineFlow() flowDef {
-	return flowDef{
-		ID: "fin-mine", Title: "My advance from Finance", Who: anyoneWho,
-		Lookup: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
-			my, err := finUsecase.MyOpenAdvances(actor)
-			if err != nil {
-				return result{}, err
-			}
-			if len(my.Advances) == 0 {
-				return result{Messages: []string{"I do not see any advance from Finance that is still open for you. If you recently accounted for one and it was accepted, it is settled."}}, nil
-			}
-			msgs := []string{fmt.Sprintf("You have %d advance(s) from Finance that are not settled:", len(my.Advances))}
-			for _, a := range my.Advances {
-				line := fmt.Sprintf("• %s for “%s”, given %s, to be accounted for by %s.", a.Amount, a.Purpose, prettyDate(a.GivenOn), prettyDate(a.DueOn))
-				if a.Overdue {
-					line += fmt.Sprintf(" It is %d day(s) overdue.", a.DaysOverdue)
-				}
-				msgs = append(msgs, line)
-				switch {
-				case a.CanConfirm:
-					msgs = append(msgs, "   What to do: open the Finance card in the app and confirm you received it, with your fingerprint or PIN.")
-				case a.ReportSent:
-					msgs = append(msgs, "   Your report is with Finance. They will accept it or send it back with a question.")
-				case a.SendBackNote != "":
-					msgs = append(msgs, "   Finance sent your report back: “"+a.SendBackNote+"”. Open the advance in the app and send it again.")
-				case a.CanRetire:
-					msgs = append(msgs, "   What to do: open the advance in the app, list what you spent (with receipt photos) and what you are handing back.")
-				}
-			}
-			return result{Messages: msgs}, nil
-		},
-	}
-}
-
 // personHoldsAdvance: the sentence names one person who holds an unsettled advance ("kemi spent 20k").
 func personHoldsAdvance(c *phraseCtx) bool {
 	id, _ := extractPerson(c.db, c.toks, c.norm, map[string]bool{})
@@ -572,10 +524,4 @@ func personHoldsAdvance(c *phraseCtx) bool {
 	}
 	list, err := finUsecase.ListAdvances(c.actor, finUsecase.AdvanceFilter{Status: "active", PersonID: pid})
 	return err == nil && len(list) > 0
-}
-
-// actorHoldsAdvance: the person asking has an advance from Finance that is not settled (their own, nobody else's).
-func actorHoldsAdvance(c *phraseCtx) bool {
-	my, err := finUsecase.MyOpenAdvances(c.actor)
-	return err == nil && len(my.Advances) > 0
 }

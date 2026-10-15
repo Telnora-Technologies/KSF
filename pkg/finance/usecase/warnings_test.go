@@ -217,19 +217,19 @@ func TestWarnAdvanceOverdueAndMismatch(t *testing.T) {
 	require.Equal(t, model.SevWarning, h[0].Severity)
 	clock(2026, 11, 20, 9, 0)
 	require.Equal(t, model.SevSerious, hitsOf(t, w, "advance_overdue")[0].Severity)
-	// not confirmed yet adds a sentence
+	// an advance is always handed over in person now, so there is no "not confirmed yet" sentence any more
 	w2 := newWorldAt(t, oct13)
 	k2 := finUser(t, w2.db, "kemi")
 	w2.give(t, k2.ID, "20000", "2026-10-14", false)
 	clock(2026, 10, 20, 9, 0)
-	require.Contains(t, hitsOf(t, w2, "advance_overdue")[0].Why, "not even confirmed")
+	require.NotContains(t, hitsOf(t, w2, "advance_overdue")[0].Why, "confirmed")
 	// retired: gone
 	w3 := newWorldAt(t, oct13)
 	k3 := finUser(t, w3.db, "kemi")
 	a := w3.give(t, k3.ID, "1000", "2026-10-14", true)
 	clock(2026, 10, 20, 9, 0)
 	require.Len(t, hitsOf(t, w3, "advance_overdue"), 1)
-	_, err := RetireMyAdvance(k3, a.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "1000")}})
+	_, err := stewardRetire(w3, a.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "1000")}})
 	require.NoError(t, err)
 	require.Empty(t, hitsOf(t, w3, "advance_overdue"), "reported, so no longer late")
 
@@ -238,7 +238,7 @@ func TestWarnAdvanceOverdueAndMismatch(t *testing.T) {
 	w4 := newWorldAt(t, oct13)
 	k4 := finUser(t, w4.db, "kemi")
 	a4 := w4.give(t, k4.ID, "20000", "2026-10-20", true)
-	_, err = RetireMyAdvance(k4, a4.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "12000")}, ReturnedAmount: amt("5000")})
+	_, err = stewardRetire(w4, a4.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "12000")}, ReturnedAmount: amt("5000")})
 	require.NoError(t, err)
 	h = hitsOf(t, w4, "retirement_mismatch")
 	require.Len(t, h, 1)
@@ -774,11 +774,9 @@ func TestScheduledRoundRunsEverythingAndIsRepeatable(t *testing.T) {
 	w.db.Model(&model.Warning{}).Count(&warns)
 	w.db.Model(&model.AdvanceReminder{}).Count(&reminders)
 	require.Greater(t, warns, int64(0))
-	require.EqualValues(t, 1, reminders)
+	require.EqualValues(t, 0, reminders, "no reminders to the person any more")
 	require.Len(t, w.notes(w.steward.ID), 1, "one digest")
-	for _, n := range w.notes(kemi.ID) {
-		require.NotRegexp(t, `\d`, n.Body)
-	}
+	require.Empty(t, w.notes(kemi.ID), "the person gets nothing")
 	// Finance's private job rows are in Finance's own table
 	var jr int64
 	w.db.Model(&model.JobRun{}).Count(&jr)

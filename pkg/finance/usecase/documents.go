@@ -14,8 +14,9 @@ package usecase
 // and advance slips (AS-2026-0001) get theirs lazily, inside the transaction that records their first issue, so a
 // number is never given twice and a failed issue leaves no gap.
 //
-// Who: Finance holders only, except that the person who holds an advance may take THEIR OWN advance slip
-// (MyAdvanceSlip). Everything is audited in Finance's own trail (never the shared audit log).
+// Who: Finance holders only (owner decision 2026-10-15: the person who holds an advance no longer downloads their
+// own slip; the Steward prints it from the Documents page and the person signs it). Everything is audited in
+// Finance's own trail (never the shared audit log).
 
 import (
 	"errors"
@@ -457,31 +458,6 @@ func renderPDFOrError(v DocView, at time.Time, forRecipient bool) ([]byte, strin
 		return nil, "", errors.New("could not make the PDF: " + err.Error())
 	}
 	return b, v.FileName, nil
-}
-
-// MyAdvanceSlip is the person's OWN advance slip. Any signed-in person may call it, for an advance that was given
-// to them; anyone else's (or a missing or cancelled one) is "not found". It counts as an issue in the Steward's log
-// and shows nothing beyond the slip itself (no account name).
-func MyAdvanceSlip(actor userModel.Users, id uint) ([]byte, string, error) {
-	db := dbh()
-	if _, err := myAdvance(db, actor, id); err != nil {
-		return nil, "", err
-	}
-	v, row, err := recordIssue(actor, model.DocAdvance, id, "downloaded by the person it was given to", true)
-	if err != nil {
-		return nil, "", err
-	}
-	// The signature line names the holder who gave the advance, not the recipient who is downloading it.
-	var a model.Advance
-	if db.First(&a, id).Error == nil {
-		var by userModel.Users
-		if db.First(&by, a.CreatedByID).Error == nil {
-			v.StewardName = personName(by)
-			f, _ := loadFacts(db, model.DocAdvance, id, false)
-			v.SignatureLines = signatureLines(f, v.StewardName)
-		}
-	}
-	return renderPDFOrError(v, row.IssuedAt, true)
 }
 
 // ---------------------------------------------------------------- the list

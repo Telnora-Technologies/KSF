@@ -680,11 +680,6 @@ export const canAccessScreen = (role: UserRole, screenName: string, extraScreens
   // Library are for every signed-in role (the server only shows each person what is theirs).
   if (screenName === 'secMyWork' || screenName === 'secLibrary') return true;
 
-  // Finance, "My advances": a person who was given an advance confirms it and reports on it. Every signed-in role may open
-  // this screen; the server (finance-me) only ever answers with the caller's OWN advances, and an empty list for everyone else.
-  // Without this line the route guard would send the person back to the dashboard.
-  if (screenName === 'financeMyAdvances') return true;
-
   const allowed = extraScreens.length ? [...perms.allowedScreens, ...extraScreens] : perms.allowedScreens;
 
   // A screen built as an Expo Router dynamic segment (e.g. app/(app)/lost_and_found/[id].tsx)

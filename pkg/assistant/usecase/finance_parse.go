@@ -309,8 +309,6 @@ func readPeriod(text string) periodRead {
 
 // ---------------------------------------------------------------- yes / no cues
 
-var inPersonRe = regexp.MustCompile(`(?i)\b(in person|collected|collects|took it|picked it up|picked up|came for it|cash in hand|handed|hand it|in hand|physically)\b`)
-var notInPersonRe = regexp.MustCompile(`(?i)\b(confirm on (?:their|his|her) phone|on (?:their|his|her) phone|through the app|via the app|ask (?:them|him|her) to confirm)\b`)
 var receivedRe = regexp.MustCompile(`(?i)\b(arrived|has arrived|have arrived|received|has come|came in|landed|came through|is in|are in|in the bank|into the bank|deposited|paid in|already|has been paid|has been sent|sent|gave|disbursed|transferred)\b`)
 
 var payVerbRe = regexp.MustCompile(`(?i)\b(pay|paid|pays|paying|payment|payments|spent|spend|bought|buy|settle|settled|give|gave|send|sent|record|log|expense|handed|hand|transfer)\b`)

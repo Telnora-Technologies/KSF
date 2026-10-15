@@ -75,7 +75,7 @@ export interface FinAuditLine { id: number; created_at: string; user_id?: number
 export interface FinAuditPage { items: FinAuditLine[]; total: number; page: number; limit: number }
 
 // ---- Stages 3-6: advances, counts, bank checks, the church report, warnings (see FINANCE_CONTRACT.md "Stages 3-6")
-export type FinAdvanceStatus = 'waiting_confirm' | 'open' | 'retirement_pending' | 'retired' | 'cancelled'
+export type FinAdvanceStatus = 'open' | 'retirement_pending' | 'retired' | 'cancelled'
 export interface FinRetirementLine {
   id: number; retirement_id?: number; description: string; amount_kobo: number; amount: string; category_id?: number; category_name?: string
   receipt_url?: string; has_receipt?: boolean; ledger_id?: number; no_receipt?: boolean; unaccounted?: boolean
@@ -99,14 +99,6 @@ export interface FinReportBody {
   lines: { description: string; amount: string; category_id?: number; receipt?: string }[]
   returned_amount?: string; returned_account_id?: number; note?: string
 }
-export interface FinMyAdvance {
-  id: number; purpose: string; amount_kobo: number; amount: string; given_on: string; due_on: string; status: FinAdvanceStatus
-  overdue?: boolean; days_overdue?: number; collected_in_person?: boolean; confirmed_at?: string | null
-  can_confirm: boolean; can_retire: boolean; report_sent: boolean; send_back_note?: string
-  report_adds_up?: boolean; report_difference_kobo?: number
-}
-export interface FinMyAdvances { advances: FinMyAdvance[]; expense_categories: { id: number; name: string }[] }
-
 export interface FinCount {
   id?: number; created_at?: string; account_id: number; account_name?: string; counted_on?: string; expected_kobo: number; expected: string
   counted_kobo: number; counted: string; diff_kobo: number; difference: string; reason?: string; note?: string; needs_reason?: boolean; dry_run?: boolean
@@ -287,7 +279,7 @@ export const financeApi = {
   advances: (p: { status?: string; person?: number; overdue?: boolean } = {}) => call<FinAdvance[]>('GET', '/advances', undefined, { status: p.status, person: p.person, overdue: p.overdue ? 'true' : undefined }),
   holdings: () => call<FinHolding[]>('GET', '/advances/holdings'),
   advance: (id: number) => call<FinAdvance>('GET', `/advances/${id}`),
-  giveAdvance: (b: { person_id: number; amount: string; account_id: number; purpose: string; category_id: number; project_id?: number; due_on: string; collected_in_person?: boolean; note?: string }) => call<FinAdvance>('POST', '/advances', b),
+  giveAdvance: (b: { person_id: number; amount: string; account_id: number; purpose: string; category_id: number; project_id?: number; due_on: string; note?: string }) => call<FinAdvance>('POST', '/advances', b),
   retireForPerson: (id: number, b: FinReportBody) => call<FinAdvance>('POST', `/advances/${id}/retire`, b),
   acceptReport: (id: number, b: { reason?: string; returned_account_id?: number }) => call<FinAdvance>('POST', `/advances/${id}/accept-retirement`, b),
   sendBack: (id: number, note: string) => call<FinAdvance>('POST', `/advances/${id}/send-back`, { note }),
@@ -322,11 +314,6 @@ export const financeApi = {
   forecast: (categoryId: number) => call<FinForecast>('GET', '/forecast', undefined, { category_id: categoryId }),
   canAfford: (b: { amount: string; category_id: number; account_id: number; project_id?: number }) => call<FinCanAfford>('POST', '/can-afford', b),
 
-  // ---- finance-me: open to every signed-in person, only ever their OWN advances
-  myAdvances: () => call<FinMyAdvances>('GET', '/advances', undefined, undefined, '/finance-me'),
-  confirmMyAdvance: (id: number, unlock_method: 'biometric' | 'pin') => call<{ message: string }>('POST', `/advances/${id}/confirm`, { unlock_method }, undefined, '/finance-me'),
-  reportMyAdvance: (id: number, b: FinReportBody) => call<FinMyAdvance>('POST', `/advances/${id}/retire`, b, undefined, '/finance-me'),
-
   audit: (page = 1, limit = 50) => call<FinAuditPage>('GET', '/audit', undefined, { page, limit }),
 
   // ---- documents (PDFs)
@@ -336,6 +323,4 @@ export const financeApi = {
   downloadDocumentPdf: (kind: FinDocKind, id: number, issueId: number, name: string) => downloadPdf(`/finance/documents/${kind}/${id}/pdf?issue_id=${issueId}`, name),
   documents: (p: { kind?: string; q?: string; from?: string; to?: string; page?: number; limit?: number }) =>
     call<FinDocPage>('GET', '/documents', undefined, { kind: p.kind, q: p.q, from: p.from, to: p.to, page: p.page, limit: p.limit }),
-  /** The person's OWN advance slip (any signed-in person; the server refuses anyone else's). */
-  downloadMyAdvanceSlip: (id: number) => downloadPdf(`/finance-me/advances/${id}/slip.pdf`, `advance-slip-${id}`),
 }

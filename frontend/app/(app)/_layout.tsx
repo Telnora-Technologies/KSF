@@ -493,7 +493,6 @@ export default function AppLayout() {
     financeAdvances: { title: 'Advances', icon: 'cash-outline' },
     financeReconcile: { title: 'Reconciliation', icon: 'scale-outline' },
     financeWarnings: { title: 'Warnings', icon: 'shield-checkmark-outline' },
-    financeMyAdvances: { title: 'My advances', icon: 'cash-outline' },
     financeDocuments: { title: 'Documents', icon: 'document-text-outline' },
   };
 

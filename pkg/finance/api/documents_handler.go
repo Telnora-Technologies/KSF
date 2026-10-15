@@ -1,7 +1,7 @@
 package api
 
-// HTTP for the official documents (receipt, payment voucher, advance slip). Finance holders only, except the
-// person's own advance slip. All rules are in the use case.
+// HTTP for the official documents (receipt, payment voucher, advance slip). Finance holders only.
+// All rules are in the use case.
 
 import (
 	"net/http"
@@ -63,14 +63,4 @@ func ListDocuments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ok(w, v, "Documents retrieved")
-}
-
-// MyAdvanceSlip: the person's own advance slip (any signed-in person; own advance only).
-func MyAdvanceSlip(w http.ResponseWriter, r *http.Request) {
-	b, name, err := usecase.MyAdvanceSlip(req.GetLoggedInUser(r), idParam(r, "id"))
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	sendPDF(w, b, name)
 }

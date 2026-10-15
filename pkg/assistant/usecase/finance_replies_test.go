@@ -85,7 +85,7 @@ func TestFinanceRepliesTakeTheRightThingsFromASentence(t *testing.T) {
 		// ---- advances
 		{"give tobi an advance of 50k for the camp, due friday", []string{"Tobi Two (tobi) an advance of ₦50,000", "For: the camp"}, nil},
 		{"advance mia 20k for fuel due in 10 days", []string{"Mia Obi", "₦20,000", "due=" + ahead(10)}, nil},
-		{"give tom an advance of fifty thousand naira for tents, collected in person", []string{"amount=₦50,000", "inperson=yes", "purpose=tents"}, nil},
+		{"give tom an advance of fifty thousand naira for tents, collected in person", []string{"amount=₦50,000", "purpose=tents"}, nil},
 		{"give tobi an advance of 20k for tents within 2 weeks", []string{"due=" + ahead(14)}, nil},
 		// ---- advances being accounted for
 		{"kemi spent 12k and returned 8k", []string{"Spent ₦12,000, handed back ₦8,000", "It adds up exactly"}, nil},

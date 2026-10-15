@@ -504,7 +504,7 @@ func Router(router *mux.Router) {
 }
 
 // RouterWith is Router with the access middleware chosen by the caller (tests pass stand-ins for the token check):
-// auth guards /api/v1/finance (holders only), meAuth guards /api/v1/finance-me (any signed-in person, own data only).
+// auth guards /api/v1/finance (holders only). meAuth is no longer used (the finance-me routes were removed).
 func RouterWith(router *mux.Router, auth mux.MiddlewareFunc, meAuth mux.MiddlewareFunc) {
 	g := router.PathPrefix("/api/v1/finance").Subrouter()
 	g.Use(auth)
@@ -570,13 +570,10 @@ func RouterWith(router *mux.Router, auth mux.MiddlewareFunc, meAuth mux.Middlewa
 	g.HandleFunc("/documents/{kind}/{id:[0-9]+}/issue", IssueDocument).Methods("POST")
 	g.HandleFunc("/documents/{kind}/{id:[0-9]+}/pdf", DocumentPDF).Methods("GET")
 
-	// The only routes open to people who are not Finance holders. They act on the caller's OWN advances only.
-	me := router.PathPrefix("/api/v1/finance-me").Subrouter()
-	me.Use(meAuth)
-	me.HandleFunc("/advances", MyAdvances).Methods("GET")
-	me.HandleFunc("/advances/{id:[0-9]+}/confirm", ConfirmMyAdvance).Methods("POST")
-	me.HandleFunc("/advances/{id:[0-9]+}/retire", RetireMyAdvance).Methods("POST")
-	me.HandleFunc("/advances/{id:[0-9]+}/slip.pdf", MyAdvanceSlip).Methods("GET")
+	// Owner decision 2026-10-15: there are no routes for people who are not Finance holders any more (the old
+	// /api/v1/finance-me/* routes for a person's own advances were removed). meAuth is kept only so the callers
+	// and tests do not change.
+	_ = meAuth
 }
 
 func muxVar(r *http.Request, key string) string { return mux.Vars(r)[key] }

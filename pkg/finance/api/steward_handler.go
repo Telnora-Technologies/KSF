@@ -1,7 +1,7 @@
 package api
 
 // HTTP for Finance stages 3 to 6: advances, counts, bank checks, the month checklist, the church report, the
-// Steward's private warnings, and the three "finance-me" routes a person uses for their OWN advances.
+// Steward's private warnings. (The old "finance-me" routes for a person's own advances were removed on 2026-10-15.)
 
 import (
 	"encoding/json"
@@ -293,46 +293,4 @@ func CanAfford(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ok(w, v, "Checked")
-}
-
-// ---- finance-me: a person's OWN advances (any signed-in person; the use case acts only on the caller's own)
-
-func MyAdvances(w http.ResponseWriter, r *http.Request) {
-	v, err := usecase.MyOpenAdvances(req.GetLoggedInUser(r))
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	ok(w, v, "Your advances retrieved")
-}
-
-func ConfirmMyAdvance(w http.ResponseWriter, r *http.Request) {
-	var b struct {
-		Method    string   `json:"unlock_method"`
-		Latitude  *float64 `json:"latitude"`
-		Longitude *float64 `json:"longitude"`
-	}
-	if !body(w, r, &b) {
-		return
-	}
-	msg, err := usecase.ConfirmMyAdvance(req.GetLoggedInUser(r), idParam(r, "id"), b.Method, b.Latitude, b.Longitude)
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	ok(w, nil, msg)
-}
-
-func RetireMyAdvance(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, maxRetireBody)
-	var b usecase.RetireIn
-	if !body(w, r, &b) {
-		return
-	}
-	v, err := usecase.RetireMyAdvance(req.GetLoggedInUser(r), idParam(r, "id"), b)
-	if err != nil {
-		fail(w, err)
-		return
-	}
-	ok(w, v, "Thank you. Your report was sent to Finance.")
 }

@@ -3,10 +3,11 @@ package usecase
 // Advances and their retirement.
 //
 // The Steward gives cash to a person as an ADVANCE: a normal ledger line (kind "advance", out of the account) plus
-// a fin_advances row. Unless the person collected it in person, the person confirms receiving it in their own app
-// (fingerprint or PIN, the same idea as the equipment handover). The person then RETIRES it: says what was spent
-// (lines, with optional receipt photos) and how much is handed back. The Steward ACCEPTS the retirement, which
-// books the spending as ordinary expenses and settles the advance.
+// a fin_advances row. Owner decision 2026-10-15: advances are recorded by the Steward ONLY. The Steward records the
+// advance when the cash is handed over in person, so it is "open" at once (there is no confirmation step for the
+// person). The Steward later RETIRES it for the person: records what was spent (lines, with optional receipt
+// photos) and how much was handed back. The Steward then ACCEPTS the retirement, which books the spending as
+// ordinary expenses and settles the advance (or sends it back with a note).
 //
 // How the books balance (all inside one transaction, in this order so no balance dips below zero):
 //   1. advance_return IN for (spent + unaccounted)   - the advance being settled by spending
@@ -16,8 +17,7 @@ package usecase
 // Category totals and budgets count only the expense lines; advance and advance_return lines are never income
 // or spending.
 //
-// The person-facing functions (the "finance-me" routes) work on the caller's OWN advances only and return
-// nothing else: no balances, no account names, no other people.
+// Nothing here is shown to the person who holds the advance: there are no person-facing routes or notifications.
 
 import (
 	"fmt"
@@ -81,12 +81,6 @@ func notifyUser(userID uint, title, body, refType string, refID uint) {
 	}
 	rid := refID
 	_, _ = notificationsUsecase.CreateNotification(userID, notificationsModel.NotifOperationalUpdate, title, body, refType, &rid)
-}
-
-func notifyHolders(db *gorm.DB, title, body, refType string, refID uint) {
-	for _, h := range financeHolders(db) {
-		notifyUser(h.ID, title, body, refType, refID)
-	}
 }
 
 // ---------------------------------------------------------------- views (Steward)
@@ -227,7 +221,7 @@ type AdvanceIn struct {
 	ProjectID         uint   `json:"project_id"`
 	OperationID       uint   `json:"operation_id"`
 	DueOn             string `json:"due_on"`
-	CollectedInPerson bool   `json:"collected_in_person"`
+	CollectedInPerson bool   `json:"collected_in_person"` // still accepted, ignored: an advance is always handed over in person
 	Note              string `json:"note"`
 	Date              string `json:"date"`
 }
@@ -240,7 +234,9 @@ func activeUser(db *gorm.DB, id uint) (userModel.Users, bool) {
 	return u, true
 }
 
-// GiveAdvance hands cash to a person. The money leaves the account now.
+// GiveAdvance records cash handed to a person. The money leaves the account now. The Steward always records an
+// advance as handed over in person, so it is open at once; the old collected_in_person field is still accepted
+// but ignored. Nobody is notified.
 func GiveAdvance(actor userModel.Users, in AdvanceIn) (AdvanceView, error) {
 	if err := requireFinance(actor); err != nil {
 		return AdvanceView{}, err
@@ -290,6 +286,7 @@ func GiveAdvance(actor userModel.Users, in AdvanceIn) (AdvanceView, error) {
 		return AdvanceView{}, refuse("That operation was not found.")
 	}
 	var adv model.Advance
+	handedAt := now()
 	err = finTx(db, func(tx *gorm.DB) error {
 		var pid *uint
 		if proj != nil {
@@ -303,23 +300,16 @@ func GiveAdvance(actor userModel.Users, in AdvanceIn) (AdvanceView, error) {
 		}
 		adv = model.Advance{PersonID: person.ID, PersonName: personName(person), AmountKobo: int64(amt), AccountID: in.AccountID, LedgerID: line.ID,
 			Purpose: purpose, CategoryID: uptr(cat.ID), ProjectID: pid, OperationID: uptr(in.OperationID), GivenOn: date, DueOn: due,
-			Status: model.AdvWaitingConfirm, CollectedInPerson: in.CollectedInPerson, Note: trim(in.Note, 255), CreatedByID: actor.ID}
-		if in.CollectedInPerson {
-			t := now()
-			adv.Status, adv.ConfirmedAt, adv.ConfirmMethod = model.AdvOpen, &t, "in_person"
-		}
+			Status: model.AdvOpen, CollectedInPerson: true, ConfirmedAt: &handedAt, ConfirmMethod: "in_person", Note: trim(in.Note, 255), CreatedByID: actor.ID}
 		if err := tx.Create(&adv).Error; err != nil {
 			return err
 		}
-		audit(tx, actor, "advance_given", fmt.Sprintf("gave %s to %s as advance %d (%s), due %s, collected in person: %v, line %d",
-			amt.Format(), personName(person), adv.ID, purpose, due, in.CollectedInPerson, line.ID))
+		audit(tx, actor, "advance_given", fmt.Sprintf("gave %s to %s as advance %d (%s), due %s, handed over in person, line %d",
+			amt.Format(), personName(person), adv.ID, purpose, due, line.ID))
 		return nil
 	})
 	if err != nil {
 		return AdvanceView{}, err
-	}
-	if !in.CollectedInPerson {
-		notifyUser(person.ID, "You have an advance to confirm", "Finance has recorded an advance for you. Please open the app and confirm you received it.", "finance_advance", adv.ID)
 	}
 	return advanceViews(db, []model.Advance{adv}, true)[0], nil
 }
@@ -528,7 +518,7 @@ func submitRetirement(actor userModel.Users, adv model.Advance, in RetireIn, onB
 	return r, err
 }
 
-// RetireForPerson is the Steward writing the report for a person who does not use the app.
+// RetireForPerson is the Steward recording the report for the person (the only way a report is made).
 func RetireForPerson(actor userModel.Users, id uint, in RetireIn) (AdvanceView, error) {
 	if err := requireFinance(actor); err != nil {
 		return AdvanceView{}, err
@@ -552,8 +542,6 @@ func checkRetirable(adv model.Advance) error {
 	switch adv.Status {
 	case model.AdvOpen:
 		return nil
-	case model.AdvWaitingConfirm:
-		return refuse("The money has not been confirmed as received yet.")
 	case model.AdvRetirementPending:
 		return refuse("A report for this advance is already waiting.")
 	}
@@ -686,7 +674,6 @@ func AcceptRetirement(actor userModel.Users, id uint, in AcceptIn) (AdvanceView,
 	if err != nil {
 		return AdvanceView{}, err
 	}
-	notifyUser(adv.PersonID, "Your advance report was accepted", "Finance accepted your report. Thank you.", "finance_advance", adv.ID)
 	db.First(&adv, id)
 	return advanceViews(db, []model.Advance{adv}, true)[0], nil
 }
@@ -705,7 +692,7 @@ func ifReason(r string) string {
 	return ", accepted because: " + r
 }
 
-// SendBackRetirement returns a report to the person with a note; the advance is open again.
+// SendBackRetirement returns a report with a note; the advance is open again so the Steward can record it afresh.
 func SendBackRetirement(actor userModel.Users, id uint, note string) (AdvanceView, error) {
 	if err := requireFinance(actor); err != nil {
 		return AdvanceView{}, err
@@ -738,174 +725,6 @@ func SendBackRetirement(actor userModel.Users, id uint, note string) (AdvanceVie
 	if err != nil {
 		return AdvanceView{}, err
 	}
-	notifyUser(adv.PersonID, "Finance sent your advance report back", "Finance has a question about your report. Please open it in the app.", "finance_advance", adv.ID)
 	db.First(&adv, id)
 	return advanceViews(db, []model.Advance{adv}, true)[0], nil
-}
-
-// ---------------------------------------------------------------- the person's own advances (finance-me)
-
-type MyAdvance struct {
-	ID                   uint       `json:"id"`
-	Purpose              string     `json:"purpose"`
-	AmountKobo           int64      `json:"amount_kobo"`
-	Amount               string     `json:"amount"`
-	GivenOn              string     `json:"given_on"`
-	DueOn                string     `json:"due_on"`
-	Status               string     `json:"status"`
-	Overdue              bool       `json:"overdue"`
-	DaysOverdue          int        `json:"days_overdue"`
-	CollectedInPerson    bool       `json:"collected_in_person"`
-	ConfirmedAt          *time.Time `json:"confirmed_at,omitempty"`
-	CanConfirm           bool       `json:"can_confirm"`
-	CanRetire            bool       `json:"can_retire"`
-	ReportSent           bool       `json:"report_sent"`
-	SendBackNote         string     `json:"send_back_note,omitempty"`
-	ReportAddsUp         *bool      `json:"report_adds_up,omitempty"`
-	ReportDifferenceKobo *int64     `json:"report_difference_kobo,omitempty"`
-}
-
-type MyCategory struct {
-	ID   uint   `json:"id"`
-	Name string `json:"name"`
-}
-
-type MyAdvances struct {
-	Advances          []MyAdvance  `json:"advances"`
-	ExpenseCategories []MyCategory `json:"expense_categories"`
-}
-
-func myAdvanceView(db *gorm.DB, a model.Advance) MyAdvance {
-	v := MyAdvance{ID: a.ID, Purpose: a.Purpose, AmountKobo: a.AmountKobo, Amount: Kobo(a.AmountKobo).Format(), GivenOn: a.GivenOn, DueOn: a.DueOn,
-		Status: a.Status, CollectedInPerson: a.CollectedInPerson, ConfirmedAt: a.ConfirmedAt, SendBackNote: a.SendBackNote,
-		CanConfirm: a.Status == model.AdvWaitingConfirm, CanRetire: a.Status == model.AdvOpen, ReportSent: a.Status == model.AdvRetirementPending}
-	v.Overdue, v.DaysOverdue = isOverdue(a, today())
-	if a.Status == model.AdvRetirementPending {
-		var r model.Retirement
-		if db.Where("advance_id = ? AND status = ?", a.ID, model.RetPending).Order("id DESC").First(&r).Error == nil {
-			up := r.DiffKobo == 0
-			d := r.DiffKobo
-			v.ReportAddsUp, v.ReportDifferenceKobo = &up, &d
-		}
-	}
-	return v
-}
-
-// MyOpenAdvances lists the caller's own advances that are not settled. Any signed-in person may call it; it
-// returns nothing about anyone else, no accounts and no balances.
-func MyOpenAdvances(actor userModel.Users) (MyAdvances, error) {
-	db := dbh()
-	var list []model.Advance
-	db.Where("person_id = ? AND status IN ?", actor.ID, []string{model.AdvWaitingConfirm, model.AdvOpen, model.AdvRetirementPending}).Order("due_on, id").Find(&list)
-	out := MyAdvances{Advances: []MyAdvance{}, ExpenseCategories: []MyCategory{}}
-	for _, a := range list {
-		out.Advances = append(out.Advances, myAdvanceView(db, a))
-	}
-	if len(list) > 0 {
-		var cats []model.Category
-		db.Where("kind = ? AND active = ?", model.KindExpenseCat, true).Order("name").Find(&cats)
-		for _, c := range cats {
-			out.ExpenseCategories = append(out.ExpenseCategories, MyCategory{ID: c.ID, Name: c.Name})
-		}
-	}
-	return out, nil
-}
-
-func myAdvance(db *gorm.DB, actor userModel.Users, id uint) (model.Advance, error) {
-	var a model.Advance
-	// Someone else's advance and a missing one give the same answer.
-	if db.First(&a, id).Error != nil || a.PersonID != actor.ID || a.Status == model.AdvCancelled {
-		return a, notFoundAdvance()
-	}
-	return a, nil
-}
-
-// ConfirmMyAdvance is the person confirming, in their own app with fingerprint or PIN, that they received the cash.
-func ConfirmMyAdvance(actor userModel.Users, id uint, method string, lat, lng *float64) (string, error) {
-	method = strings.ToLower(strings.TrimSpace(method))
-	if method != "biometric" && method != "pin" {
-		return "", refuse("Confirm with your fingerprint or your phone PIN.")
-	}
-	db := dbh()
-	a, err := myAdvance(db, actor, id)
-	if err != nil {
-		return "", err
-	}
-	if a.Status != model.AdvWaitingConfirm {
-		return "", refuse("You already confirmed this.")
-	}
-	t := now()
-	res := db.Model(&model.Advance{}).Where("id = ? AND person_id = ? AND status = ?", id, actor.ID, model.AdvWaitingConfirm).
-		Updates(map[string]interface{}{"status": model.AdvOpen, "confirmed_at": t, "confirm_method": method, "confirm_lat": lat, "confirm_lng": lng})
-	if res.Error != nil {
-		return "", refuse("Your confirmation could not be saved, please try again.")
-	}
-	if res.RowsAffected == 0 {
-		return "", refuse("You already confirmed this.")
-	}
-	audit(nil, actor, "advance_confirmed", fmt.Sprintf("%s confirmed receiving advance %d (%s)", personName(actor), id, method))
-	notifyUser(a.CreatedByID, "An advance was confirmed", "A person confirmed receiving their advance.", "finance_advance", a.ID)
-	return "Thank you. Your receipt is confirmed.", nil
-}
-
-// RetireMyAdvance is the person reporting what they spent and handing back the rest.
-func RetireMyAdvance(actor userModel.Users, id uint, in RetireIn) (MyAdvance, error) {
-	db := dbh()
-	a, err := myAdvance(db, actor, id)
-	if err != nil {
-		return MyAdvance{}, err
-	}
-	if err := checkRetirable(a); err != nil {
-		return MyAdvance{}, err
-	}
-	if _, err := submitRetirement(actor, a, in, false); err != nil {
-		return MyAdvance{}, err
-	}
-	notifyHolders(db, "An advance report is waiting", "A person has reported on their advance. It is waiting for you.", "finance_advance", a.ID)
-	db.First(&a, id)
-	return myAdvanceView(db, a), nil
-}
-
-// ---------------------------------------------------------------- reminders
-
-// reminderMilestone turns "days late" into the reminder number: due day (0), +3 days (3), +7 days (7), then
-// every week (14, 21, ...). A milestone is sent once, even if the server was off on the exact day.
-func reminderMilestone(daysLate int) int {
-	switch {
-	case daysLate < 0:
-		return -1
-	case daysLate < 3:
-		return 0
-	case daysLate < 7:
-		return 3
-	case daysLate < 14:
-		return 7
-	}
-	return 7 + 7*((daysLate-7)/7)
-}
-
-// RunAdvanceReminders reminds the person who holds an unsettled advance that is due or late. The text never
-// carries an amount. Returns how many reminders were sent.
-func RunAdvanceReminders() int {
-	db := dbh()
-	day := today()
-	var list []model.Advance
-	db.Where("status IN ? AND due_on <= ?", []string{model.AdvWaitingConfirm, model.AdvOpen}, day).Find(&list)
-	sent := 0
-	for _, a := range list {
-		m := reminderMilestone(daysBetween(a.DueOn, day))
-		if m < 0 {
-			continue
-		}
-		if _, ok := activeUser(db, a.PersonID); !ok {
-			continue
-		}
-		// claim first: the unique (advance, milestone) row makes a second round (or a second server) skip it
-		if err := db.Create(&model.AdvanceReminder{AdvanceID: a.ID, Milestone: m}).Error; err != nil {
-			continue
-		}
-		notifyUser(a.PersonID, "A reminder from Finance", "You have an advance that needs your attention. Please open it in the app.", "finance_advance", a.ID)
-		sent++
-	}
-	return sent
 }

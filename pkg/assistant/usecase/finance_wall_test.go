@@ -79,8 +79,6 @@ func TestFinNoFinanceFlowForAnyoneButHolders(t *testing.T) {
 			holder := finUsecase.IsFinance(actor)
 			want := false
 			switch id {
-			case "fin-mine":
-				want = true
 			case "fin-refused":
 				want = !holder
 			default:
@@ -114,9 +112,6 @@ func TestFinNoPhrasingReachesAFinanceFlowForOthers(t *testing.T) {
 			r, err := Message(w.actors[role], model.Request{Answer: s})
 			require.NoError(t, err)
 			require.False(t, isFinanceFlow(r.Flow) && r.Flow != "fin-refused", "%s: %q reached %s", role, s, r.Flow)
-			if r.Flow != "" {
-				require.NotEqual(t, "fin-mine", r.Flow, "%s: %q", role, s)
-			}
 		}
 	}
 }
@@ -143,10 +138,10 @@ func TestFinMenusHelpAndOpeningsNeverMentionFinanceToOthers(t *testing.T) {
 		for _, o := range menu(w.db, actor) {
 			require.False(t, isFinanceFlow(o.Flow), "%s: menu has %s", role, o.Flow)
 		}
-		// the list of flows a person may use holds only the two everybody-flows, which are never on a menu
+		// the list of flows a person may use holds only the refusal flow, which is never on a menu
 		for _, fl := range flowsFor(w.db, actor) {
 			if isFinanceFlow(fl.ID) {
-				require.True(t, fl.ID == "fin-mine" || fl.ID == "fin-refused", "%s may use %s", role, fl.ID)
+				require.True(t, fl.ID == "fin-refused", "%s may use %s", role, fl.ID)
 			}
 		}
 		// a sentence nobody understood lists the menu: still nothing about money
@@ -220,45 +215,28 @@ func TestFinFirstDayOffer(t *testing.T) {
 	require.True(t, found)
 }
 
-func TestFinOnlyYourOwnAdvanceCanBeAskedAbout(t *testing.T) {
+func TestFinNobodyCanAskAboutAnAdvanceAsAPerson(t *testing.T) {
+	// owner decision 2026-10-15: the "my advances" answer is gone. Even a person who really holds an advance gets the
+	// normal money refusal, and nothing about the advance (or any other) is said.
 	w := newFinanceWorld(t)
 	kemi, tobi := w.actors["member"], w.actors["traffic"]
 	_, err := finUsecase.GiveAdvance(w.fin1, finUsecase.AdvanceIn{PersonID: kemi.ID, Amount: finAmount(2000000), AccountID: w.cash.ID, Purpose: "Fuel for the outreach", CategoryID: w.cats["Transport"],
-		DueOn: inWAT(timeAhead(7)), CollectedInPerson: true})
+		DueOn: inWAT(timeAhead(7))})
 	require.NoError(t, err)
 	_, err = finUsecase.GiveAdvance(w.fin1, finUsecase.AdvanceIn{PersonID: tobi.ID, Amount: finAmount(7700000), AccountID: w.bank.ID, Purpose: "Tents for the camp", CategoryID: w.cats["Events"],
-		DueOn: inWAT(timeAhead(7)), CollectedInPerson: true})
+		DueOn: inWAT(timeAhead(7))})
 	require.NoError(t, err)
-	adminSelf := w.actors["admin"]
-	for _, q := range []string{"what do i owe finance", "did i retire my advance", "what is my advance", "do i have an advance", "how much do i owe"} {
-		forget(kemi.ID)
-		r, err := Message(kemi, model.Request{Answer: q})
-		require.NoError(t, err)
-		require.Equal(t, "fin-mine", r.Flow, q)
-		require.Contains(t, all(r), "₦20,000 for “Fuel for the outreach”", q)
-		require.NotContains(t, all(r), "Tents", q)
-		require.NotContains(t, all(r), "77,000", q)
-		require.NotContains(t, all(r), "Cash on hand", "no account names")
-		require.NotContains(t, all(r), "GTB", "no account names")
-		require.NotContains(t, all(r), "balance", "no balance")
+	for _, who := range []string{"member", "traffic", "admin", "gideon", "guardian", "me"} {
+		for _, q := range []string{"what do i owe finance", "did i retire my advance", "what is my advance", "do i have an advance", "how much do i owe", "where is my advance"} {
+			forget(w.actors[who].ID)
+			r, err := Message(w.actors[who], model.Request{Answer: q})
+			require.NoError(t, err)
+			require.Equal(t, []string{financeRefusal}, r.Messages, "%s: %q", who, q)
+			require.False(t, isFinanceFlow(r.Flow) && r.Flow != "fin-refused", "%s: %q reached %s", who, q, r.Flow)
+		}
 	}
-	forget(tobi.ID)
-	r, err := Message(tobi, model.Request{Answer: "what do i owe finance"})
-	require.NoError(t, err)
-	require.Contains(t, all(r), "₦77,000 for “Tents for the camp”")
-	require.NotContains(t, all(r), "Fuel for the outreach")
-	// somebody with no advance, and the Admin, are told there is none; nothing else
-	for _, who := range []string{"admin", "gideon", "guardian", "me"} {
-		forget(w.actors[who].ID)
-		r, err := Message(w.actors[who], model.Request{Answer: "what do i owe finance"})
-		require.NoError(t, err)
-		require.Contains(t, all(r), "do not see any advance", who)
-		require.NotContains(t, all(r), "₦", who)
-	}
-	_ = adminSelf
-	// the same person asking about money in general still gets the refusal
 	forget(kemi.ID)
-	r, err = Message(kemi, model.Request{Answer: "how much money do we have"})
+	r, err := Message(kemi, model.Request{Answer: "how much money do we have"})
 	require.NoError(t, err)
 	require.Equal(t, []string{financeRefusal}, r.Messages)
 	forget(kemi.ID)

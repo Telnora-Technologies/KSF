@@ -168,3 +168,14 @@ Built in `pkg/finance` (nothing committed or deployed): advances with recipient 
 ## Tutor lessons built (2026-10-14)
 
 11 interactive tutor lessons for the Finance role (`fin-*`, catalog in `pkg/tutor/model/catalog_finance.go`, 28 targets in `targets_finance.go`, markers on web and phone). Visible, startable and listed ONLY for Finance holders; the Admin list, the Admin progress report (lessons, names and the not-started count), the Admin Assistant's progress answers, history of non-holders and the Assistant's "teach me" sentences all leave them out. Money-writing buttons are explain-only. Tests prove it. Not run in a browser or on a device.
+
+## Advances are recorded by the Steward only (owner decision 2026-10-15)
+
+The owner said: remove the button called "My advances" from all roles, no one needs it. What this means now:
+- The "My advances" card, screen and notices are gone on web and phone, for every role (the Finance holders' dashboards and the shared card every working role sees).
+- The Steward records an advance when the cash is handed over. It is always recorded as handed over in person: open at once, no confirmation by the person, nothing sent to the person.
+- The Steward records the person's report for them ("Record their report for them"), then accepts it or sends it back. The person does not report, confirm or download anything.
+- No reminders go to the person. An advance still open after its due day shows only on the Steward's own Warnings list.
+- The advance slip is issued by the Steward from the Documents page; it has a signature line for the person.
+- The Assistant no longer answers "what do I owe Finance" or "my advance" for anyone; a person outside Finance gets the normal money refusal.
+- Advances that were still waiting for confirmation are opened once at server start, so none is stuck.

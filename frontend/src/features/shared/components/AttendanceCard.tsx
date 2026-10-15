@@ -20,7 +20,6 @@ import { venueDistanceText } from '../../../utils/distance';
 import { splitMyRequests, waitingDetail, waitingTitle } from '../../../utils/routineRequests';
 import { confirmItIsYou, getDeviceId } from '../../../utils/secureCheckIn';
 import { PendingEquipmentCard } from './PendingEquipmentCard'
-import { MyAdvancesCard } from '../../finance/MyAdvancesCard';
 import { RequestEquipmentCard } from './RequestEquipmentCard';
 import { SecretariatForYouCard } from './SecretariatForYouCard';
 import { askForBackgroundLocation, startBackgroundLocation, stopBackgroundLocation } from '../../../utils/backgroundLocation';
@@ -414,7 +413,6 @@ export const AttendanceCard: React.FC = () => (
   <>
     <GuideCard />
     <PendingEquipmentCard />
-    <MyAdvancesCard />
     <RequestEquipmentCard />
     <SecretariatForYouCard />
     <TourTarget id="dashboard.attendance_card" inset={CARD_INSET}>

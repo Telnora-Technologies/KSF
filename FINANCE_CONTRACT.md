@@ -157,64 +157,54 @@ Same conventions as above (envelope, amounts as naira text/number in requests an
 
 | Name | Values |
 |---|---|
-| advance `status` | `waiting_confirm`, `open`, `retirement_pending`, `retired`, `cancelled` |
+| advance `status` | `open`, `retirement_pending`, `retired`, `cancelled` (`waiting_confirm` existed until 2026-10-15; see the note under "Advances and retirement") |
 | retirement `status` | `pending`, `accepted`, `sent_back` |
 | warning `status` | `open`, `understood`, `resolved` |
 | warning `severity` | `info`, `warning`, `serious` |
-| advance `confirm_method` | `biometric`, `pin`, `in_person` |
+| advance `confirm_method` | `in_person` (always; `biometric` and `pin` appear only on advances given before 2026-10-15) |
 | check keys | `budget_burn`, `cash_runway`, `duplicate_payment`, `unusual_amount`, `receipt_missing`, `advance_overdue`, `retirement_mismatch`, `restricted_misuse`, `category_over_budget`, `odd_timing`, `reversal_cluster`, `month_end_prep`, `allocation_pace`, `large_payment` (off by default), `account_low` (off by default) |
 
 ## Advances and retirement
 
+**OWNER DECISION 2026-10-15: advances are recorded by the Steward only.** The "My advances" card is gone from every role (web and phone). An advance is always recorded as handed over in person: it is `open` at once, there is no confirmation step for the person, the person gets no notice and no reminder, and the person no longer reports, confirms or downloads anything. The Steward records the report for the person (`POST /advances/{id}/retire`) and accepts it or sends it back. The old `/api/v1/finance-me/*` routes were REMOVED (they now answer 404 like any unknown address). Advances that were still `waiting_confirm` when this shipped are opened once at server start (`confirm_method` `in_person`), so none is stuck. The advance slip is issued by the Steward from the Documents page (it has a signature line for the person).
+
 ### How the books work (so the screens can explain it)
 1. Giving an advance writes ONE ledger line, kind `advance`, direction `out`, from the account (the cash has left the account; the person holds it). It is not spending and not income, and is left out of every category total, budget and the church report's spending.
 2. When the Steward **accepts** the person's report, in one transaction: an `advance_return` **in** line for (spent + any accepted shortfall) [the advance being settled by spending]; one `expense` **out** line per spent line (category from the line, else the advance's category; receipt photos move onto them); one `expense` **out** line named `Unaccounted` (category `Unaccounted`, created on first use, note = the Steward's reason, never chased for a receipt) when the report did not add up and was accepted with a reason; and an `advance_return` **in** line for what was handed back (into `returned_account_id`, default the account the advance came from). Net effect on the account: minus what was really spent. Opening + in - out = closing still holds for every account.
-3. An advance line can be reversed (`POST /entries/{id}/reverse`) only while the advance is `waiting_confirm` or `open`: the advance becomes `cancelled`. With a report waiting: refused `This advance has a retirement waiting. Send it back first, then reverse the advance.` After it is retired: `This advance has already been retired, so it cannot be reversed.` The settling `advance_return` lines can never be reversed one by one: `This entry settles an advance and cannot be reversed on its own.`
+3. An advance line can be reversed (`POST /entries/{id}/reverse`) only while the advance is `open`: the advance becomes `cancelled`. With a report waiting: refused `This advance has a retirement waiting. Send it back first, then reverse the advance.` After it is retired: `This advance has already been retired, so it cannot be reversed.` The settling `advance_return` lines can never be reversed one by one: `This entry settles an advance and cannot be reversed on its own.`
 
 ### AdvanceView
 ```json
 {"id":1,"created_at":"","updated_at":"","person_id":7,"person_name":"Kemi T","amount_kobo":2000000,"amount":"₦20,000","account_id":1,"account_name":"Cash on hand",
  "ledger_id":3,"purpose":"Fuel for the outreach","category_id":1,"category_name":"Transport","project_id":null,"project_name":"","operation_id":null,
- "given_on":"2026-10-13","due_on":"2026-10-20","status":"waiting_confirm","collected_in_person":false,"confirmed_at":null,"confirm_method":"","note":"","send_back_note":"",
+ "given_on":"2026-10-13","due_on":"2026-10-20","status":"open","collected_in_person":true,"confirmed_at":"2026-10-13T10:00:00Z","confirm_method":"in_person","note":"","send_back_note":"",
  "retired_at":null,"created_by_id":2,"overdue":false,"days_overdue":0,"retirements":[RetirementView]}
 ```
-(empty fields are omitted; `retirements` is on the detail and on the replies of give/retire/accept/send-back, newest first, and absent in the list.) `overdue` = status `waiting_confirm` or `open` and `due_on` before today; `days_overdue` counts the days late.
+(empty fields are omitted; `retirements` is on the detail and on the replies of give/retire/accept/send-back, newest first, and absent in the list.) `overdue` = status `open` and `due_on` before today; `days_overdue` counts the days late.
 
 `RetirementView` = `{"id","created_at","advance_id","submitted_by_id","submitted_by_name","on_behalf":false,"spent_kobo","spent","returned_kobo","returned","returned_account_id","returned_account_name","diff_kobo","difference","adds_up":true,"problem":"","note","status","accept_reason","send_back_note","decided_by_id","decided_at","lines":[{"id","retirement_id","description","amount_kobo","amount","category_id","category_name","receipt_url","has_receipt":true,"ledger_id","no_receipt":false,"unaccounted":false}]}`. `diff_kobo` = advance - spent - returned: `0` adds up; positive = money not accounted for; negative = the report claims MORE than was given. `problem` is the plain sentence, e.g. `It does not add up: ₦3,000 of the advance is not accounted for (spent ₦12,000 plus handed back ₦5,000 is less than the advance).`
 
 ### Steward endpoints (Finance holders only)
 - `POST /advances` (201 AdvanceView)
 ```json
-{"person_id":7,"amount":"20,000","account_id":1,"purpose":"Fuel for the outreach","category_id":1,"project_id":0,"operation_id":0,"due_on":"2026-10-20","collected_in_person":false,"note":"","date":""}
+{"person_id":7,"amount":"20,000","account_id":1,"purpose":"Fuel for the outreach","category_id":1,"project_id":0,"operation_id":0,"due_on":"2026-10-20","note":"","date":""}
 ```
-`person_id` (any active user), `amount`, `account_id`, `purpose` (3..200 letters), `category_id` (an expense category), `due_on` required; `date` = the day it is given (default today, never in the future). Refusals: `That person was not found or is not active.`, `You cannot give an advance to yourself.`, `Say what the advance is for (at least 3 letters).`, `Give the date the advance must be accounted for.`, `The due date cannot be before the day the advance is given.`, `The due date is too far away (at most a year).`, plus the normal money rules (`That would take Cash on hand below zero...`, closed month). `collected_in_person:true` makes it `open` at once with `confirm_method` `in_person` and sends the person nothing; otherwise it is `waiting_confirm` and the person gets the notice `You have an advance to confirm`.
-- `GET /advances?status=&person=&overdue=true` -> `[AdvanceView]` (newest first, max 500). `status`: any status or `active` (= waiting_confirm, open, retirement_pending). `overdue=true` = overdue ones only. Anything else for `status` -> `The status must be active, waiting_confirm, open, retirement_pending, retired or cancelled.`
+`person_id` (any active user), `amount`, `account_id`, `purpose` (3..200 letters), `category_id` (an expense category), `due_on` required; `date` = the day it is given (default today, never in the future). Refusals: `That person was not found or is not active.`, `You cannot give an advance to yourself.`, `Say what the advance is for (at least 3 letters).`, `Give the date the advance must be accounted for.`, `The due date cannot be before the day the advance is given.`, `The due date is too far away (at most a year).`, plus the normal money rules (`That would take Cash on hand below zero...`, closed month). The advance is ALWAYS recorded as handed over in person: `open` at once, `collected_in_person` true, `confirm_method` `in_person`, and nobody is notified. The old `collected_in_person` request field is still accepted but ignored (true or false makes no difference).
+- `GET /advances?status=&person=&overdue=true` -> `[AdvanceView]` (newest first, max 500). `status`: any status or `active` (= open, retirement_pending; the old `waiting_confirm` is still accepted as a filter and finds nothing). `overdue=true` = overdue ones only. Anything else for `status` -> `The status must be active, waiting_confirm, open, retirement_pending, retired or cancelled.`
 - `GET /advances/holdings` -> `[{"person_id","person_name","count","holding_kobo","holding","oldest_due_on","overdue_count","retirements_waiting"}]` (what each person holds: advances given and not yet settled).
 - `GET /advances/{id}` -> AdvanceView with `retirements`. Unknown id -> 400 `That advance was not found.`
-- `POST /advances/{id}/retire` (the Steward reporting for a person without the app) body = the report below (the Steward may also send `returned_account_id`) -> AdvanceView, status `retirement_pending`, the retirement has `on_behalf:true`. Only for an `open` advance (`The money has not been confirmed as received yet.` / `A report for this advance is already waiting.` / `This advance is already settled.`).
-- `POST /advances/{id}/accept-retirement` `{"reason":"","returned_account_id":0}` -> AdvanceView (status `retired`). Rules: report adds up (`diff_kobo` 0) -> accepted, `reason` ignored. Does not add up with a shortfall (`diff_kobo > 0`) -> `reason` 3..200 letters required, else `₦3,000 is not accounted for. Give a reason (3 to 200 letters) to accept it, or send it back to the person.`; accepted, the shortfall is booked as the `Unaccounted` expense with the reason. Claims more than was given (`diff_kobo < 0`) -> always refused: `The report adds up to ₦3,000 more than was given. Send it back to the person with a note.` No waiting report -> `There is no report waiting for this advance.` The person is told `Your advance report was accepted`.
-- `POST /advances/{id}/send-back` `{"note":"Please check the fuel total"}` (3..255 letters) -> AdvanceView, status back to `open`, `send_back_note` set, the retirement `sent_back` (kept on record). The person is told `Finance sent your advance report back`.
+- `POST /advances/{id}/retire` (the Steward recording the report for the person; the only way a report is made) body = the report below (the Steward may also send `returned_account_id`) -> AdvanceView, status `retirement_pending`, the retirement has `on_behalf:true`. Only for an `open` advance (`A report for this advance is already waiting.` / `This advance is already settled.`).
+- `POST /advances/{id}/accept-retirement` `{"reason":"","returned_account_id":0}` -> AdvanceView (status `retired`). Rules: report adds up (`diff_kobo` 0) -> accepted, `reason` ignored. Does not add up with a shortfall (`diff_kobo > 0`) -> `reason` 3..200 letters required, else `₦3,000 is not accounted for. Give a reason (3 to 200 letters) to accept it, or send it back to the person.`; accepted, the shortfall is booked as the `Unaccounted` expense with the reason. Claims more than was given (`diff_kobo < 0`) -> always refused: `The report adds up to ₦3,000 more than was given. Send it back to the person with a note.` No waiting report -> `There is no report waiting for this advance.` Nobody is notified.
+- `POST /advances/{id}/send-back` `{"note":"Please check the fuel total"}` (3..255 letters) -> AdvanceView, status back to `open`, `send_back_note` set, the retirement `sent_back` (kept on record). Nobody is notified; the Steward records the report again.
 
-### The report body (same for the person and the Steward)
+### The report body (recorded by the Steward)
 ```json
 {"lines":[{"description":"Fuel","amount":"12,000","category_id":0,"receipt":"data:image/jpeg;base64,..."}],"returned_amount":"5,000","returned_account_id":0,"note":""}
 ```
-At most 20 lines. Each line: `description` 2..200, `amount` > 0, `category_id` optional (an active expense category), `receipt` optional photo (same checks as payment receipts: jpeg/png/webp by the real bytes, at most 8 MB, stored in `finance_receipts/`). `returned_amount` may be `0` or left out. A report must have at least one line or a returned amount (`Say what was spent, or how much is handed back.`). Errors on a line are prefixed `Line 2: ...`. The whole request is limited to 48 MB. `returned_account_id` is honoured only when the Steward writes the report; a person's value is ignored (people never learn account names).
+At most 20 lines. Each line: `description` 2..200, `amount` > 0, `category_id` optional (an active expense category), `receipt` optional photo (same checks as payment receipts: jpeg/png/webp by the real bytes, at most 8 MB, stored in `finance_receipts/`). `returned_amount` may be `0` or left out. A report must have at least one line or a returned amount (`Say what was spent, or how much is handed back.`). Errors on a line are prefixed `Line 2: ...`. The whole request is limited to 48 MB. `returned_account_id` (optional) is the account the handed-back cash went into (default: the account the advance came from).
 
-### finance-me: the ONLY routes open to people who are not Finance holders
-Base path `/api/v1/finance-me`, any signed-in person (`AuthMiddleware`). Every call acts on the caller's OWN advances only. Someone else's advance and a missing one both answer 400 `That advance was not found.` They return no balances, no account names, no other people, no ledger.
-- `GET /advances` -> `{"advances":[MyAdvance],"expense_categories":[{"id","name"}]}`. Only the caller's advances that are not settled (`waiting_confirm`, `open`, `retirement_pending`). `expense_categories` is filled only when the caller has at least one (ids and names only, for the report's optional category).
-```json
-{"id":1,"purpose":"Fuel for the outreach","amount_kobo":2000000,"amount":"₦20,000","given_on":"2026-10-13","due_on":"2026-10-20","status":"open","overdue":false,"days_overdue":0,
- "collected_in_person":false,"confirmed_at":null,"can_confirm":false,"can_retire":true,"report_sent":false,"send_back_note":"","report_adds_up":true,"report_difference_kobo":0}
-```
-(`report_adds_up` and `report_difference_kobo` appear only while a report is waiting. The amount is shown to the recipient only.)
-- `POST /advances/{id}/confirm` `{"unlock_method":"biometric|pin","latitude":6.5,"longitude":3.3}` (coordinates optional) -> 200 `{"message":"Thank you. Your receipt is confirmed."}`. Errors: `Confirm with your fingerprint or your phone PIN.`, `You already confirmed this.`, `That advance was not found.` The Steward who gave it is told `An advance was confirmed`.
-- `POST /advances/{id}/retire` body = the report -> 200 MyAdvance (status `retirement_pending`). Errors as for the Steward's retire. The Finance holders are told `An advance report is waiting`.
-- `GET /advances/{id}/slip.pdf` -> the person's own advance slip as a PDF (see "Documents" below). Own advance only; counts as an issue in the Steward's log.
-
-### Reminders
-A background round (every 30 minutes) reminds the RECIPIENT of an advance that is `waiting_confirm` or `open` and due: on the due day, 3 days after, 7 days after, then weekly (14, 21, 28...). Each reminder is sent once (a claim row per advance and milestone), even if the server was off on the exact day. Title `A reminder from Finance`, body `You have an advance that needs your attention. Please open it in the app.` No amount, no purpose. Reminders stop once the person has sent their report. Overdue advances also show on the Steward's warnings list (`advance_overdue`).
+### finance-me (REMOVED 2026-10-15)
+The routes under `/api/v1/finance-me` (list my advances, confirm, report, own slip) no longer exist. There is now NO route in Finance open to a person who is not a Finance holder. There are also no reminders to the recipient of an advance: an advance still open after its due day is flagged only on the Steward's own Warnings list (`advance_overdue`).
 
 ## Cash counts
 
@@ -334,7 +324,7 @@ By category it uses this month's budget for the category (else this year's); wit
 | `duplicate_payment` | same payee (any letter case), amounts within a percent, entered within some days (last 60 days; reversed ones ignored) | `days` 5 (1..30), `percent` 2 (0..10) |
 | `unusual_amount` | an expense above median + multiple x MAD of earlier payments to that payee, or in that category, with enough samples (MAD never below a tenth of the median) | `multiple` 4 (2..10), `min_samples` 5 (3..50), `lookback_days` 30 (1..90) |
 | `receipt_missing` | a payment past its receipt due day (uses the Finance settings `receipt_days_*`); serious after N days late | `serious_after_days` 14 |
-| `advance_overdue` | an advance `waiting_confirm`/`open` past its due date | `serious_after_days` 14 |
+| `advance_overdue` | an advance `open` past its due date | `serious_after_days` 14 |
 | `retirement_mismatch` | a waiting report whose spent + returned is not the amount given | none |
 | `restricted_misuse` | an account holds less than the restricted income still kept aside | none |
 | `category_over_budget` | spending above a category budget (this month/year, or an unclosed past month) or a project budget; serious from N percent | `serious_percent` 120 (101..1000) |
@@ -348,16 +338,11 @@ By category it uses this month's budget for the category (else this year's); wit
 ## Notifications (the only ones Finance sends; none ever carries an amount, a payee or a balance)
 | to | title | body | `reference_type` / id |
 |---|---|---|---|
-| the person | `You have an advance to confirm` | `Finance has recorded an advance for you. Please open the app and confirm you received it.` | `finance_advance` / advance id |
-| the person | `A reminder from Finance` | `You have an advance that needs your attention. Please open it in the app.` | `finance_advance` / advance id |
-| the person | `Finance sent your advance report back` | `Finance has a question about your report. Please open it in the app.` | `finance_advance` |
-| the person | `Your advance report was accepted` | `Finance accepted your report. Thank you.` | `finance_advance` |
-| the holder who gave it | `An advance was confirmed` | `A person confirmed receiving their advance.` | `finance_advance` |
-| every holder | `An advance report is waiting` | `A person has reported on their advance. It is waiting for you.` | `finance_advance` |
+| (none to the person) | Since 2026-10-15 the person who holds an advance is told nothing: no `You have an advance to confirm`, no `A reminder from Finance`, no report accepted or sent back notice, and the holders get no `An advance was confirmed` or `An advance report is waiting` (the Steward records the report themselves). Old notices already stored with `reference_type` `finance_advance` open the advance for a Finance holder and nothing for anybody else. | | |
 | every holder (once a day, after 07:00 Nigerian time, only when N > 0) | `Finance` | `Finance has N things to look at.` | `finance_digest` / none |
 
 ## The background job
-Started by `cmd.StartFinanceScheduler` (first round 3 minutes after start-up, then every 30 minutes, every round protected with `safego`): runs all checks, sends due advance reminders, and sends the daily digest. The digest is claimed first (`fin_job_runs`, one row per day), so a second round or second server the same day sends nothing; nothing is sent when N is 0 (the day is still claimed). The job writes only to Finance's own tables and to the notifications above; never to the shared `job_runs` or findings tables.
+Started by `cmd.StartFinanceScheduler` (first round 3 minutes after start-up, then every 30 minutes, every round protected with `safego`): runs all checks and sends the daily digest (the advance reminders to the recipient were removed on 2026-10-15). The digest is claimed first (`fin_job_runs`, one row per day), so a second round or second server the same day sends nothing; nothing is sent when N is 0 (the day is still claimed). The job writes only to Finance's own tables and to the notifications above; never to the shared `job_runs` or findings tables.
 
 ## New tables (additive, automatic migration)
 `fin_advances`, `fin_retirements`, `fin_retirement_lines`, `fin_advance_reminders`, `fin_counts`, `fin_bank_checks`, `fin_warnings`, `fin_warning_settings`, `fin_job_runs`.
@@ -406,7 +391,7 @@ Numbers are one gap-free sequence per kind and year, given inside the same trans
   "first_issued_by":"Faith Steward","last_pdf_url":"/api/v1/finance/documents/receipt/12/pdf?issue_id=8"}],"total":1,"page":1,"limit":50}
 ```
 One row per DOCUMENT (not per issue), newest activity first. `copies` = number of issues; `issued_at` = the first issue (the original), times in UTC. `kind` filter as above; `q` matches the number or the party name (letter case ignored); `from`/`to` = `YYYY-MM-DD` Nigerian days, inclusive, applied to the issue time (a document is listed if any of its issues falls in the range). `limit` max 200, default 50. A bad kind or date -> 400 with the plain sentence.
-- `GET /api/v1/finance-me/advances/{id}/slip.pdf` -> `application/pdf` (any signed-in person; the caller's OWN advance only; a missing, someone else's or cancelled advance -> 400 `That advance was not found.`). It COUNTS AS AN ISSUE in the Steward's log (the first issue of that slip is then the recipient's, so a later one by the Steward is a duplicate; the issuer is the recipient) and the audit line says so. The PDF shows no account name; it shows the amount, purpose, due date and who gave it. Nothing else is returned to the person.
+- (REMOVED 2026-10-15) `GET /api/v1/finance-me/advances/{id}/slip.pdf`: the person no longer downloads their own slip. The Steward issues the advance slip from the Documents page like the other papers; it has a signature line for the person to sign.
 
 ### What the PDF holds
 A5 portrait, built-in Helvetica only: `KOINONIA SPECIAL FORCES` / `A department of Koinonia Global`, title, the big number, a banner (`ORIGINAL`, red `DUPLICATE - copy N`, or a boxed `CANCELLED` with `Reversed on DATE: REASON`; duplicate and cancelled also get a faint diagonal watermark), a two-column table of the fields, an amount box (`NGN 15,000.00` and the words), the signature block(s), and a footer `No. NUMBER`, `Generated 2026-10-13 10:00 WAT` (the issue time, so it never changes) and `Page 1 of 1`. Text is cut to fit, control characters and newlines become spaces and anything outside Latin-1 becomes `?`. The client-side printable receipt on the money-in screen stays, but this PDF is the official one.

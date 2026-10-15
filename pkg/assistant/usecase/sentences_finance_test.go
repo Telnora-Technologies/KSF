@@ -183,10 +183,10 @@ func TestSentencesFinance(t *testing.T) {
 	// ---------------------------------------------------------------- not money: nothing of Finance starts
 	f.both("", "tell me a joke", "good morning", "hello there", "thanks", "what is the weather")
 
-	// ---------------------------------------------------------------- everyone may ask about their OWN advance
-	f.others("fin-mine", []string{"member", "traffic", "lead", "gideon", "guardian", "secretary", "me", "admin"},
-		"what do i owe finance", "did i retire my advance", "what is my advance", "where is my advance", "have i retired my advance")
-	f.holder("fin-mine", "what do i owe finance", "did i retire my advance")
+	// ---------------------------------------------------------------- nobody asks about "my advance" any more (owner decision 2026-10-15):
+	// a person who is not in Finance gets the normal money refusal, whatever role they have
+	f.others("", []string{"member", "traffic", "lead", "gideon", "guardian", "secretary", "me", "admin"},
+		"what do i owe finance", "did i retire my advance", "what is my advance", "where is my advance", "have i retired my advance", "do i have an advance", "how much do i owe")
 
 	// ---------------------------------------------------------------- everybody else: the refusal, no flow
 	money := []string{"how much money do we have", "what is the budget", "balance", "did we pay musa", "finance report", "pay musa 15k", "record a payment", "give kemi an advance of 50k",

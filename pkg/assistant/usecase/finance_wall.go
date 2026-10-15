@@ -11,7 +11,8 @@ package usecase
 //     as an unanswered question;
 //   - the Finance flows themselves check the role on every message (flowDef.Who), whatever the router picked.
 //
-// THE ONE EXCEPTION is fin-mine: a person who holds an advance may ask about their OWN advance.
+// There is no exception: a person who holds an advance asking about it ("my advance", "what do I owe") gets the same
+// refusal (owner decision 2026-10-15; the old fin-mine flow was removed).
 
 import (
 	"fmt"
@@ -52,6 +53,7 @@ var (
 		regexp.MustCompile(`\b(income|donations?|offerings?)\b`),
 		regexp.MustCompile(`\b(owe|owes|owed|owing|debts?)\b.*\b(money|cash|naira|funds?|finance|church|treasurer)\b|\b(money|cash|funds?)\b.*\b(owe|owes|owed|owing)\b|\bwho owes (us|the department|the church)\b`),
 		regexp.MustCompile(`\badvances?\b.*\b(holds?|holding|owe|owes|owed|outstanding|open|overdue|retire|retired|retirement|record|give|gave)\b|\b(holds?|holding|owe|owes|outstanding|overdue|retire|retired|give|gave|record|new|my)\b.*\badvances?\b`),
+		regexp.MustCompile(`\b(have|has|got|hold|holding) (an|any|my|the) advances?\b|\bmy advances?\b`),
 		regexp.MustCompile(`\breceipts?\b.*\b(missing|chase|photo|photos|overdue|late)\b|\b(missing|chase|overdue|late) receipts?\b`),
 		regexp.MustCompile(`\bcash\b.*\b(count|counted|balance|in hand|box)\b|\b(count|counted)\b.*\bcash\b`),
 		regexp.MustCompile(`\bwho (paid|was paid|got paid)\b`),

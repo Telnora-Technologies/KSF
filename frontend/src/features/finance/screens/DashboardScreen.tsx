@@ -9,7 +9,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { financeApi } from '../financeApi'
 import { Async, Btn, Card, Empty, EntryCard, Group, monthLabel, useFin, useLoad } from '../ui'
-import { AdvancesSection, MyAdvancesSection, WarningsSection } from '../DashboardCards'
+import { AdvancesSection, WarningsSection } from '../DashboardCards'
 import { AssistantCard } from '../../shared/components/AttendanceCard'
 
 // The Steward's home: the two big buttons (Add money in / Record a payment), balances per account, this month in and
@@ -18,7 +18,6 @@ import { AssistantCard } from '../../shared/components/AttendanceCard'
 // EXTENSION POINT for the next helper (advances, warnings, the church report): write a section component and list it in
 // EXTRA_SECTIONS below; nothing else in this file needs to change.
 const EXTRA_SECTIONS: React.FC[] = [
-  MyAdvancesSection,
   WarningsSection,
   AdvancesSection,
 ]

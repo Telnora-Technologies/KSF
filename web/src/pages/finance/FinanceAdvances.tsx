@@ -7,8 +7,8 @@ import { AdvanceStatusBadge, AdvanceTimeline, PersonPicker, ReportForm, Retireme
 import { useFinNav } from './nav';
 import { DocumentButton } from './documents';
 
-// Advances: cash given to a person to spend for the work, and the report they send back.
-// Steward only. Nothing is deleted: cancelling an advance adds a reversal line with the reason.
+// Advances: cash given to a person to spend for the work, and the report the Steward records for them.
+// Steward only (owner decision 2026-10-15: advances are recorded by the Steward only). Nothing is deleted: cancelling an advance adds a reversal line with the reason.
 
 const addDays = (ymd: string, n: number): string => {
   const [y, m, d] = ymd.split('-').map(Number);
@@ -25,7 +25,6 @@ const GiveForm: React.FC<{ onDone: (a: FinAdvance) => void; onClose: () => void 
   const [categoryId, setCategoryId] = useState('');
   const [projectId, setProjectId] = useState('');
   const [due, setDue] = useState(addDays(todayWat(), 7));
-  const [inPerson, setInPerson] = useState(false);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState<null | { kobo: number; plain: string }>(null);
@@ -46,7 +45,7 @@ const GiveForm: React.FC<{ onDone: (a: FinAdvance) => void; onClose: () => void 
     if (!confirm || !person) return;
     const saved = await financeApi.giveAdvance({
       person_id: person.id, amount: confirm.plain, account_id: Number(accountId), purpose: purpose.trim(), category_id: Number(categoryId),
-      project_id: projectId ? Number(projectId) : undefined, due_on: due, collected_in_person: inPerson || undefined, note: note.trim() || undefined,
+      project_id: projectId ? Number(projectId) : undefined, due_on: due, note: note.trim() || undefined,
     });
     setConfirm(null);
     onDone(saved);
@@ -81,16 +80,10 @@ const GiveForm: React.FC<{ onDone: (a: FinAdvance) => void; onClose: () => void 
               </Select>
             </Field>
           </div>
-          <Field label="The person must report on it by" hint="Pick the date from the calendar. They get reminders from this day.">
+          <Field label="The person must account for it by" hint="Pick the date from the calendar. After this day it shows on your Warnings as overdue.">
             <input type="date" value={due} min={todayWat()} onChange={(e) => setDue(e.target.value)} className={inputCls} />
           </Field>
-          <label className="flex items-start gap-3 min-h-[44px] rounded-lg border border-gray-200 bg-white p-3 text-gray-900">
-            <input type="checkbox" className="w-5 h-5 mt-0.5" checked={inPerson} onChange={(e) => setInPerson(e.target.checked)} />
-            <span className="text-sm">
-              <b>I handed the cash over in person, just now.</b><br />
-              <span className="text-gray-700">The advance then counts as received straight away and the person is not asked to confirm in the app. Leave this empty to send them a request to confirm with their fingerprint or phone PIN.</span>
-            </span>
-          </label>
+          <p className="text-sm text-gray-700">Record it when you hand the cash over.</p>
           <Field label="Note (optional)"><textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={255} rows={2} className={textareaCls} /></Field>
           {error && <ErrorBox>{error}</ErrorBox>}
           <Btn full onClick={review}>Review and give</Btn>
@@ -100,7 +93,7 @@ const GiveForm: React.FC<{ onDone: (a: FinAdvance) => void; onClose: () => void 
         <ConfirmDialog
           title="Give this advance?"
           text={`Give ${person.name} ${formatKobo(confirm.kobo)} from ${account?.name || 'the account'} as an advance for ${purpose.trim()}?`}
-          detail={inPerson ? 'It will count as received at once.' : 'They will be told to open the app and confirm they received it. The amount is never written in the notice.'}
+          detail="It is recorded as handed over in person, so it is open at once. The person is not sent any notice."
           confirm="Yes, give it" onClose={() => setConfirm(null)} onConfirm={send} />
       )}
     </Modal>
@@ -109,7 +102,7 @@ const GiveForm: React.FC<{ onDone: (a: FinAdvance) => void; onClose: () => void 
 
 // ---------------------------------------------------------------- the list
 const STATUS_FILTERS: [string, string][] = [
-  ['active', 'Not settled yet'], ['', 'All'], ['waiting_confirm', 'Waiting for them to confirm'], ['open', 'Open'],
+  ['active', 'Not settled yet'], ['', 'All'], ['open', 'Open'],
   ['retirement_pending', 'Report waiting for me'], ['retired', 'Settled'], ['cancelled', 'Cancelled'],
 ];
 
@@ -273,7 +266,7 @@ const AdvanceDetail: React.FC<{ id: number; back: () => void }> = ({ id, back })
                 From {a.account_name || 'the account'}{a.category_name ? ` · ${a.category_name}` : ''}{a.project_name ? ` · ${a.project_name}` : ''}<br />
                 Given {plainDate(a.given_on)} &middot; Report due {plainDate(a.due_on)}
               </div>
-              {a.overdue && <Warn>This is {a.days_overdue ? `${a.days_overdue} day${a.days_overdue === 1 ? '' : 's'}` : ''} late. The person has not reported yet.</Warn>}
+              {a.overdue && <Warn>This is {a.days_overdue ? `${a.days_overdue} day${a.days_overdue === 1 ? '' : 's'}` : ''} late. It has not been accounted for yet.</Warn>}
               {a.note && <div className="text-sm text-gray-700">Note: {a.note}</div>}
               {a.send_back_note && a.status === 'open' && <Warn>You sent the last report back with: {a.send_back_note}</Warn>}
               <AdvanceTimeline a={a} />
@@ -282,13 +275,13 @@ const AdvanceDetail: React.FC<{ id: number; back: () => void }> = ({ id, back })
                 {a.status === 'open' && <Btn onClick={() => setDlg('report')}>Record their report for them</Btn>}
                 {a.status === 'retirement_pending' && <Btn data-tour="fin.accept_report" kind="green" onClick={() => setDlg('accept')}>Accept the report</Btn>}
                 {a.status === 'retirement_pending' && <Btn kind="plain" onClick={() => setDlg('sendback')}>Send back with a note</Btn>}
-                {(a.status === 'waiting_confirm' || a.status === 'open') && <Btn kind="red" onClick={() => setDlg('cancel')}>Cancel this advance</Btn>}
+                {a.status === 'open' && <Btn kind="red" onClick={() => setDlg('cancel')}>Cancel this advance</Btn>}
               </div>
-              {a.status === 'open' && <Muted>"Record their report for them" is for a person without the app: you write down what they tell you and add their receipt photos.</Muted>}
+              {a.status === 'open' && <Muted>"Record their report for them": write down what the person tells you and add their receipt photos.</Muted>}
             </Card>
 
             {(a.retirements || []).length === 0
-              ? (a.status === 'open' || a.status === 'waiting_confirm') && <Empty>No report yet.</Empty>
+              ? a.status === 'open' && <Empty>No report yet.</Empty>
               : <div className="space-y-3">{(a.retirements || []).map((r) => <RetirementCard key={r.id} r={r} />)}</div>}
 
             {dlg === 'report' && (

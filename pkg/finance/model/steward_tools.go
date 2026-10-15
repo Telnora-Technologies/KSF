@@ -10,7 +10,7 @@ const (
 	LineCountAdjustment = "count_adjustment"
 
 	// Advance states.
-	AdvWaitingConfirm    = "waiting_confirm"    // given, the person has not confirmed receiving it yet
+	AdvWaitingConfirm    = "waiting_confirm"    // OLD: no longer used (2026-10-15); any such row is opened at start (OpenWaitingAdvances)
 	AdvOpen              = "open"               // the person holds the cash
 	AdvRetirementPending = "retirement_pending" // the person (or the Steward for them) reported; waiting for the Steward to accept
 	AdvRetired           = "retired"            // accepted and booked

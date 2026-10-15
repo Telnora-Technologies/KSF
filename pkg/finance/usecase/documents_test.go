@@ -549,50 +549,35 @@ func TestOnlyFinanceHoldersUseTheDocumentFunctions(t *testing.T) {
 	require.Zero(t, issues)
 }
 
-func TestOwnAdvanceSlipOnlyForTheHolder(t *testing.T) {
+func TestAdvanceSlipIsTheStewardsOnly(t *testing.T) {
 	w := docWorld(t)
 	kemi := finUser(t, w.db, "kemi")
 	other := finUser(t, w.db, "other")
 	admin := finUser(t, w.db, "theadmin", userModel.ROLE_ADMIN)
 	adv := w.give(t, kemi.ID, "20000", "2026-10-20", false)
 
-	for _, u := range []userModel.Users{other, admin, w.steward} { // not theirs: a missing advance gives the same answer
-		_, _, err := MyAdvanceSlip(u, adv.ID)
-		require.EqualError(t, err, "That advance was not found.")
+	// the person who holds the advance, the Admin and anyone else cannot issue or see the slip (owner decision 2026-10-15)
+	for _, u := range []userModel.Users{kemi, other, admin} {
+		_, err := PreviewDocument(u, "advance", adv.ID)
+		require.ErrorIs(t, err, ErrNotFinance)
+		_, err = IssueDocument(u, "advance", adv.ID, "")
+		require.ErrorIs(t, err, ErrNotFinance)
 	}
-	_, _, err := MyAdvanceSlip(kemi, 9999)
-	require.EqualError(t, err, "That advance was not found.")
 	issues, _ := counts(w)
 	require.Zero(t, issues, "refused calls record nothing")
 
-	pdf, name, err := MyAdvanceSlip(kemi, adv.ID)
+	// the Steward issues it from the Documents page; it has a signature line for the person
+	first, err := IssueDocument(w.steward, "advance", adv.ID, "")
+	require.NoError(t, err)
+	require.Equal(t, "AS-2026-0001", *first.Number)
+	pdf, name, err := DocumentPDF(w.steward, "advance", adv.ID, first.IssueID)
 	require.NoError(t, err)
 	require.True(t, strings.HasPrefix(string(pdf), "%PDF"))
 	require.Equal(t, "AS-2026-0001.pdf", name)
 	s := string(pdf)
 	require.Contains(t, s, "ADVANCE SLIP")
 	require.Contains(t, s, "kemi T")
-	require.Contains(t, s, `Given by \(the Steward\)`)
 	require.Contains(t, s, "steward T")
-	require.NotContains(t, s, "Cash on hand", "the person's copy shows no account")
-	require.NotContains(t, s, "Paid from")
-
-	// It counts as an issue in the Steward's log: the Steward's next one is a duplicate.
-	var is model.DocumentIssue
-	require.NoError(t, w.db.First(&is).Error)
-	require.Equal(t, kemi.ID, is.IssuedByID)
-	next, err := IssueDocument(w.steward, "advance", adv.ID, "")
-	require.NoError(t, err)
-	require.Equal(t, model.DocDuplicate, next.Status)
-	require.Equal(t, "AS-2026-0001", *next.Number)
-	require.Equal(t, []string{"kemi T", "steward T"}, next.IssuedByNames)
-
-	// A cancelled advance is not found for the person either.
-	adv2 := w.give(t, kemi.ID, "100", "2026-10-20", false)
-	_, err = Reverse(w.steward, adv2.LedgerID, "given by mistake")
-	require.NoError(t, err)
-	_, _, err = MyAdvanceSlip(kemi, adv2.ID)
-	require.EqualError(t, err, "That advance was not found.")
 }
 
 func TestListDocuments(t *testing.T) {

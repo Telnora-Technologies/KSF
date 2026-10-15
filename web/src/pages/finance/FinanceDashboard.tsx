@@ -4,7 +4,7 @@ import { PageHeader, StatRow, Section, STAT } from '../../components/dashboard/D
 import { financeApi } from '../../services/financeApi';
 import { Async, Btn, Card, Empty, Money, MoneyStat, useLoad, monthLabel } from './ui';
 import EntryRow from './EntryRow';
-import { AdvancesSection, MyAdvancesSection, WarningsSection } from './DashboardCards';
+import { AdvancesSection, WarningsSection } from './DashboardCards';
 import { useFinNav } from './nav';
 import AssistantPanel from '../../components/shared/AssistantPanel';
 
@@ -15,7 +15,6 @@ import AssistantPanel from '../../components/shared/AssistantPanel';
 // and list it in EXTRA_SECTIONS below; nothing else in this file needs to change. Each one gets `go`.
 type SectionProps = { go: (page: string, extra?: Record<string, string>) => void };
 const EXTRA_SECTIONS: React.FC<SectionProps>[] = [
-  MyAdvancesSection,
   WarningsSection,
   AdvancesSection,
 ];

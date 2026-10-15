@@ -3,14 +3,10 @@ import { Text, View } from 'react-native'
 import { router } from 'expo-router'
 import { financeApi } from './financeApi'
 import { Async, Btn, Card, Group, Pill, useFin, useLoad } from './ui'
-import { MyAdvancesCard } from './MyAdvancesCard'
 
-// The Steward's extra dashboard sections (listed in DashboardScreen's EXTRA_SECTIONS): any advance the Steward has been
-// given as a person, the private warnings, and the advances out with the "Give an advance" button.
+// The Steward's extra dashboard sections (listed in DashboardScreen's EXTRA_SECTIONS): the private warnings, and the
+// advances out with the "Give an advance" button.
 const go = (screen: string, params?: Record<string, string>) => router.push({ pathname: `/(app)/${screen}`, params } as any)
-
-/** The Steward may also be given an advance by the other holder. Draws nothing when there is none. */
-export const MyAdvancesSection: React.FC = () => <View style={{ marginHorizontal: -20 }}><MyAdvancesCard /></View>
 
 export const WarningsSection: React.FC = () => {
   const { s } = useFin()

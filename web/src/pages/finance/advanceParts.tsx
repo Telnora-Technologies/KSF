@@ -4,11 +4,10 @@ import { financeApi, FinPerson, FinAccount, FinAdvance, FinAdvanceStatus, FinRep
 import { formatKobo, koboToPlain, parseNairaToKobo } from './money';
 import { Badge, Btn, ConfirmDialog, ErrorBox, Field, inputCls, Modal, MoneyField, plainDate, ReceiptLink, ReceiptPhotoField, Select, textareaCls } from './ui';
 
-// Pieces shared by the Steward's Advances page and the "My advances" card that every signed-in person sees:
-// the person picker, the report form (what was spent, with receipt photos), the status words and the report view.
+// Pieces of the Steward's Advances page: the person picker, the report form (what was spent, with receipt photos),
+// the status words and the report view.
 
 export const ADV_STATUS: Record<FinAdvanceStatus, { word: string; tone: 'amber' | 'blue' | 'green' | 'gray' | 'red' }> = {
-  waiting_confirm: { word: 'Waiting for them to confirm', tone: 'amber' },
   open: { word: 'Open: the person holds the money', tone: 'blue' },
   retirement_pending: { word: 'Report sent, waiting for you', tone: 'amber' },
   retired: { word: 'Settled', tone: 'green' },
@@ -183,12 +182,11 @@ export const ReportForm: React.FC<{
 /** The steps of an advance, in plain words. */
 export const AdvanceTimeline: React.FC<{ a: FinAdvance }> = ({ a }) => {
   if (a.status === 'cancelled') return <div className="text-sm font-bold text-gray-700">This advance was cancelled. The money was put back by a reversal line.</div>;
-  const confirmed = !!a.confirmed_at || a.collected_in_person || a.status !== 'waiting_confirm';
   const reported = a.status === 'retirement_pending' || a.status === 'retired';
   const steps: [string, boolean, string][] = [
     ['Given', true, plainDate(a.given_on)],
-    [a.collected_in_person ? 'Collected in person' : 'Confirmed by the person', confirmed, a.collected_in_person ? '' : a.confirm_method ? `with ${a.confirm_method === 'biometric' ? 'fingerprint' : a.confirm_method === 'pin' ? 'phone PIN' : a.confirm_method}` : ''],
-    ['Report sent', reported, a.send_back_note && !reported ? 'sent back once' : ''],
+    ['Handed over in person', true, ''],
+    ['Report recorded', reported, a.send_back_note && !reported ? 'sent back once' : ''],
     ['Report accepted', a.status === 'retired', a.retired_at ? plainDate(a.retired_at.slice(0, 10)) : ''],
   ];
   return (

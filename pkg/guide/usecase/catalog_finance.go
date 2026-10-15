@@ -42,14 +42,13 @@ var financeGuides = []guideTopic{
 	{Topic: model.Topic{
 		ID: "fin-advance", Title: "How do I give someone an advance, and how do they account for it?", Category: catFinance, Audience: forFinance,
 		Keywords: []string{"advance", "give advance", "retire", "retirement", "account for", "float", "cash advance", "spent and returned", "hand back", "overdue advance"},
-		Intro:    "An advance is cash a person holds until they say what they spent and hand back the rest.",
+		Intro:    "An advance is cash a person holds until it is accounted for: what they spent, and the rest handed back. You, the Steward, record all of it.",
 		Steps: []string{
-			"Say, for example: “give Kemi an advance of 50k for the outreach, due Friday”. Say “collected in person” if they took the cash from you.",
-			"Unless you said in person, the person is asked to confirm in their app with their fingerprint or PIN. That is your proof.",
-			"They report what they spent and what they hand back in their app. For a person without the app, say: “Kemi spent 12k and returned 8k”.",
-			"If it adds up, tap Yes. If it does not, I tell you by how much, and you can accept it with a reason (it is booked as Unaccounted) or ask them for the rest.",
+			"Record it when you hand the cash over. Say, for example: “give Kemi an advance of 50k for the outreach, due Friday”. It is recorded as handed over in person, so it is open at once and the person is not asked to confirm anything.",
+			"When the person tells you what they spent and what they hand back, record their report for them. Say: “Kemi spent 12k and returned 8k”, or open the advance and tap “Record their report for them”.",
+			"If it adds up, tap Yes. If it does not, I tell you by how much, and you can accept it with a reason (it is booked as Unaccounted) or send it back with a note and record it again.",
 		},
-		Tip: "People are reminded on the due day, then 3 and 7 days later, then every week. The reminders never carry an amount.",
+		Tip: "The person gets no notice and no reminder. An advance still open after its due day shows on your own Warnings list as overdue, so you can follow it up. The slip they sign comes from Documents.",
 	}},
 	{Topic: model.Topic{
 		ID: "fin-reverse", Title: "I made a mistake. How do I put it right?", Category: catFinance, Audience: forFinance,
@@ -125,7 +124,7 @@ var financeGuides = []guideTopic{
 			"Tap Yes. The issue is recorded with your name. Open Finance, then Documents, to print the PDF or save it.",
 			"To see how often one was given out, ask: “how many copies of receipt KSF-2026-0004 have been issued”.",
 		},
-		Tip: "If the entry was reversed, the paper says CANCELLED with the reason. Numbers are never given twice and never changed. A person who holds an advance can also download their own advance slip.",
+		Tip: "If the entry was reversed, the paper says CANCELLED with the reason. Numbers are never given twice and never changed.",
 	}},
 	{Topic: model.Topic{
 		ID: "fin-assistant", Title: "What can I tell the Assistant about money?", Category: catFinance, Audience: forFinance,

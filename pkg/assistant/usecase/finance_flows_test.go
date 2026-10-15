@@ -300,7 +300,8 @@ func TestFinAdvanceAndRetire(t *testing.T) {
 	require.Equal(t, "fin-advance", r.Flow)
 	require.True(t, r.NeedsConfirm, all(r))
 	require.Contains(t, all(r), "Give Kemi One (kemi) an advance of ₦50,000 from Cash on hand")
-	require.Contains(t, all(r), "took the cash from you in person")
+	require.Contains(t, all(r), "Record it when you hand the cash over")
+	require.NotContains(t, all(r), "confirm receiving it on their phone")
 	r = w.yes(t, "fin1", r)
 	require.Contains(t, all(r), "Advance #1 recorded")
 	require.Contains(t, all(r), "status “open”")
@@ -323,9 +324,9 @@ func TestFinAdvanceAndRetire(t *testing.T) {
 	require.Contains(t, all(r), "now shows as settled")
 	require.Equal(t, int64(10000000-3000000), w.balance(t, w.cash.ID))
 
-	// the person's own view: settled, nothing open
+	// the person gets no answer about it: it is money talk, so the normal refusal (owner decision 2026-10-15)
 	r = w.start(t, "member", "what do i owe finance")
-	require.Contains(t, all(r), "do not see any advance")
+	require.Equal(t, []string{financeRefusal}, r.Messages)
 	_ = kemi
 
 	// a short report: 12k spent + 5k back of 20k leaves 3k, which needs a reason
@@ -358,24 +359,28 @@ func TestFinAdvanceAndRetire(t *testing.T) {
 	require.Contains(t, all(r), "Spent ₦0, handed back ₦20,000")
 }
 
-func TestFinAdvanceConfirmedOnThePhone(t *testing.T) {
+func TestFinAdvanceIsAlwaysHandedOverInPerson(t *testing.T) {
 	w := newFinanceWorld(t)
-	w.confirmed(t, "fin1", "give kemi an advance of 20k for fuel due friday")
-	// the person got a notice with no amount in it
+	// the Steward never says "in person": it is recorded as handed over, open at once, and the person is told nothing
+	r := w.start(t, "fin1", "give kemi an advance of 20k for fuel due friday")
+	require.Equal(t, "fin-advance", r.Flow)
+	require.NotContains(t, all(r), "phone")
+	require.NotContains(t, all(r), "confirm receiving")
+	require.Contains(t, all(r), "Record it when you hand the cash over")
+	require.Nil(t, r.Ask, "the Assistant no longer asks whether it was in person")
+	r = w.yes(t, "fin1", r)
+	require.Contains(t, all(r), "status “open”")
+	require.NotContains(t, all(r), "waiting")
 	var notes []notifModel.Notification
 	w.db.Where("user_id = ?", w.actors["member"].ID).Find(&notes)
-	require.NotEmpty(t, notes)
-	for _, n := range notes {
-		require.NotContains(t, n.Title+n.Body, "20,000")
-		require.NotContains(t, n.Title+n.Body, "fuel")
-	}
-	// a person on the phone-confirm path cannot be accounted for before they confirm
-	r := w.start(t, "fin1", "kemi spent 20k")
-	require.Contains(t, all(r), "waiting for them to confirm")
-	// what kemi sees of her own advance
+	require.Empty(t, notes, "the person gets no notice about an advance")
+	// it can be accounted for at once, by the Steward
+	r = w.start(t, "fin1", "kemi spent 15k and returned 5k")
+	require.Equal(t, "fin-retire", r.Flow)
+	require.True(t, r.NeedsConfirm, all(r))
+	// and asking about it as the person is money talk: the normal refusal
 	r = w.start(t, "member", "what do i owe finance")
-	require.Contains(t, all(r), "₦20,000 for “fuel”")
-	require.Contains(t, all(r), "confirm you received it")
+	require.Equal(t, []string{financeRefusal}, r.Messages)
 }
 
 func TestFinCount(t *testing.T) {

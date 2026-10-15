@@ -32,29 +32,25 @@ func meRoutes(t *testing.T, r *mux.Router) []route {
 	return out
 }
 
-func TestFinanceMeRoutesAreOnlyTheFourOwnAdvanceRoutesAndNeedASignIn(t *testing.T) {
-	apiDB(t)
+func TestFinanceMeRoutesAreGone(t *testing.T) {
+	// owner decision 2026-10-15: no route is open to people who are not Finance holders any more
+	db := apiDB(t)
 	r := mux.NewRouter()
-	Router(r)
-	routes := meRoutes(t, r)
-	require.Len(t, routes, 4, "the only routes open to people who are not Finance holders")
-	got := map[string]bool{}
-	for _, rt := range routes {
-		got[rt.method+" "+rt.path] = true
-	}
-	require.True(t, got["GET /api/v1/finance-me/advances"])
-	require.True(t, got["POST /api/v1/finance-me/advances/1/confirm"])
-	require.True(t, got["POST /api/v1/finance-me/advances/1/retire"])
-	require.True(t, got["GET /api/v1/finance-me/advances/1/slip.pdf"])
-	for _, rt := range routes {
-		rq := httptest.NewRequest(rt.method, rt.path, strings.NewReader(`{}`))
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, rq)
-		require.Equal(t, http.StatusUnauthorized, w.Code, "%s %s needs a signed-in person", rt.method, rt.path)
+	RouterWith(r, testAuth(db), testAuth(db))
+	require.Empty(t, meRoutes(t, r), "the finance-me routes were removed")
+	kemi := mkUser(t, db, "kemi")
+	for _, p := range []struct{ method, path string }{
+		{"GET", "/api/v1/finance-me/advances"},
+		{"POST", "/api/v1/finance-me/advances/1/confirm"},
+		{"POST", "/api/v1/finance-me/advances/1/retire"},
+		{"GET", "/api/v1/finance-me/advances/1/slip.pdf"},
+	} {
+		w := call(r, p.method, p.path, `{}`, kemi.ID)
+		require.Equal(t, http.StatusNotFound, w.Code, "%s %s is gone", p.method, p.path)
 	}
 }
 
-func TestFinanceMeActsOnlyOnTheCallersOwnAdvances(t *testing.T) {
+func TestAdvanceIsRecordedAsHandedOverAndOnlyTheStewardActsOnIt(t *testing.T) {
 	db := apiDB(t)
 	require.NoError(t, db.AutoMigrate(&notifModel.Notification{}))
 	r := mux.NewRouter()
@@ -81,72 +77,39 @@ func TestFinanceMeActsOnlyOnTheCallersOwnAdvances(t *testing.T) {
 	e = do(st, "GET", "/api/v1/finance/categories?kind=expense", "", 200)
 	require.NoError(t, json.Unmarshal(e.Data, &cats))
 
+	// the old collected_in_person field is still accepted but ignored: the advance is open at once either way
 	give := `{"person_id":` + strconv.Itoa(int(kemi.ID)) + `,"amount":"20000","account_id":` + strconv.Itoa(int(acct.ID)) + `,"purpose":"Fuel for the outreach","category_id":` +
-		strconv.Itoa(int(cats[0].ID)) + `,"due_on":"` + time.Now().AddDate(0, 0, 30).Format("2006-01-02") + `"}`
+		strconv.Itoa(int(cats[0].ID)) + `,"collected_in_person":false,"due_on":"` + time.Now().AddDate(0, 0, 30).Format("2006-01-02") + `"}`
 	e = do(st, "POST", "/api/v1/finance/advances", give, 201)
 	var adv struct {
 		ID     uint   `json:"id"`
 		Status string `json:"status"`
 	}
 	require.NoError(t, json.Unmarshal(e.Data, &adv))
-	require.Equal(t, "waiting_confirm", adv.Status)
-	base := "/api/v1/finance-me/advances"
+	require.Equal(t, "open", adv.Status)
 	id := strconv.Itoa(int(adv.ID))
 
-	// the person sees their own advance and nothing about the money behind it
-	e = do(kemi, "GET", base, "", 200)
-	body := string(e.Data)
-	require.Contains(t, body, "₦20,000")
-	require.Contains(t, body, "Fuel for the outreach")
-	for _, leak := range []string{"Secret Vault", "balance", "account", "opening", "100,000", "person_id", "ledger"} {
-		require.NotContains(t, body, leak, "finance-me must not leak: "+leak)
-	}
-
-	// everyone else gets an empty list and "not found" on the actions, Admin and Gideon included
-	for name, u := range map[string]userModelUser{"other": other, "admin": admin, "gideon": gideon, "steward": st} {
-		e = do(u, "GET", base, "", 200)
-		require.Contains(t, string(e.Data), `"advances":[]`, name)
-		e = do(u, "POST", base+"/"+id+"/confirm", `{"unlock_method":"pin"}`, 400)
-		require.Equal(t, "That advance was not found.", e.Message, name)
-		e = do(u, "POST", base+"/"+id+"/retire", `{"lines":[{"description":"x","amount":"1"}]}`, 400)
-		require.Equal(t, "That advance was not found.", e.Message, name)
-	}
-	// and the Steward routes stay closed to the person, to the Admin, to everyone who is not a holder
+	// nobody who is not a Finance holder can see or act on advances: the person, a stranger, the Admin, Gideon
 	for _, u := range []userModelUser{kemi, other, admin, gideon} {
 		do(u, "GET", "/api/v1/finance/advances", "", 403)
 		do(u, "GET", "/api/v1/finance/advances/"+id, "", 403)
+		do(u, "POST", "/api/v1/finance/advances/"+id+"/retire", `{"lines":[{"description":"x","amount":"1"}]}`, 403)
 		do(u, "POST", "/api/v1/finance/advances/"+id+"/accept-retirement", `{}`, 403)
 		do(u, "GET", "/api/v1/finance/dashboard", "", 403)
 		do(u, "GET", "/api/v1/finance/warnings", "", 403)
 		do(u, "GET", "/api/v1/finance/reports/church?month=2026-10&format=html", "", 403)
 	}
 
-	// retiring before confirming is refused; a wrong unlock method too
-	e = do(kemi, "POST", base+"/"+id+"/retire", `{"lines":[{"description":"Fuel","amount":"1000"}]}`, 400)
-	require.Contains(t, e.Message, "not been confirmed")
-	do(kemi, "POST", base+"/"+id+"/confirm", `{"unlock_method":"none"}`, 400)
-	e = do(kemi, "POST", base+"/"+id+"/confirm", `{"unlock_method":"biometric","latitude":6.5,"longitude":3.3}`, 200)
-	require.Contains(t, e.Message, "confirmed")
-
-	// the report: no money in the reply beyond their own advance
-	e = do(kemi, "POST", base+"/"+id+"/retire", `{"lines":[{"description":"Fuel","amount":"15000"}],"returned_amount":"5000","returned_account_id":`+strconv.Itoa(int(acct.ID))+`}`, 200)
-	for _, leak := range []string{"Secret Vault", "balance", "account", "ledger"} {
-		require.NotContains(t, string(e.Data), leak)
-	}
-	require.Contains(t, string(e.Data), `"report_adds_up":true`)
-
-	// the Steward accepts over HTTP
+	// the Steward records the report for the person, then accepts it
+	do(st, "POST", "/api/v1/finance/advances/"+id+"/retire", `{"lines":[{"description":"Fuel","amount":"15000"}],"returned_amount":"5000","returned_account_id":`+strconv.Itoa(int(acct.ID))+`}`, 200)
 	do(st, "POST", "/api/v1/finance/advances/"+id+"/accept-retirement", `{}`, 200)
-	e = do(kemi, "GET", base, "", 200)
-	require.Contains(t, string(e.Data), `"advances":[]`)
+	e = do(st, "GET", "/api/v1/finance/advances/"+id, "", 200)
+	require.Contains(t, string(e.Data), `"status":"retired"`)
 
-	// no notification text carries an amount
+	// the person was never sent a notification about any of it
 	var ns []notifModel.Notification
 	db.Find(&ns)
-	require.NotEmpty(t, ns)
-	for _, n := range ns {
-		require.NotContains(t, n.Title+n.Body, "₦")
-	}
+	require.Empty(t, ns)
 }
 
 type userModelUser = userModel.Users

@@ -2190,9 +2190,9 @@ Private warnings: `GET /warnings?status=`, `POST /warnings/{id}/understood`, `PO
 
 Fix 2026-10-14 (naira limits and people picker): `GET /api/v1/finance/settings/detail` (each setting with `unit`, `label`, `help`, bounds and `*_text` naira text), `PUT /api/v1/finance/settings` and `PUT /warning-settings/{check_key}` now also accept naira strings (`"100,000"`) for money limits (a JSON number still means kobo), `GET /warning-settings` params gained `unit`, `help`, `*_text`; `GET /api/v1/finance/people?q=&limit=&offset=` (Finance holders only; active people; `{id,name,role_labels}` only; max 50). See `FINANCE_CONTRACT.md` "Settings" and "People".
 
-The ONLY routes open to people who are not Finance holders (any signed-in person, acting on their OWN advances only; someone else's answers "That advance was not found."): `GET /api/v1/finance-me/advances`, `POST /api/v1/finance-me/advances/{id}/confirm` (`unlock_method` biometric|pin, optional latitude/longitude), `POST /api/v1/finance-me/advances/{id}/retire`, `GET /api/v1/finance-me/advances/{id}/slip.pdf` (own advance slip as a PDF; counts as an issue in the Steward's log).
+REMOVED 2026-10-15 (owner decision: advances are recorded by the Steward only): the `/api/v1/finance-me/*` routes (list my advances, confirm, report, own slip) no longer exist, so no Finance route is open to a person who is not a Finance holder. An advance is always recorded as handed over in person (open at once; the old `collected_in_person` field is accepted but ignored) and the person is told nothing. Advances left `waiting_confirm` are opened once at start-up.
 
-Notifications now exist for the advance flow and a once-a-day private digest to the Finance holders; none ever carries an amount. A background job (`cmd.StartFinanceScheduler`, every 30 minutes) runs the checks, the advance reminders and the digest.
+Notifications: only a once-a-day private digest to the Finance holders (no advance notice or reminder goes to the person any more); none ever carries an amount. A background job (`cmd.StartFinanceScheduler`, every 30 minutes) runs the checks and the digest.
 
 ### Finance documents added 2026-10-14 (server only, not deployed)
 Official PDFs: receipt (money received, `KSF-2026-0001`), payment voucher (`PV-2026-0001`) and advance slip (`AS-2026-0001`). All under `/api/v1/finance` (Finance holders only, everyone else 403) unless stated. Exact JSON, enums and error sentences: `FINANCE_CONTRACT.md` ("Documents").
@@ -2201,7 +2201,7 @@ Official PDFs: receipt (money received, `KSF-2026-0001`), payment voucher (`PV-2
 - `POST /documents/{kind}/{id}/issue` - records one issue (first = ORIGINAL, later = DUPLICATE - copy N; a reversed line prints CANCELLED); 201 with `pdf_url`.
 - `GET /documents/{kind}/{id}/pdf?issue_id=N` - the PDF (A5, one page) of that issue.
 - `GET /documents?kind=&q=&from=&to=&page=&limit=` - issued documents, one row per document with `copies`.
-- `GET /api/v1/finance-me/advances/{id}/slip.pdf` - any signed-in person, their OWN advance only.
+- (The person's own slip download, `/api/v1/finance-me/advances/{id}/slip.pdf`, was removed 2026-10-15; the Steward issues the advance slip from Documents.)
 - Assistant (Finance holders only): `fin-doc`, `fin-doc-show`, `fin-doc-copies`. Guide topic `fin-documents`. Tables `fin_doc_numbers`, `fin_document_issues`.
 
 ### Operation Record added 2026-10-14 (server only, not deployed)

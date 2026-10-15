@@ -2,7 +2,8 @@ package usecase
 
 // Phrase-routing rules for the Finance Assistant (the Faithful Steward). Every rule here is for flows only the
 // Finance holders may use, so for anybody else nothing starts (the wall in routing_0_finance_wall.go answers them).
-// The one rule for everybody is "what do I owe Finance": a person's OWN advance.
+// (Owner decision 2026-10-15: there is no money answer for anybody else any more; "my advance" is now plain money
+// talk, which the wall refuses.)
 //
 // This file only names flow ids; it never touches the Finance books.
 
@@ -52,13 +53,6 @@ func monthOrWords(c *phraseCtx) bool {
 func init() {
 	holder := holderAnd()
 	addPhraseRules(
-		// ---- the one money answer for everybody: my own advance
-		rule(`\b(what|how much) (do|did|will) (i|we) owe (finance|the steward|the treasurer)\b|\bmy advance\b|\bmy advances\b|\b(do|did) i (have|hold|owe)\b.*\badvance\b|\bwhat advance\b.*\b(do )?i\b|\bwhere is my advance\b|\bretire my advance\b|\bconfirm my advance\b|\bwhat have i collected from finance\b|\bi owe finance\b|\bowe finance\b|\b(did|have) i (retire|retired|return|returned|account|accounted|settle|settled|confirm|confirmed)\b.*\badvance\b`, "fin-mine").
-			veto(`\bhow (do|can|should) i\b`),
-		// without the word "advance" it is about money only for somebody who really holds one ("what do I owe", "did I retire it")
-		rule(`\bwhat do i owe\b|\bhow much do i owe\b|\bdid i (retire|return|account for|settle|confirm)\b|\bhave i (retired|returned|accounted|settled|confirmed)\b`, "fin-mine").
-			veto(`\bhow (do|can|should) i\b`).needs(actorHoldsAdvance),
-
 		// ---- how to do something: the Guide (its Finance topics) answers, not an action
 		stopRule(finHowTo+`.*\b(pay|payment|payments|advance|advances|expense|budget|reverse|count|cash|income|receipt|receipts|allocation|ledger|close|month|money|retire|finance|warning|warnings|report|account|category|project|transfer)\b`).needs(holder),
 

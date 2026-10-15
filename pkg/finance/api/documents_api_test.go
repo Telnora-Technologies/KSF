@@ -114,28 +114,21 @@ func TestDocumentsOverHTTP(t *testing.T) {
 	db.Model(&model.DocumentIssue{}).Count(&n)
 	require.EqualValues(t, 2, n, "refused calls issued nothing")
 
-	// the person's own advance slip
+	// the advance slip is the Steward's only: the person cannot download it any more (owner decision 2026-10-15)
 	due := time.Now().AddDate(0, 0, 10).Format("2006-01-02")
 	e = do(st, "POST", "/api/v1/finance/advances", `{"person_id":`+strconv.Itoa(int(kemi.ID))+`,"amount":"20000","account_id":`+a+`,"purpose":"Fuel for outreach","category_id":`+strconv.Itoa(int(exp[0].ID))+`,"due_on":"`+due+`"}`, 201)
 	var adv struct {
 		ID uint `json:"id"`
 	}
 	require.NoError(t, json.Unmarshal(e.Data, &adv))
-	slip := "/api/v1/finance-me/advances/" + strconv.Itoa(int(adv.ID)) + "/slip.pdf"
-	w = call(r, "GET", slip, "", kemi.ID)
-	require.Equal(t, http.StatusOK, w.Code)
-	require.Equal(t, "application/pdf", w.Header().Get("Content-Type"))
-	require.Contains(t, w.Header().Get("Content-Disposition"), "AS-")
-	require.True(t, strings.HasPrefix(w.Body.String(), "%PDF"))
-	require.NotContains(t, w.Body.String(), "Cash on hand")
-	for name, u := range map[string]userModel.Users{"other": other, "admin": admin, "steward": st} {
-		e = do(u, "GET", slip, "", 400)
-		require.Equal(t, "That advance was not found.", e.Message, name)
+	for name, u := range map[string]userModel.Users{"kemi": kemi, "other": other, "admin": admin} {
+		w = call(r, "GET", "/api/v1/finance-me/advances/"+strconv.Itoa(int(adv.ID))+"/slip.pdf", "", u.ID)
+		require.Equal(t, http.StatusNotFound, w.Code, name)
+		do(u, "GET", "/api/v1/finance/documents/advance/"+strconv.Itoa(int(adv.ID)), "", 403)
 	}
-	e = do(kemi, "GET", "/api/v1/finance-me/advances/9999/slip.pdf", "", 400)
-	require.Equal(t, "That advance was not found.", e.Message)
-	// the Steward sees that the person took it
+	// the Steward issues it from the Documents page
+	e = do(st, "POST", "/api/v1/finance/documents/advance/"+strconv.Itoa(int(adv.ID))+"/issue", `{}`, 201)
+	require.Contains(t, string(e.Data), `"AS-`)
 	e = do(st, "GET", "/api/v1/finance/documents?kind=advance", "", 200)
 	require.Contains(t, string(e.Data), `"kind":"advance"`)
-	require.Contains(t, string(e.Data), `"first_issued_by":"kemi T"`)
 }

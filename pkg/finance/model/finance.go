@@ -254,4 +254,19 @@ func Init() {
 	db := database.GetDB()
 	dbmigrate.Check(db.AutoMigrate(Tables()...))
 	SeedDefaults(db)
+	OpenWaitingAdvances(db)
+}
+
+// OpenWaitingAdvances is the one-time safe handling for advances that were still "waiting_confirm" when the
+// owner removed the person's confirmation step (2026-10-15): the Steward records every advance as handed over in
+// person, so each such advance becomes open at once and none is left stuck. It is safe to run on every start
+// (it does nothing when no row is waiting). It returns how many advances it opened.
+func OpenWaitingAdvances(db *gorm.DB) int64 {
+	now := time.Now()
+	res := db.Model(&Advance{}).Where("status = ?", AdvWaitingConfirm).
+		Updates(map[string]interface{}{"status": AdvOpen, "collected_in_person": true, "confirmed_at": now, "confirm_method": "in_person"})
+	if res.Error != nil {
+		return 0
+	}
+	return res.RowsAffected
 }

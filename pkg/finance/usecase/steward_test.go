@@ -80,62 +80,42 @@ func noMoneyInText(t *testing.T, list []notifModel.Notification) {
 
 // ---------------------------------------------------------------- advances
 
+// stewardRetire is how every report is recorded now: the Steward writes it for the person (owner decision 2026-10-15).
+func stewardRetire(w world, id uint, in RetireIn) (AdvanceView, error) {
+	return RetireForPerson(w.steward, id, in)
+}
+
 func TestAdvanceHappyPath(t *testing.T) {
 	fakePhotos(t)
 	w := newWorldAt(t, oct13)
 	kemi := finUser(t, w.db, "kemi")
+	// even when the old "collected in person" flag is false, the advance is open at once: it is always handed over in person
 	adv := w.give(t, kemi.ID, "20000", "2026-10-20", false)
-	require.Equal(t, model.AdvWaitingConfirm, adv.Status)
+	require.Equal(t, model.AdvOpen, adv.Status)
+	require.Equal(t, "in_person", adv.ConfirmMethod)
+	require.NotNil(t, adv.ConfirmedAt)
+	require.True(t, adv.CollectedInPerson)
 	require.EqualValues(t, 8000000, bal(t, w, w.cash.ID), "the cash left the account")
 	var ln model.LedgerEntry
 	require.NoError(t, w.db.First(&ln, adv.LedgerID).Error)
 	require.Equal(t, model.LineAdvance, ln.Kind)
 	require.Equal(t, model.DirOut, ln.Direction)
 
-	// the person is told, without an amount
-	ns := w.notes(kemi.ID)
-	require.Len(t, ns, 1)
-	require.Equal(t, "You have an advance to confirm", ns[0].Title)
-	noMoneyInText(t, ns)
-	require.NotRegexp(t, `\d`, ns[0].Body)
+	// nobody is notified: not the person, not the Steward
+	require.Empty(t, w.notes(kemi.ID))
+	require.Empty(t, w.notes(w.steward.ID))
 
-	// they see their own advance, with the amount
-	my, err := MyOpenAdvances(kemi)
-	require.NoError(t, err)
-	require.Len(t, my.Advances, 1)
-	require.Equal(t, "₦20,000", my.Advances[0].Amount)
-	require.True(t, my.Advances[0].CanConfirm)
-	require.NotEmpty(t, my.ExpenseCategories)
-
-	// they cannot retire before confirming
-	_, err = RetireMyAdvance(kemi, adv.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "1000")}})
-	require.Error(t, err)
-
-	// a missing unlock method is refused; fingerprint works
-	_, err = ConfirmMyAdvance(kemi, adv.ID, "none", nil, nil)
-	require.Error(t, err)
-	msg, err := ConfirmMyAdvance(kemi, adv.ID, "biometric", nil, nil)
-	require.NoError(t, err)
-	require.Contains(t, msg, "confirmed")
-	_, err = ConfirmMyAdvance(kemi, adv.ID, "pin", nil, nil)
-	require.Error(t, err, "only once")
-	require.Contains(t, err.Error(), "already confirmed")
-	// the Steward who gave it is told, without amounts
-	sn := w.notes(w.steward.ID)
-	require.Len(t, sn, 1)
-	require.Equal(t, "An advance was confirmed", sn[0].Title)
-
-	// the report: fuel with a receipt photo, parking without, and 5,000 handed back
+	// the report: fuel with a receipt photo, parking without, and 5,000 handed back, recorded by the Steward
 	l1 := RetireLineIn{Description: "Fuel", Amount: amt("12000"), Receipt: png(100)}
-	view, err := RetireMyAdvance(kemi, adv.ID, RetireIn{Lines: []RetireLineIn{l1, line("Parking", "3000")}, ReturnedAmount: amt("5000"), Note: "all done"})
+	view, err := stewardRetire(w, adv.ID, RetireIn{Lines: []RetireLineIn{l1, line("Parking", "3000")}, ReturnedAmount: amt("5000"), Note: "all done"})
 	require.NoError(t, err)
 	require.Equal(t, model.AdvRetirementPending, view.Status)
-	require.NotNil(t, view.ReportAddsUp)
-	require.True(t, *view.ReportAddsUp)
-	_, err = RetireMyAdvance(kemi, adv.ID, RetireIn{Lines: []RetireLineIn{line("Again", "1000")}})
+	require.Len(t, view.Retirements, 1)
+	require.True(t, view.Retirements[0].AddsUp)
+	require.True(t, view.Retirements[0].OnBehalf)
+	_, err = stewardRetire(w, adv.ID, RetireIn{Lines: []RetireLineIn{line("Again", "1000")}})
 	require.Error(t, err, "a second report cannot be made")
-	// the Steward is told (and so is the other holder, if there is one)
-	require.Len(t, w.notes(w.steward.ID), 2)
+	require.Empty(t, w.notes(w.steward.ID), "no notice to the holders either: the Steward is the one recording it")
 
 	// the Steward accepts: the books settle
 	done, err := AcceptRetirement(w.steward, adv.ID, AcceptIn{})
@@ -155,56 +135,64 @@ func TestAdvanceHappyPath(t *testing.T) {
 	missing, _ := MissingReceipts(w.steward)
 	require.Len(t, missing, 1, "the parking line has no photo and is chased")
 	require.Equal(t, "Parking", missing[0].Counterparty)
-	// the person has nothing open now, and was thanked
-	my, _ = MyOpenAdvances(kemi)
-	require.Empty(t, my.Advances)
-	all := w.notes(kemi.ID)
-	require.Equal(t, "Your advance report was accepted", all[len(all)-1].Title)
-	noMoneyInText(t, w.notes(kemi.ID))
-	noMoneyInText(t, w.notes(w.steward.ID))
+	// the person is never notified about any of it
+	require.Empty(t, w.notes(kemi.ID))
 	// it cannot be accepted twice
 	_, err = AcceptRetirement(w.steward, adv.ID, AcceptIn{})
 	require.Error(t, err)
 }
 
-func TestAdvanceCollectedInPerson(t *testing.T) {
+func TestAdvanceIsAlwaysOpenAtOnceAndOldFlagIsIgnored(t *testing.T) {
 	w := newWorldAt(t, oct13)
 	musa := finUser(t, w.db, "musa")
-	adv := w.give(t, musa.ID, "10000", "2026-10-15", true)
-	require.Equal(t, model.AdvOpen, adv.Status)
-	require.Equal(t, "in_person", adv.ConfirmMethod)
-	require.NotNil(t, adv.ConfirmedAt)
+	for _, flag := range []bool{true, false} {
+		adv := w.give(t, musa.ID, "10000", "2026-10-15", flag)
+		require.Equal(t, model.AdvOpen, adv.Status)
+		require.Equal(t, "in_person", adv.ConfirmMethod)
+		require.NotNil(t, adv.ConfirmedAt)
+	}
 	require.Empty(t, w.notes(musa.ID), "nothing to confirm, so no notice")
-	_, err := ConfirmMyAdvance(musa, adv.ID, "pin", nil, nil)
-	require.Error(t, err)
-	// the Steward can report for someone who does not use the app
-	v, err := RetireForPerson(w.steward, adv.ID, RetireIn{Lines: []RetireLineIn{line("Water", "10000")}})
+	var waiting int64
+	w.db.Model(&model.Advance{}).Where("status = ?", model.AdvWaitingConfirm).Count(&waiting)
+	require.Zero(t, waiting)
+	// the Steward records the report for the person and accepts it
+	v, err := RetireForPerson(w.steward, 1, RetireIn{Lines: []RetireLineIn{line("Water", "10000")}})
 	require.NoError(t, err)
 	require.Equal(t, model.AdvRetirementPending, v.Status)
 	require.True(t, v.Retirements[0].OnBehalf)
-	_, err = AcceptRetirement(w.steward, adv.ID, AcceptIn{})
+	_, err = AcceptRetirement(w.steward, 1, AcceptIn{})
 	require.NoError(t, err)
-	require.EqualValues(t, 9000000, bal(t, w, w.cash.ID))
+	require.EqualValues(t, 9000000-1000000, bal(t, w, w.cash.ID))
 }
 
-func TestOthersCannotSeeConfirmOrRetireSomeoneElsesAdvance(t *testing.T) {
+func TestOldWaitingAdvancesAreOpenedOnce(t *testing.T) {
+	w := newWorldAt(t, oct13)
+	kemi := finUser(t, w.db, "kemi")
+	adv := w.give(t, kemi.ID, "5000", "2026-10-20", true)
+	// make it look like an advance given before the change
+	w.db.Model(&model.Advance{}).Where("id = ?", adv.ID).Updates(map[string]interface{}{"status": model.AdvWaitingConfirm, "confirmed_at": nil, "confirm_method": "", "collected_in_person": false})
+	require.EqualValues(t, 1, model.OpenWaitingAdvances(w.db))
+	v, err := GetAdvance(w.steward, adv.ID)
+	require.NoError(t, err)
+	require.Equal(t, model.AdvOpen, v.Status)
+	require.True(t, v.CollectedInPerson)
+	require.NotNil(t, v.ConfirmedAt)
+	require.EqualValues(t, 0, model.OpenWaitingAdvances(w.db), "safe to run again")
+	// and it can be accounted for straight away
+	_, err = RetireForPerson(w.steward, adv.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "5000")}})
+	require.NoError(t, err)
+}
+
+func TestOnlyFinanceHoldersCanTouchAdvances(t *testing.T) {
 	w := newWorldAt(t, oct13)
 	kemi := finUser(t, w.db, "kemi")
 	other := finUser(t, w.db, "other")
 	admin := finUser(t, w.db, "admin", userModel.ROLE_ADMIN)
 	adv := w.give(t, kemi.ID, "20000", "2026-10-20", false)
 
-	for _, u := range []userModel.Users{other, admin} {
-		my, err := MyOpenAdvances(u)
-		require.NoError(t, err)
-		require.Empty(t, my.Advances, "nobody sees an advance that is not theirs")
-		require.Empty(t, my.ExpenseCategories, "and no category list leaks to a person with no advance")
-		_, err = ConfirmMyAdvance(u, adv.ID, "pin", nil, nil)
-		require.EqualError(t, err, "That advance was not found.")
-		_, err = RetireMyAdvance(u, adv.ID, RetireIn{Lines: []RetireLineIn{line("x", "1")}})
-		require.EqualError(t, err, "That advance was not found.")
-		// every Steward function is refused
-		_, err = GiveAdvance(u, AdvanceIn{PersonID: kemi.ID, Amount: amt("1")})
+	for _, u := range []userModel.Users{kemi, other, admin} {
+		// every advance function is refused, the person who holds the advance included
+		_, err := GiveAdvance(u, AdvanceIn{PersonID: kemi.ID, Amount: amt("1")})
 		require.ErrorIs(t, err, ErrNotFinance)
 		_, err = ListAdvances(u, AdvanceFilter{})
 		require.ErrorIs(t, err, ErrNotFinance)
@@ -219,11 +207,11 @@ func TestOthersCannotSeeConfirmOrRetireSomeoneElsesAdvance(t *testing.T) {
 		_, err = RetireForPerson(u, adv.ID, RetireIn{})
 		require.ErrorIs(t, err, ErrNotFinance)
 	}
-	// the real owner still can, and the status was untouched by the attempts
-	_, err := ConfirmMyAdvance(kemi, adv.ID, "pin", nil, nil)
-	require.NoError(t, err)
-	// the person cannot give themselves an advance, nor the Steward themselves
-	_, err = GiveAdvance(w.steward, AdvanceIn{PersonID: w.steward.ID, Amount: amt("5"), AccountID: w.cash.ID, Purpose: "for me", CategoryID: w.exp["Transport"], DueOn: "2026-10-20"})
+	// nothing was changed by the attempts
+	v, _ := GetAdvance(w.steward, adv.ID)
+	require.Equal(t, model.AdvOpen, v.Status)
+	// the Steward cannot give themselves an advance
+	_, err := GiveAdvance(w.steward, AdvanceIn{PersonID: w.steward.ID, Amount: amt("5"), AccountID: w.cash.ID, Purpose: "for me", CategoryID: w.exp["Transport"], DueOn: "2026-10-20"})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "yourself")
 	// a person who is not active cannot receive one
@@ -261,7 +249,7 @@ func TestRetirementNotAddingUp(t *testing.T) {
 	adv := w.give(t, kemi.ID, "20000", "2026-10-20", true)
 
 	// 12,000 spent + 5,000 returned = 17,000: 3,000 unaccounted
-	_, err := RetireMyAdvance(kemi, adv.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "12000")}, ReturnedAmount: amt("5000")})
+	_, err := stewardRetire(w, adv.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "12000")}, ReturnedAmount: amt("5000")})
 	require.NoError(t, err)
 	v, _ := GetAdvance(w.steward, adv.ID)
 	r := v.Retirements[0]
@@ -317,7 +305,7 @@ func TestRetirementSentBackThenCorrected(t *testing.T) {
 	kemi := finUser(t, w.db, "kemi")
 	adv := w.give(t, kemi.ID, "20000", "2026-10-20", true)
 	// she says she spent 18,000 and gives back 5,000: 3,000 MORE than was given
-	_, err := RetireMyAdvance(kemi, adv.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "18000")}, ReturnedAmount: amt("5000")})
+	_, err := stewardRetire(w, adv.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "18000")}, ReturnedAmount: amt("5000")})
 	require.NoError(t, err)
 	_, err = AcceptRetirement(w.steward, adv.ID, AcceptIn{Reason: "just accept it please"})
 	require.Error(t, err, "more than was given can never be accepted")
@@ -329,17 +317,13 @@ func TestRetirementSentBackThenCorrected(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, model.AdvOpen, back.Status)
 	require.Equal(t, "Please check the fuel total", back.SendBackNote)
-	my, _ := MyOpenAdvances(kemi)
-	require.Equal(t, "Please check the fuel total", my.Advances[0].SendBackNote)
-	require.True(t, my.Advances[0].CanRetire)
+	require.Equal(t, "Please check the fuel total", back.SendBackNote)
 	_, err = SendBackRetirement(w.steward, adv.ID, "again please")
 	require.Error(t, err, "nothing is waiting any more")
-	ns := w.notes(kemi.ID)
-	require.Equal(t, "Finance sent your advance report back", ns[len(ns)-1].Title)
-	noMoneyInText(t, ns)
+	require.Empty(t, w.notes(kemi.ID), "the person is not told: the Steward records the report")
 
 	// outcome 2: she corrects it and it adds up
-	_, err = RetireMyAdvance(kemi, adv.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "15000")}, ReturnedAmount: amt("5000")})
+	_, err = stewardRetire(w, adv.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "15000")}, ReturnedAmount: amt("5000")})
 	require.NoError(t, err)
 	_, err = AcceptRetirement(w.steward, adv.ID, AcceptIn{})
 	require.NoError(t, err)
@@ -362,13 +346,13 @@ func TestRetirementReturnedToAnotherAccountAndAllReturned(t *testing.T) {
 	require.EqualValues(t, 800000, bal(t, w, w.bank.ID))
 	// an empty report is refused
 	adv2 := w.give(t, kemi.ID, "1000", "2026-10-20", true)
-	_, err = RetireMyAdvance(kemi, adv2.ID, RetireIn{})
+	_, err = stewardRetire(w, adv2.ID, RetireIn{})
 	require.Error(t, err)
-	_, err = RetireMyAdvance(kemi, adv2.ID, RetireIn{Lines: []RetireLineIn{{Description: "Fuel", Amount: amt("0")}}})
+	_, err = stewardRetire(w, adv2.ID, RetireIn{Lines: []RetireLineIn{{Description: "Fuel", Amount: amt("0")}}})
 	require.Error(t, err)
-	_, err = RetireMyAdvance(kemi, adv2.ID, RetireIn{Lines: []RetireLineIn{{Description: "Fuel", Amount: amt("5"), Receipt: "not a photo"}}})
+	_, err = stewardRetire(w, adv2.ID, RetireIn{Lines: []RetireLineIn{{Description: "Fuel", Amount: amt("5"), Receipt: "not a photo"}}})
 	require.Error(t, err, "receipts get the same checks as payment receipts")
-	_, err = RetireMyAdvance(kemi, adv2.ID, RetireIn{Lines: []RetireLineIn{{Description: "Fuel", Amount: amt("5"), CategoryID: w.inc["Donations"]}}})
+	_, err = stewardRetire(w, adv2.ID, RetireIn{Lines: []RetireLineIn{{Description: "Fuel", Amount: amt("5"), CategoryID: w.inc["Donations"]}}})
 	require.Error(t, err, "an income category cannot be used for spending")
 }
 
@@ -381,13 +365,11 @@ func TestReversingAnAdvanceCancelsItOnlyWhileUnretired(t *testing.T) {
 	v, _ := GetAdvance(w.steward, adv.ID)
 	require.Equal(t, model.AdvCancelled, v.Status)
 	require.EqualValues(t, 10000000, bal(t, w, w.cash.ID))
-	my, _ := MyOpenAdvances(kemi)
-	require.Empty(t, my.Advances)
-	_, err = ConfirmMyAdvance(kemi, adv.ID, "pin", nil, nil)
-	require.Error(t, err, "a cancelled advance cannot be confirmed")
+	_, err = stewardRetire(w, adv.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "5000")}})
+	require.Error(t, err, "a cancelled advance cannot be reported on")
 
 	adv2 := w.give(t, kemi.ID, "5000", "2026-10-20", true)
-	_, err = RetireMyAdvance(kemi, adv2.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "5000")}})
+	_, err = stewardRetire(w, adv2.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "5000")}})
 	require.NoError(t, err)
 	_, err = Reverse(w.steward, adv2.LedgerID, "too late")
 	require.Error(t, err, "a report is waiting")
@@ -424,80 +406,37 @@ func TestHoldingsAndFilters(t *testing.T) {
 	byPerson, _ := ListAdvances(w.steward, AdvanceFilter{PersonID: musa.ID})
 	require.Len(t, byPerson, 1)
 	open, _ := ListAdvances(w.steward, AdvanceFilter{Status: "open"})
-	require.Len(t, open, 2)
+	require.Len(t, open, 3, "all three are open at once now")
 	_, err = ListAdvances(w.steward, AdvanceFilter{Status: "weird"})
 	require.Error(t, err)
 }
 
-func TestOverdueReminderCadenceAndNoAmounts(t *testing.T) {
+func TestNoReminderIsEverSentToThePerson(t *testing.T) {
 	w := newWorldAt(t, oct13)
 	kemi := finUser(t, w.db, "kemi")
 	adv := w.give(t, kemi.ID, "20000", "2026-10-20", true)
-	reminders := func() int {
-		n := 0
-		for _, x := range w.notes(kemi.ID) {
-			if x.Title == "A reminder from Finance" {
-				n++
-			}
-		}
-		return n
+	// well past the due date, many rounds of the Finance job
+	for _, d := range []int{20, 23, 27} {
+		clock(2026, 10, d, 8, 0)
+		RunScheduledJobs()
 	}
-	step := func(y int, m time.Month, d int, want int) {
-		clock(y, m, d, 8, 0)
-		require.Equal(t, want, RunAdvanceReminders(), "%d-%d-%d", y, m, d)
-	}
-	step(2026, 10, 19, 0) // not due yet
-	step(2026, 10, 20, 1) // due day
-	step(2026, 10, 20, 0) // a second round the same day sends nothing
-	step(2026, 10, 21, 0)
-	step(2026, 10, 22, 0)
-	step(2026, 10, 23, 1) // +3
-	step(2026, 10, 26, 0)
-	step(2026, 10, 27, 1) // +7
-	step(2026, 11, 2, 0)
-	step(2026, 11, 3, 1) // weekly from here: +14
-	step(2026, 11, 9, 0)
-	step(2026, 11, 10, 1) // +21
-	require.Equal(t, 5, reminders())
-	noMoneyInText(t, w.notes(kemi.ID))
-	for _, x := range w.notes(kemi.ID) {
-		require.NotRegexp(t, `\d`, x.Body)
-		require.NotContains(t, x.Body, "Fuel")
-	}
-	require.Empty(t, w.notes(w.steward.ID), "the reminders go to the person, not to Finance")
-
-	// a server that was off on the exact day still sends the milestone once
-	clock(2026, 10, 13, 8, 0)
-	adv2 := w.give(t, kemi.ID, "1000", "2026-10-14", true)
-	clock(2026, 10, 18, 8, 0) // 4 days late: the +3 reminder is sent (once)
-	before := reminders()
-	require.Equal(t, 1, countFor(w, adv2.ID, 3))
-	_ = before
-
-	// once the person has reported, the reminders stop
-	_, err := RetireMyAdvance(kemi, adv.ID, RetireIn{Lines: []RetireLineIn{line("Fuel", "20000")}})
-	require.NoError(t, err)
 	clock(2026, 11, 17, 8, 0)
-	var n int64
-	w.db.Model(&model.AdvanceReminder{}).Where("advance_id = ?", adv.ID).Count(&n)
-	RunAdvanceReminders()
-	var n2 int64
-	w.db.Model(&model.AdvanceReminder{}).Where("advance_id = ?", adv.ID).Count(&n2)
-	require.Equal(t, n, n2, "no reminder for an advance that has been reported")
-}
-
-// countFor runs the reminders and says how many milestone rows exist for the advance and milestone.
-func countFor(w world, advID uint, milestone int) int {
-	RunAdvanceReminders()
-	var n int64
-	w.db.Model(&model.AdvanceReminder{}).Where("advance_id = ? AND milestone = ?", advID, milestone).Count(&n)
-	return int(n)
-}
-
-func TestReminderMilestones(t *testing.T) {
-	for days, want := range map[int]int{-1: -1, 0: 0, 2: 0, 3: 3, 6: 3, 7: 7, 13: 7, 14: 14, 20: 14, 21: 21, 28: 28} {
-		require.Equal(t, want, reminderMilestone(days), "%d days late", days)
+	RunScheduledJobs()
+	require.Empty(t, w.notes(kemi.ID), "the person is never reminded: overdue advances are only on the Stewards own Warnings")
+	var rows int64
+	w.db.Model(&model.AdvanceReminder{}).Count(&rows)
+	require.Zero(t, rows)
+	// the Steward still sees it as overdue
+	v, err := GetAdvance(w.steward, adv.ID)
+	require.NoError(t, err)
+	require.True(t, v.Overdue)
+	runAllChecks(w.db, now())
+	ws, _ := ListWarnings(w.steward, "open")
+	found := false
+	for _, x := range ws {
+		found = found || x.CheckKey == "advance_overdue"
 	}
+	require.True(t, found, "overdue advances stay on the Steward's Warnings list")
 }
 
 // ---------------------------------------------------------------- cash counts

@@ -7,7 +7,8 @@ package usecase
 //   - Only the people who hold the Finance role (at most two) may use any Finance flow. The Admin and every other
 //     role get one plain refusal for money talk, and never see a Finance flow in a menu, a help list, a briefing or
 //     a morning line.
-//   - The only money answer a person outside Finance can get is about their OWN advance (fin-mine).
+//   - A person outside Finance gets no money answer at all (owner decision 2026-10-15: the old "my advance" answer,
+//     fin-mine, was removed together with the My advances card).
 //   - Nothing about money is written to the shared audit log (the one the Admin can read) or saved as a question
 //     for the Admin. Finance keeps its own trail, inside the Finance module, naming the holder who acted.
 //   - Money is whole kobo. Nothing is ever deleted: a mistake is a reversal with a reason.

@@ -60,13 +60,12 @@ export const getNotificationRoute = (referenceType: string | undefined, role: Us
       // A letter passed to the person (anyone), or a reminder to the Secretary.
       return canAccessScreen(role, 'secRegister') ? '/(app)/secRegister' : '/(app)/secMyWork';
     case 'finance_advance':
-      // Finance: an advance to confirm, a reminder, a report sent back or accepted (to the person), or a confirmation / a
-      // report waiting (to a Finance holder). The person opens "My advances"; a Finance holder opens the advance itself.
-      // The notice never carries an amount.
+      // Finance: a Finance holder opens the advance itself. There is no "My advances" screen any more (owner decision
+      // 2026-10-15), so an old advance notice kept by anybody else just opens the dashboard. The notice never carries an amount.
       if (canAccessScreen(role, 'financeAdvances') && referenceId) {
         return `/(app)/financeAdvances?id=${referenceId}`;
       }
-      return '/(app)/financeMyAdvances';
+      return '/(app)/dashboard';
     case 'finance_digest':
       // The Finance holders' private morning notice: opens the Warnings screen.
       return canAccessScreen(role, 'financeWarnings') ? '/(app)/financeWarnings' : '/(app)/dashboard';
