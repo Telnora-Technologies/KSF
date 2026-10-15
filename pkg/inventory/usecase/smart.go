@@ -872,8 +872,43 @@ type Pending struct {
 func PendingHandovers(actor userModel.Users) ([]Pending, error) {
 	db := dbh()
 	var moves []model.Move
-	db.Where("holder_type = ? AND holder_id = ? AND kind = ? AND confirmed_at IS NULL AND undone_by IS NULL", model.HolderUser, actor.ID, model.MoveIssue).
+	db.Where("holder_type = ? AND holder_id = ? AND kind = ? AND undone_by IS NULL", model.HolderUser, actor.ID, model.MoveIssue).
 		Order("id").Find(&moves)
+	// Nothing to confirm about things the person no longer holds (the Guardian already took them back or wrote them
+	// off): drop the handovers whose item the person holds none of now.
+	if len(moves) > 0 {
+		type held struct {
+			ItemID uint
+			Held   int64
+		}
+		var rows []held
+		db.Model(&model.Move{}).Select("item_id, COALESCE(SUM(holder_delta), 0) AS held").
+			Where("holder_type = ? AND holder_id = ?", model.HolderUser, actor.ID).Group("item_id").Scan(&rows)
+		heldBy := map[uint]int64{}
+		for _, r := range rows {
+			heldBy[r.ItemID] = r.Held
+		}
+		// newest handovers first: they are the ones the person still holds
+		keep := map[uint]bool{}
+		for i := len(moves) - 1; i >= 0; i-- {
+			m := moves[i]
+			if heldBy[m.ItemID] > 0 {
+				if m.ConfirmedAt == nil {
+					keep[m.ID] = true
+				}
+				heldBy[m.ItemID] -= int64(m.Quantity)
+			}
+		}
+		kept := moves[:0]
+		for _, m := range moves {
+			if keep[m.ID] {
+				kept = append(kept, m)
+			}
+		}
+		moves = kept
+	} else {
+		moves = nil
+	}
 	groups := map[string][]model.Move{}
 	var order []string
 	for _, m := range moves {

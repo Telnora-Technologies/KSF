@@ -41,7 +41,7 @@ func ListUsers(actor userModel.Users, search string, limit int) ([]PersonRow, in
 		limit = 400
 	}
 	db := dbh()
-	q := db.Model(&userModel.Users{}).Select("id, firstname, lastname, user_name, rank, status")
+	q := db.Model(&userModel.Users{}).Select("id, firstname, lastname, user_name, `rank`, status")
 	if s := strings.TrimSpace(search); s != "" {
 		like := "%" + strings.ToLower(s) + "%"
 		full := "LOWER(CONCAT(firstname, ' ', lastname))"

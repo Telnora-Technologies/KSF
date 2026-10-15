@@ -213,7 +213,7 @@ const AdminDailySummaryScreen = () => {
                 {data.refused.list.slice(0, 8).map((r, n) => (
                   <View key={`${r.user_id}-${n}`} style={styles.opRow}>
                     <Text style={styles.teamName}>{r.name} <Text style={styles.muted}>· check-{r.kind}</Text></Text>
-                    <Text style={styles.muted}>{r.reason}{r.distance_m > 0 ? ` · ${Math.round(r.distance_m)} m away` : ''} · {r.when}</Text>
+                    <Text style={styles.muted}>{r.reason}{r.distance_m > 0 ? ` · ${r.distance_m >= 1000 ? `${(r.distance_m / 1000).toFixed(1)} km` : `${Math.round(r.distance_m)} m`} away` : ''} · {r.when}</Text>
                     {r.reason === 'not their registered phone' && (
                       <TouchableOpacity
                         onPress={() => confirmResetPhone(r.name.split(' ')[0], () => doResetPhone(r.user_id, r.name))}

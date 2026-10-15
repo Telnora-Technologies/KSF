@@ -11,7 +11,9 @@ const devLog = (...args: unknown[]) => {
   if (__DEV__) console.log(...args);
 };
 
-const API_HOST = process.env.EXPO_PUBLIC_API_HOST || 'api.koinoniaspecialforces.site';
+// A development build (Metro) must NEVER fall back to the live server: if its settings are lost (for example after the
+// developer-menu Reload) it uses an address that cannot resolve, so requests fail harmlessly. Release builds are unchanged.
+const API_HOST = process.env.EXPO_PUBLIC_API_HOST || (__DEV__ ? 'env-missing.invalid' : 'api.koinoniaspecialforces.site');
 const API_PROTOCOL = process.env.EXPO_PUBLIC_API_PROTOCOL || 'https';
 
 // Create an Axios instance with the base URL

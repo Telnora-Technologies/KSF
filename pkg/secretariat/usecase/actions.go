@@ -103,7 +103,11 @@ func actionView(db *gorm.DB, a model.Action) ActionView {
 	}
 	if b, ok := blockerOf(db, a); ok {
 		v.Blocked = true
-		v.BlockerText = fmt.Sprintf("%s (%s)", b.Text, personName(db, b.OwnerID))
+		owner := personName(db, b.OwnerID)
+		if owner == "" {
+			owner = "nobody yet"
+		}
+		v.BlockerText = fmt.Sprintf("%s (%s)", b.Text, owner)
 	}
 	v.NextStep = nextStep(db, a, v)
 	return v

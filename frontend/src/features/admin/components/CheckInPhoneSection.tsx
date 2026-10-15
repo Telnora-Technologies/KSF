@@ -17,7 +17,7 @@ export const confirmResetPhone = (firstName: string, onConfirm: () => void) =>
 // registered phone for check-in. Resetting it lets them register a new one at their next check-in.
 export default function CheckInPhoneSection({ userId, firstName }: { userId: number; firstName: string }) {
   const theme = useAppTheme()
-  const { data, isLoading, isError } = useGetCheckInPhoneQuery(userId)
+  const { data, isLoading, isError } = useGetCheckInPhoneQuery(userId, { refetchOnMountOrArgChange: true })
   const [resetPhone, { isLoading: resetting }] = useResetCheckInPhoneMutation()
 
   const doReset = async () => {

@@ -87,7 +87,9 @@ func TestHandoutDeskBySentence(t *testing.T) {
 	require.Contains(t, strings.Join(r.Summary, " "), "collected it in person")
 	yes(t, w.g, r)
 	pend, _ = invUsecase.PendingHandovers(w.mia)
-	require.Len(t, pend, 2, "the earlier 'give' and the direct vests wait; the radio she took does not")
+	// Everything handed out earlier was taken back, so nothing is left to confirm (an old handover whose items the
+	// person no longer holds is not shown any more), and the radio she took in person never waits.
+	require.Empty(t, pend, "taken-back handovers and the radio she took in person do not wait for her confirmation")
 	for _, p := range pend {
 		require.NotContains(t, p.Text, "Radio 4")
 	}

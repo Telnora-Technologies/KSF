@@ -1,7 +1,7 @@
 import { TourTarget } from '../../tutor/TourTarget'
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import { Text, TouchableOpacity, View } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { useFocusEffect, useLocalSearchParams } from 'expo-router'
 import DateField from '../../../components/DateField'
 import { todayWAT, addDays } from '../../../utils/calendarGrid'
 import { financeApi, FinAdvance, FinRetirement } from '../financeApi'
@@ -289,6 +289,8 @@ const AdvanceDetail: React.FC<{ id: number; back: () => void }> = ({ id, back })
 const AdvancesScreen = () => {
   const params = useLocalSearchParams<{ id?: string; new?: string }>()
   const [openId, setOpenId] = useState(Number(params.id) || 0)
+  // The screen stays mounted after the header arrow: show the list again next time, or the advance a notification points to.
+  useFocusEffect(useCallback(() => { setOpenId(Number(params.id) || 0); return () => { setOpenId(0) } }, [params.id]))
   if (openId > 0) return <AdvanceDetail id={openId} back={() => setOpenId(0)} />
   return <AdvanceList onOpen={setOpenId} startNew={params.new === '1'} />
 }

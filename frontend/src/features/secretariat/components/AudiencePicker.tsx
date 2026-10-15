@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { View, Text, TouchableOpacity } from 'react-native'
-import { useGetOperationsQuery } from '../../../state/features/apiSlice'
+import { useGetSecOperationsAttendanceQuery } from '../../../state/features/apiSlice'
 import { Chips, useSecStyles } from './ui'
 
 // Who a circular or notice goes to: everyone, everyone who holds a role, or the people on one operation.
@@ -25,7 +25,8 @@ export const ROLE_CHOICES: [string, string][] = [
 
 export const OperationChooser: React.FC<{ value: number; onChange: (id: number) => void }> = ({ value, onChange }) => {
   const { theme, s } = useSecStyles()
-  const { data: ops = [], isLoading } = useGetOperationsQuery()
+  // The Secretary may not read the general operations list (403), so use the Secretariat's own operations list.
+  const { data: ops = [], isLoading } = useGetSecOperationsAttendanceQuery('all')
   if (isLoading) return <Text style={s.hint}>Loading operations...</Text>
   if (ops.length === 0) return <Text style={s.hint}>There are no operations yet.</Text>
   return (
@@ -34,9 +35,9 @@ export const OperationChooser: React.FC<{ value: number; onChange: (id: number) 
         const id = Number(o.id)
         const on = id === value
         return (
-          <TouchableOpacity key={o.id} style={[s.person, on && { borderColor: theme.colors.primary, borderWidth: 2 }]} onPress={() => onChange(on ? 0 : id)} accessibilityRole="button" accessibilityLabel={`Choose operation ${o.title}`}>
-            <Text style={s.personText}>{o.title}</Text>
-            <Text style={s.meta}>{o.date}{o.venue ? ` · ${o.venue}` : ''} · {o.status}</Text>
+          <TouchableOpacity key={o.id} style={[s.person, on && { borderColor: theme.colors.primary, borderWidth: 2 }]} onPress={() => onChange(on ? 0 : id)} accessibilityRole="button" accessibilityLabel={`Choose operation ${o.name}`}>
+            <Text style={s.personText}>{o.name}</Text>
+            <Text style={s.meta}>{o.dates} · {o.status}</Text>
           </TouchableOpacity>
         )
       })}

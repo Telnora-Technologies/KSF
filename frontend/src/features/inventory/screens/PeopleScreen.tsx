@@ -447,7 +447,7 @@ const HandOutForm = ({ personId, first, name, onDone }: { personId: number; firs
         <Modal visible transparent animationType="fade" onRequestClose={() => setConfirming(false)}>
           <View style={[styles.overlay, { justifyContent: 'center', padding: 20 }]}>
             <View style={[styles.sheet, { borderRadius: 20 }]}>
-              <Text style={styles.sheetTitle}>{sentence()}</Text>
+              <Text style={[styles.sheetTitle, { flex: 0 }]}>{sentence()}</Text>
               <Text style={styles.meta}>
                 {inPerson ? `${first} collected it in person. It is recorded as received at once, on your word, and ${first} gets no notice.` : `${first} will be asked to confirm receiving it in their own app. Until then it shows as waiting.`}
                 {' '}It is all recorded together, or not at all.

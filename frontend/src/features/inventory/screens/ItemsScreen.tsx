@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import {
   useGetInventoryItemsQuery, useIssueInventoryMutation, useReturnInventoryMutation, useAddInventoryStockMutation,
-  useUndoInventoryMutation, useGetChatUsersQuery, useRenameInventoryItemMutation,
+  useUndoInventoryMutation, useGetInventoryPeopleQuery, useRenameInventoryItemMutation,
 } from '../../../state/features/apiSlice'
 import type { InventoryItem } from '../../../types'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
@@ -110,7 +110,8 @@ const ItemsScreen = () => {
 const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>; onClose: () => void; onDone: (text: string, undoId?: number, warn?: string[]) => void }) => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
-  const { data: people = [] } = useGetChatUsersQuery()
+  // The Guardian's chat list is empty (chat rules), so people come from the hand-out desk list.
+  const { data: people = [] } = useGetInventoryPeopleQuery()
   const [issue, { isLoading: issuing }] = useIssueInventoryMutation()
   const [giveBack, { isLoading: returning }] = useReturnInventoryMutation()
   const [addStock, { isLoading: adding }] = useAddInventoryStockMutation()
@@ -128,7 +129,8 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
   const single = dialog.kind !== 'add' && dialog.kind !== 'rename' && dialog.item.kind === 'tracked'
   const matches = useMemo(() => {
     const words = personSearch.toLowerCase().split(/\s+/).filter(Boolean)
-    const list = words.length === 0 ? people : people.filter((p: any) => words.every((w) => `${p.name} ${p.user_name}`.toLowerCase().includes(w)))
+    const named = people.filter((p: any) => p.name && p.name.trim())
+    const list = words.length === 0 ? named : named.filter((p: any) => words.every((w) => `${p.name} ${p.user_name || ''}`.toLowerCase().includes(w)))
     return list.slice(0, 5)
   }, [people, personSearch])
   const title = dialog.kind === 'add' ? 'Add stock' : dialog.kind === 'rename' ? `Rename ${dialog.item.code}` : dialog.kind === 'issue' ? `Issue ${dialog.item.code}` : `Take back ${dialog.item.code}`
@@ -196,7 +198,7 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
                 <TextInput style={input} value={personSearch} onChangeText={setPersonSearch} placeholder="Search a person by name" placeholderTextColor={theme.colors.textSecondary} autoCapitalize="none" accessibilityLabel="Search people" />
                 {matches.map((p: any) => (
                   <TouchableOpacity key={p.id} style={[styles.person, personId === p.id && styles.personOn]} onPress={() => setPersonId(p.id)} accessibilityRole="button" accessibilityLabel={`Choose ${p.name}`}>
-                    <Text style={styles.personText}>{p.name} <Text style={{ color: theme.colors.textSecondary }}>@{p.user_name}</Text></Text>
+                    <Text style={styles.personText}>{p.name} {p.user_name ? <Text style={{ color: theme.colors.textSecondary }}>@{p.user_name}</Text> : null}</Text>
                   </TouchableOpacity>
                 ))}
               </>
