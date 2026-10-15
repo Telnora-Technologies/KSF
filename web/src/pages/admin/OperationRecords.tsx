@@ -59,6 +59,7 @@ const OperationRecords: React.FC = () => {
           <button onClick={load} aria-label="Refresh the list" className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100"><RefreshCw className="w-5 h-5" /></button>
         </div>
 
+        <div data-tour="rec.filters" className="space-y-4">
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
           <input type="text" placeholder="Search by name, place or Gideon…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search operations"
@@ -74,6 +75,7 @@ const OperationRecords: React.FC = () => {
             </button>
           ))}
         </div>
+        </div>
 
         {loading ? <Spinner text="Loading operations…" />
           : error ? <ErrorState message={error} onRetry={load} />
@@ -81,7 +83,7 @@ const OperationRecords: React.FC = () => {
           : (
             <div className="space-y-2">
               {list.map((o) => (
-                <button key={o.id} onClick={() => navigate(`/admin?page=operation-records&opId=${o.id}`)}
+                <button key={o.id} data-tour={list[0]?.id === o.id ? 'rec.operation_row' : undefined} onClick={() => navigate(`/admin?page=operation-records&opId=${o.id}`)}
                   className="w-full text-left flex bg-white border border-gray-200 rounded-2xl overflow-hidden hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-gray-900">
                   <span className="w-1.5 flex-shrink-0" style={{ backgroundColor: DOT[o.status] }} aria-hidden="true" />
                   <span className="flex-1 min-w-0 p-3.5">

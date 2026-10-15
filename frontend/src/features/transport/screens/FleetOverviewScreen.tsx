@@ -25,6 +25,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { StatusBadge } from '../../shared/components/StatusBadge'
 import { getTransportButtonConfig } from '../utils/transportPermissions'
+import { TourTarget } from '../../tutor/TourTarget'
 import { getDispatcherId } from '../../../utils/transportDispatcher'
 
 const STATUS_LABELS: Record<string, string> = {
@@ -168,7 +169,7 @@ const FleetOverviewScreen = () => {
           {shortageCount > 0 && <StatusBadge label="SHORTAGE" type="warning" />}
         </View>
         {showAddVehicleButton && (
-          <TouchableOpacity
+          <TourTarget id="trn.add_vehicle_button"><TouchableOpacity
             style={styles.addVehicleButton}
             onPress={() => router.push('/(app)/transportAddVehicle')}
             accessibilityLabel="Add vehicle to fleet"
@@ -176,7 +177,7 @@ const FleetOverviewScreen = () => {
           >
             <Ionicons name="add-circle" size={16} color={theme.colors.white} />
             <Text style={styles.addVehicleButtonText}>Add Vehicle</Text>
-          </TouchableOpacity>
+          </TouchableOpacity></TourTarget>
         )}
         <View style={styles.statRow}>
           <StatusBadge label={`${activeVehicles} Active`} type="info" />
@@ -200,7 +201,7 @@ const FleetOverviewScreen = () => {
       )}
 
       <View style={styles.listBlock}>
-        <Text style={styles.blockTitle}>Fleet Utilization</Text>
+        <TourTarget id="trn.fleet_utilization"><Text style={styles.blockTitle}>Fleet Utilization</Text></TourTarget>
         {vehicles.slice(0, 6).map((vehicle) => {
           const assignment = assignmentByVehicleId.get(vehicle.id)
           const route = assignment ? routeById.get(assignment.route_id) : undefined

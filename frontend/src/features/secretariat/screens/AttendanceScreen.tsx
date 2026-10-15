@@ -311,8 +311,8 @@ const TakeOffSheet: React.FC<{ name: string; busy: boolean; error: string | null
       <Field label={`The reason (needed) · ${reason.length} of 200 letters`} value={reason} onChangeText={(t) => { setReason(t.slice(0, 200)); setLocal(null) }} maxLength={200} multiline placeholder="Write a few words" />
       <Text style={s.hint}>This does not delete anything: the name stays in the record as withdrawn, with your reason.</Text>
       {(local || error) ? <Text style={s.error}>{local || error}</Text> : null}
-      <Btn label="Take off the list" tone="danger" busy={busy}
-        onPress={() => { if (!reason.trim()) { setLocal('Please give a short reason, or tap one of the choices.'); return } onConfirm(reason.trim()) }} />
+      <TourTarget id="sec.rollcall_take_off_confirm"><Btn label="Take off the list" tone="danger" busy={busy}
+        onPress={() => { if (!reason.trim()) { setLocal('Please give a short reason, or tap one of the choices.'); return } onConfirm(reason.trim()) }} /></TourTarget>
       <Btn label="Not now" tone="plain" disabled={busy} onPress={onClose} />
     </Sheet>
   )
@@ -438,7 +438,7 @@ const RollCallScreenView: React.FC<{ id: number; onBack: () => void }> = ({ id, 
               </View>
             )}
             {isOpen && !fromPhone && (
-              <Btn label="Take off the list" tone="plain" small onPress={() => { setOffError(null); setOffEntry(e) }} />
+              <TourTarget id="sec.rollcall_take_off"><Btn label="Take off the list" tone="plain" small onPress={() => { setOffError(null); setOffEntry(e) }} /></TourTarget>
             )}
             {isOpen && fromPhone && <Text style={s.hint}>Checked in on the phone, so this person cannot be taken off the list. Mark them absent if needed.</Text>}
           </View>
@@ -447,10 +447,10 @@ const RollCallScreenView: React.FC<{ id: number; onBack: () => void }> = ({ id, 
 
       {(v.removed ?? []).length > 0 && (
         <>
-          <TouchableOpacity style={s.card} onPress={() => setShowRemoved(!showRemoved)} accessibilityRole="button" accessibilityLabel="Show or hide the people withdrawn from this list" accessibilityState={{ expanded: showRemoved }}>
+          <TourTarget id="sec.rollcall_withdrawn"><TouchableOpacity style={s.card} onPress={() => setShowRemoved(!showRemoved)} accessibilityRole="button" accessibilityLabel="Show or hide the people withdrawn from this list" accessibilityState={{ expanded: showRemoved }}>
             <Text style={s.title}>Withdrawn from this list ({(v.removed ?? []).length}) {showRemoved ? '▲' : '▼'}</Text>
             {showRemoved ? null : <Text style={s.meta}>Tap to see who was taken off, and why.</Text>}
-          </TouchableOpacity>
+          </TouchableOpacity></TourTarget>
           {showRemoved && (v.removed ?? []).map((r) => (
             <View key={r.entry_id} style={s.card}>
               <Text style={s.title}>{r.name || 'Unknown'}{!r.user_id ? ' (guest)' : ''}</Text>

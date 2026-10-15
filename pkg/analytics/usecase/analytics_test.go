@@ -334,6 +334,8 @@ func TestRefusedAttemptsAreListed(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		require.NoError(t, w.db.Create(&attendanceModel.CheckAttempt{UserId: w.u1.ID, OperationId: w.opA.ID, Kind: "in", Reason: "outside_venue", Message: "far", DistanceM: &d}).Error)
 	}
+	require.NoError(t, w.db.Create(&attendanceModel.CheckAttempt{UserId: w.u2.ID, OperationId: w.opA.ID, Kind: "in", Reason: "weak_signal", Message: "weak"}).Error)
+	// a row from the old phone rule is not listed any more
 	require.NoError(t, w.db.Create(&attendanceModel.CheckAttempt{UserId: w.u2.ID, OperationId: w.opA.ID, Kind: "in", Reason: "wrong_phone", Message: "other phone"}).Error)
 	o, err := Overview(w.admin, model.Request{Period: "today"})
 	require.NoError(t, err)

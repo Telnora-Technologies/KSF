@@ -60,7 +60,7 @@ const OversightSection: React.FC<{ data: ApiOversightTeams; onlineIds: Set<numbe
   );
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 shadow-sm">
+      <div data-tour="me.team_card" className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 shadow-sm">
         <h3 className="text-lg font-semibold text-gray-900">M&amp;E team</h3>
         <p className="text-sm text-gray-500 mb-3">{data.monitoring_team.length} on the team</p>
         <div className="flex flex-wrap gap-2">
@@ -71,8 +71,8 @@ const OversightSection: React.FC<{ data: ApiOversightTeams; onlineIds: Set<numbe
       {byOperation.size === 0 ? (
         <div className="text-center text-sm text-gray-500 py-10 bg-white rounded-lg border border-gray-200">No teams on a running operation right now.</div>
       ) : (
-        [...byOperation.entries()].map(([opId, op]) => (
-          <div key={opId} className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 shadow-sm">
+        [...byOperation.entries()].map(([opId, op], opIdx) => (
+          <div key={opId} data-tour={opIdx === 0 ? 'me.operation_teams' : undefined} className="bg-white rounded-lg border border-gray-200 p-4 sm:p-6 shadow-sm">
             <h3 className="text-lg font-semibold text-gray-900 mb-3">{op.name}</h3>
             <div className="space-y-4">
               {op.groups.map((g, i) => (

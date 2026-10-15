@@ -162,7 +162,7 @@ type RefusedAttempt struct {
 	Name      string  `json:"name"`
 	Operation string  `json:"operation"`
 	Kind      string  `json:"kind"`   // "in" or "out"
-	Reason    string  `json:"reason"` // outside_venue, weak_signal, mock_location, wrong_phone, not_verified
+	Reason    string  `json:"reason"` // outside_venue, weak_signal, mock_location
 	Message   string  `json:"message"`
 	DistanceM float64 `json:"distance_m"`
 	When      string  `json:"when"`

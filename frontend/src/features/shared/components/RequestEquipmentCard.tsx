@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, TextInput } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useAppTheme } from '../../../theme/useAppTheme'
+import { TourTarget } from '../../tutor/TourTarget'
 import {
   useGetEquipmentRequestOptionsQuery,
   useGetMyEquipmentRequestsQuery,
@@ -70,6 +71,7 @@ export const RequestEquipmentCard: React.FC = () => {
   const recent = mine.slice(0, 5)
 
   return (
+    <TourTarget id="equip.ask_card" inset={{ left: 20, right: 20, bottom: 24 }}>
     <View style={styles.card}>
       <View style={styles.head}>
         <View style={styles.icon}><Ionicons name="add-circle" size={26} color="#FFFFFF" /></View>
@@ -80,9 +82,11 @@ export const RequestEquipmentCard: React.FC = () => {
       </View>
 
       {!open && (
+        <TourTarget id="equip.ask_open">
         <TouchableOpacity style={styles.primaryBtn} onPress={() => { setOpen(true); setMessage(null); setError(null) }} accessibilityRole="button" accessibilityLabel="Request equipment">
           <Text style={styles.primaryText}>Request equipment</Text>
         </TouchableOpacity>
+        </TourTarget>
       )}
 
       {open && (
@@ -102,6 +106,7 @@ export const RequestEquipmentCard: React.FC = () => {
             <Text style={styles.label}>For: {operations[0].name}</Text>
           )}
 
+          <TourTarget id="equip.ask_lines"><View style={{ gap: 12 }}>
           <Text style={styles.label}>What do you need?</Text>
           {items.length === 0 && <Text style={styles.sub}>The store has no items listed yet. Please ask the Guardian.</Text>}
           {lines.map((l, i) => (
@@ -141,6 +146,7 @@ export const RequestEquipmentCard: React.FC = () => {
             <Ionicons name="add" size={18} color={theme.colors.primary} />
             <Text style={styles.addLineText}>Add another thing</Text>
           </TouchableOpacity>
+          </View></TourTarget>
 
           <Text style={styles.label}>A note for the Guardian (optional)</Text>
           <TextInput
@@ -155,9 +161,11 @@ export const RequestEquipmentCard: React.FC = () => {
 
           {error && <Text style={styles.err}>{error}</Text>}
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <TouchableOpacity style={[styles.primaryBtn, { flex: 1 }, !ready && { opacity: 0.5 }]} onPress={send} disabled={!ready} accessibilityRole="button" accessibilityLabel="Send the request">
+            <TourTarget id="equip.ask_send" style={{ flex: 1 }}>
+            <TouchableOpacity style={[styles.primaryBtn, !ready && { opacity: 0.5 }]} onPress={send} disabled={!ready} accessibilityRole="button" accessibilityLabel="Send the request">
               {isLoading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>Send</Text>}
             </TouchableOpacity>
+            </TourTarget>
             <TouchableOpacity style={styles.cancelBtn} onPress={() => setOpen(false)} disabled={isLoading} accessibilityRole="button">
               <Text style={styles.cancelText}>Cancel</Text>
             </TouchableOpacity>
@@ -168,7 +176,7 @@ export const RequestEquipmentCard: React.FC = () => {
       {message && <Text style={styles.ok}>{message}</Text>}
 
       {recent.length > 0 && (
-        <View style={{ gap: 8 }}>
+        <TourTarget id="equip.ask_mine"><View style={{ gap: 8 }}>
           <Text style={styles.mineTitle}>My requests</Text>
           {recent.map((r) => {
             const s = statusOf(r.status)
@@ -181,9 +189,10 @@ export const RequestEquipmentCard: React.FC = () => {
               </View>
             )
           })}
-        </View>
+        </View></TourTarget>
       )}
     </View>
+    </TourTarget>
   )
 }
 

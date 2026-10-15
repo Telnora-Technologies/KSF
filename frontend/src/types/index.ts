@@ -1512,10 +1512,8 @@ export interface AttendanceCheckPayload {
   longitude: number;
   address: string;
   mock_location?: boolean;
-  // Secure check-in: how precise the GPS is, which phone this is, how the person proved it is them.
+  // How precise the GPS is (the venue rule allows a little for it).
   accuracy_m?: number;
-  device_id?: string;
-  unlock_method?: 'biometric' | 'pin';
 }
 
 // Routine checks (server: pkg/routine_check): a short status + notes report any
@@ -1801,7 +1799,6 @@ export interface AnalyticsOverview {
   role_options: { role: string; label: string }[];
 }
 // Admin view of one person's check-in phone: whether it is registered and since when (never the phone's id).
-export interface CheckInPhoneStatus { user_id: number; name: string; registered: boolean; registered_at?: string }
 export interface AnalyticsParams { period: 'today' | 'yesterday' | '7d' | '30d'; operation_id?: number; role?: string }
 
 // Inventory (the Guardian): what the force owns and who holds it. No prices or money anywhere.

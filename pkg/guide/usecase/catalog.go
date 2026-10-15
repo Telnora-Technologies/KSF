@@ -56,7 +56,7 @@ var catalog = []guideTopic{
 			"KSF records the time and where you are, and shows how far you are from the venue. You will see “Checked in ✓” and your status changes to On duty.",
 			"If KSF asks “Share your location while on duty?”, tap Allow, then choose “Allow all the time” so your team can still see you when the screen is locked.",
 		},
-		Tip:   "You check in once for each operation, on whichever day of it you arrive: the date and time are saved, and you stay checked in until you check out. You must be on a running operation, inside its venue, with your own phone, to check in.",
+		Tip:   "You check in once for each operation, on whichever day of it you arrive: the date and time are saved, and you stay checked in until you check out. You must be on a running operation and inside its venue to check in. If you are away, KSF tells you how far you are.",
 		Route: "/(app)/dashboard", RouteLabel: "Open my home screen",
 	}},
 	{Topic: model.Topic{

@@ -12,6 +12,10 @@ import { AppHeader } from '../../shared/components/AppHeader'
 import { itemParts, itemSentence } from '../../../utils/inventoryLabel'
 import DateField from '../../../components/DateField'
 import { todayWAT } from '../../../utils/calendarGrid'
+import { TourTarget } from '../../tutor/TourTarget'
+
+// Wraps a child in a tutor marker only when an id is given (used for "the first one on the list").
+const MaybeTour = ({ id, children }: { id?: string; children: React.ReactElement }) => (id ? <TourTarget id={id}>{children}</TourTarget> : children)
 
 // The Hand-out desk: start from a PERSON. A searchable list of everyone, and for each person what they hold now
 // (with "Mark returned" and "Lost" on every line), what they gave back before, and a form to hand out several
@@ -46,11 +50,11 @@ const PeopleScreen = () => {
     <ScreenContainer edges={['top']} scrollable={false}>
       <AppHeader title="Hand-out desk" subtitle="Start from a person" icon="people" showBackButton />
       <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 10 }}>
-        <View style={styles.searchBox}>
+        <TourTarget id="inv.people_search"><View style={styles.searchBox}>
           <Ionicons name="search" size={18} color={theme.colors.textSecondary} />
           <TextInput value={search} onChangeText={setSearch} placeholder="Search a name" placeholderTextColor={theme.colors.textSecondary}
             style={styles.searchInput} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Search people" />
-        </View>
+        </View></TourTarget>
         <TouchableOpacity style={[styles.toggle, onlyHolding && styles.toggleOn]} onPress={() => setOnlyHolding((v) => !v)} accessibilityRole="button" accessibilityState={{ selected: onlyHolding }} accessibilityLabel="Only people holding equipment">
           <Text style={[styles.toggleText, onlyHolding && { color: '#FFFFFF' }]}>Only people holding equipment</Text>
         </TouchableOpacity>
@@ -60,7 +64,8 @@ const PeopleScreen = () => {
         {isLoading ? <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 30 }} /> : people.length === 0 && !error ? (
           <Text style={styles.empty}>{onlyHolding && !debounced ? 'Nobody is holding anything right now.' : 'Nobody matches that.'}</Text>
         ) : people.map((p) => (
-          <TouchableOpacity key={p.id} style={styles.row} onPress={() => setSelected(p.id)} accessibilityRole="button" accessibilityLabel={`Open ${p.name}`}>
+          <MaybeTour key={p.id} id={people[0]?.id === p.id ? 'inv.person_row' : undefined}>
+          <TouchableOpacity style={styles.row} onPress={() => setSelected(p.id)} accessibilityRole="button" accessibilityLabel={`Open ${p.name}`}>
             <View style={{ flex: 1 }}>
               <Text style={styles.name}>{p.name}{p.inactive ? '  · account switched off' : ''}</Text>
               <Text style={styles.meta}>{p.roles.length ? p.roles.map(roleWords).join(', ') : 'Team member'}</Text>
@@ -68,6 +73,7 @@ const PeopleScreen = () => {
             {p.overdue > 0 ? <Text style={[styles.badge, styles.badgeRed]}>Overdue</Text> : null}
             {p.holding > 0 ? <Text style={[styles.badge, styles.badgeBlue]}>Holding {p.holding} {p.holding === 1 ? 'thing' : 'things'}</Text> : null}
           </TouchableOpacity>
+          </MaybeTour>
         ))}
       </ScrollView>
     </ScreenContainer>
@@ -144,16 +150,18 @@ const PersonView = ({ id, onBack }: { id: number; onBack: () => void }) => {
         ) : view.holding.map((h) => {
           const st = statusOf(h, first)
           return (
-            <View key={`${h.item_id}-${h.operation_id ?? 0}`} style={styles.card}>
+            <MaybeTour key={`${h.item_id}-${h.operation_id ?? 0}`} id={view.holding[0] === h ? 'inv.person_holding' : undefined}>
+            <View style={styles.card}>
               <Text style={styles.name}>{h.kind === 'counted' ? `${h.quantity} ${h.item_name}` : itemParts(h.item_name, h.item_code).main}{h.overdue ? '  · OVERDUE' : ''}</Text>
               {h.kind !== 'counted' && itemParts(h.item_name, h.item_code).sub ? <Text style={styles.code}>{itemParts(h.item_name, h.item_code).sub}</Text> : null}
               <Text style={styles.meta}>Since {day(h.since)}{h.due_at ? ` · back by ${day(h.due_at)}` : ''}{h.operation_name ? ` · for ${h.operation_name}` : ''}</Text>
               <Text style={[styles.status, { color: st.ok ? '#047857' : '#B45309' }]}>{st.ok ? '✓ ' : '… '}{st.text}</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-                <TouchableOpacity style={styles.btn} onPress={() => setDialog({ kind: 'return', line: h })} accessibilityRole="button" accessibilityLabel={`Mark ${itemSentence(h.item_name, h.item_code)} returned`}><Text style={styles.btnText}>Mark returned</Text></TouchableOpacity>
-                <TouchableOpacity style={styles.btnOutline} onPress={() => setDialog({ kind: 'lost', line: h })} accessibilityRole="button" accessibilityLabel={`${itemSentence(h.item_name, h.item_code)} is lost`}><Text style={styles.btnOutlineText}>Lost</Text></TouchableOpacity>
+                <MaybeTour id={view.holding[0] === h ? 'inv.mark_returned' : undefined}><TouchableOpacity style={styles.btn} onPress={() => setDialog({ kind: 'return', line: h })} accessibilityRole="button" accessibilityLabel={`Mark ${itemSentence(h.item_name, h.item_code)} returned`}><Text style={styles.btnText}>Mark returned</Text></TouchableOpacity></MaybeTour>
+                <MaybeTour id={view.holding[0] === h ? 'inv.mark_lost' : undefined}><TouchableOpacity style={styles.btnOutline} onPress={() => setDialog({ kind: 'lost', line: h })} accessibilityRole="button" accessibilityLabel={`${itemSentence(h.item_name, h.item_code)} is lost`}><Text style={styles.btnOutlineText}>Lost</Text></TouchableOpacity></MaybeTour>
               </View>
             </View>
+            </MaybeTour>
           )
         })}
 
@@ -369,7 +377,7 @@ const HandOutForm = ({ personId, first, name, onDone }: { personId: number; firs
   return (
     <View style={{ gap: 10 }}>
       <Text style={styles.section}>Hand out</Text>
-      <View style={styles.card}>
+      <TourTarget id="inv.handout_form"><View style={styles.card}>
         {loadError ? <Text style={styles.error}>{errText(loadError)}</Text> : null}
         {!o && !loadError ? <ActivityIndicator color={theme.colors.primary} /> : null}
         {o && rows.map((r, idx) => {
@@ -403,8 +411,10 @@ const HandOutForm = ({ personId, first, name, onDone }: { personId: number; firs
             <TouchableOpacity style={styles.addLine} onPress={() => setRows((rs) => [...rs, { key: Date.now(), name: '', itemId: 0, qty: 1 }])} accessibilityRole="button" accessibilityLabel="Add another thing">
               <Ionicons name="add" size={18} color={theme.colors.primary} /><Text style={styles.link}>Add another thing</Text>
             </TouchableOpacity>
+            <TourTarget id="inv.handout_due"><View style={{ gap: 6 }}>
             <Text style={styles.label}>Back by (optional)</Text>
             <DateField value={due} onChange={setDue} optional minDate={todayWAT()} placeholder="Choose a date" label="Back by" accessibilityLabel="Return date" />
+            </View></TourTarget>
             <Text style={styles.label}>For an operation (optional)</Text>
             <TouchableOpacity style={styles.select} onPress={() => setPicker({ what: 'op' })} accessibilityRole="button" accessibilityLabel="Operation">
               <Text style={opId ? styles.selectText : styles.selectHint}>{opId ? o.operations.find((x) => x.id === opId)?.name : 'No operation'}</Text>
@@ -412,22 +422,22 @@ const HandOutForm = ({ personId, first, name, onDone }: { personId: number; firs
             </TouchableOpacity>
             <Text style={styles.label}>A note (optional)</Text>
             <TextInput style={styles.input} value={note} onChangeText={setNote} maxLength={200} placeholder="A note" placeholderTextColor={theme.colors.textSecondary} accessibilityLabel="Note" />
-            <View style={styles.switchRow}>
+            <TourTarget id="inv.handout_in_person"><View style={styles.switchRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>They collected it in person (no confirmation needed)</Text>
                 <Text style={styles.meta}>For someone who does not use the app. It is recorded as received at once, on your word. Without this, {first} is asked to confirm in their own app.</Text>
               </View>
               <Switch value={inPerson} onValueChange={setInPerson} accessibilityLabel="They collected it in person" />
-            </View>
+            </View></TourTarget>
           </>
         ) : null}
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {o ? (
-          <TouchableOpacity style={styles.go} onPress={next} accessibilityRole="button" accessibilityLabel={`Record that ${first} collected these`}>
+          <TourTarget id="inv.handout_record"><TouchableOpacity style={styles.go} onPress={next} accessibilityRole="button" accessibilityLabel={`Record that ${first} collected these`}>
             <Text style={styles.goText}>Record that {first} collected these</Text>
-          </TouchableOpacity>
+          </TouchableOpacity></TourTarget>
         ) : null}
-      </View>
+      </View></TourTarget>
 
       {picker && o && picker.what === 'item' ? (
         <PickerSheet title="Pick a thing" options={o.items.map((i) => ({ value: i.name, label: `${i.name} (${i.in_store} in the store)`, disabled: i.in_store < 1 }))}

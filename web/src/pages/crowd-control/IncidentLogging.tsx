@@ -226,7 +226,7 @@ const IncidentLogging: React.FC = () => {
       </div>
 
       {/* Quick Report Form */}
-      <div className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
+      <div data-tour="cc.quick_report" className="bg-white rounded-lg border border-gray-200 p-6 shadow-sm">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">Quick Incident Report</h3>
         <form onSubmit={handleSubmitReport} className="space-y-4">
           <div>

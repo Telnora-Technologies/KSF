@@ -278,8 +278,8 @@ var refusedAdvice = map[string]string{
 	"outside_venue": "Go to the venue (inside the circle) and try again.",
 	"weak_signal":   "Step outside or near a window so the GPS is clearer, then try again.",
 	"mock_location": "Turn off any fake-location app, then try again.",
-	"wrong_phone":   "Use the phone you first checked in with. If you have a new phone, ask your Admin to reset your phone.",
-	"not_verified":  "Use your fingerprint or phone PIN when asked. If your phone has no screen lock, set one in your phone settings.",
+	"wrong_phone":   "That was an older rule about registered phones and no longer applies. Go to the venue and try again.",
+	"not_verified":  "That was an older rule about fingerprints and no longer applies. Go to the venue and try again.",
 }
 
 func lookupWhyRefused(db *gorm.DB, actor userModel.Users, _ fields) (result, error) {

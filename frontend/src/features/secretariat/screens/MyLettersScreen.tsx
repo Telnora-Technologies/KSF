@@ -6,6 +6,10 @@ import { useGetMySecLettersQuery, useGetMySecLetterQuery, useReadSecLetterMutati
 import type { SecMyLetter } from '../../../types'
 import { Banner, Btn, Empty, Loading, SecPage, Sheet, useSecStyles } from '../components/ui'
 import { errText, fmtDateTimeLong, fmtWhen } from '../utils'
+import { TourTarget } from '../../tutor/TourTarget'
+
+// Wraps a child in a tutor marker only when an id is given (used for "the first one on the list").
+const MaybeTour = ({ id, children }: { id?: string; children: React.ReactElement }) => (id ? <TourTarget id={id}>{children}</TourTarget> : children)
 
 // "Letters for me": the letters, memos and circulars the Secretary sent to this person. Open to every role (the
 // server only ever returns what was addressed to the person). Unread first, then the newest. Tapping one opens the
@@ -55,7 +59,8 @@ const MyLettersScreen = () => {
       <Banner text={error ? errText(error) : null} tone="bad" />
       {isLoading ? <Loading /> : items.length === 0 ? <Empty text="No letters have been sent to you." /> : null}
       {items.map((l) => (
-        <TouchableOpacity key={l.id} style={[s.card, !l.read && { borderColor: theme.colors.primary, borderWidth: 2 }]} onPress={() => setOpenId(l.id)}
+        <MaybeTour key={l.id} id={items[0]?.id === l.id ? 'letters.first_letter' : undefined}>
+        <TouchableOpacity style={[s.card, !l.read && { borderColor: theme.colors.primary, borderWidth: 2 }]} onPress={() => setOpenId(l.id)}
           accessibilityRole="button" accessibilityLabel={`Open ${l.read ? '' : 'new '}letter ${l.subject}`}>
           <View style={s.row}>
             {!l.read ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: theme.colors.primary }} /> : null}
@@ -65,6 +70,7 @@ const MyLettersScreen = () => {
           <Text style={s.meta}>{kindName(l.kind)} · from {l.from} · {fmtWhen(l.sealed_at)}{l.ref_code ? ` · ${l.ref_code}` : ''}</Text>
           {l.preview ? <Text style={s.hint} numberOfLines={2}>{l.preview}</Text> : null}
         </TouchableOpacity>
+        </MaybeTour>
       ))}
       {openId > 0 && <Reader id={openId} onClose={() => { setOpenId(0); refetch() }} />}
     </SecPage>

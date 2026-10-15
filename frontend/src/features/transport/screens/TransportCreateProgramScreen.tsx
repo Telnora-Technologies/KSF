@@ -18,6 +18,7 @@ import { Picker } from '@react-native-picker/picker'
 import { RootState } from '../../../state/store'
 import { useCreateTransportProgramMutation, useGetProgramCreatableOperationsQuery } from '../../../state/features/apiSlice'
 import { useAppTheme, AppTheme } from '../../../theme/useAppTheme'
+import { TourTarget } from '../../tutor/TourTarget'
 import DateField from '../../../components/DateField'
 
 const TransportCreateProgramScreen = () => {
@@ -94,7 +95,7 @@ const TransportCreateProgramScreen = () => {
           >
             <Ionicons name="arrow-back" size={20} color={theme.colors.text} />
           </TouchableOpacity>
-          <Text style={styles.title}>Create Transport Program</Text>
+          <TourTarget id="trn.program_page"><Text style={styles.title}>Create Transport Program</Text></TourTarget>
         </View>
 
         <View style={styles.formCard}>
@@ -203,7 +204,7 @@ const TransportCreateProgramScreen = () => {
           </View>
         </View>
 
-        <View style={styles.footer}>
+        <TourTarget id="trn.program_save"><View style={styles.footer}>
           <TouchableOpacity
             style={styles.cancelButton}
             onPress={() => router.back()}
@@ -222,7 +223,7 @@ const TransportCreateProgramScreen = () => {
           >
             {isLoading ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.createButtonText}>Create Program</Text>}
           </TouchableOpacity>
-        </View>
+        </View></TourTarget>
       </ScrollView>
     </SafeAreaView>
   )

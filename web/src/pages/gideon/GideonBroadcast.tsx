@@ -157,7 +157,7 @@ const GideonBroadcast: React.FC = () => {
           </div>
         </div>
 
-        <section>
+        <section data-tour="gideon.broadcast_targets">
           <h2 className={sectionTitle}>Target Recipients</h2>
           <div className="flex gap-2.5 overflow-x-auto pb-1">
             {chip('EVERYONE', targetMode === 'everyone', () => setTargetMode('everyone'))}
@@ -212,7 +212,7 @@ const GideonBroadcast: React.FC = () => {
           {isSending ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Send className="w-5 h-5" /> EXECUTE BROADCAST</>}
         </button>
 
-        <section>
+        <section data-tour="gideon.broadcast_history">
           <h2 className={sectionTitle}>Recent History</h2>
           {broadcasts.slice(0, 5).map((b) => (
             <div key={b.id} className="flex gap-3 py-3.5 border-b border-gray-200">

@@ -14,6 +14,7 @@ import type { Chart, InsightsMetric, InsightsPeriod, InsightsQuery } from '../..
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import ChartView, { ChartSkeleton } from '../../shared/components/charts/ChartView'
+import { TourTarget } from '../../tutor/TourTarget'
 
 // Insights (Admin only): Analytics Studio. Overview charts first, then a small builder
 // (metric, period, grouping, chart type, forecast, compare). All numbers and sentences come from the server.
@@ -116,13 +117,14 @@ const InsightsScreen = () => {
         contentContainerStyle={{ padding: 16, paddingBottom: 100, gap: 14 }}
         refreshControl={<RefreshControl refreshing={!!overviewQ.isFetching && !overviewQ.isLoading} onRefresh={onRefresh} />}
       >
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+        <TourTarget id="ins.period"><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
           {PERIODS.map((p) => chip(p.label, period === p.key, () => setPeriod(p.key), p.key))}
-        </ScrollView>
+        </ScrollView></TourTarget>
 
         {/* ---- builder ---- */}
         <View style={styles.panel}>
           <Text style={styles.panelTitle}>Build your own chart</Text>
+          <TourTarget id="ins.measure">
           <TouchableOpacity style={styles.picker} onPress={() => setSheet(true)} disabled={metricsQ.isLoading} accessibilityRole="button" accessibilityLabel="Choose what to measure">
             <View style={{ flex: 1 }}>
               <Text style={styles.pickerLabel}>What to measure</Text>
@@ -130,18 +132,19 @@ const InsightsScreen = () => {
             </View>
             <Ionicons name="chevron-down" size={20} color={theme.colors.textSecondary} />
           </TouchableOpacity>
+          </TourTarget>
           {metricsQ.isError ? errorBox(errorText(metricsQ.error), () => metricsQ.refetch()) : null}
 
           {metric ? (
             <>
               <Text style={styles.metricDesc}>{metric.description}</Text>
               {groupChoices.length > 1 ? (
-                <View style={{ gap: 6 }}>
+                <TourTarget id="ins.split"><View style={{ gap: 6 }}>
                   <Text style={styles.rowLabel}>Split by</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
                     {groupChoices.map((g) => chip(GROUP_LABEL[g] ?? g, groupBy === g, () => setGroupBy(g), `g-${g}`))}
                   </ScrollView>
-                </View>
+                </View></TourTarget>
               ) : null}
               <View style={{ gap: 6 }}>
                 <Text style={styles.rowLabel}>Chart type</Text>
@@ -150,13 +153,13 @@ const InsightsScreen = () => {
                 </ScrollView>
               </View>
               {metric.supports_forecast ? (
-                <View style={styles.switchRow}>
+                <TourTarget id="ins.forecast"><View style={styles.switchRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.switchTitle}>Predict the next days</Text>
                     <Text style={styles.switchSub}>An estimate with a likely range, not a promise</Text>
                   </View>
                   <Switch value={forecast} onValueChange={setForecast} trackColor={{ true: theme.colors.primary, false: theme.colors.border }} accessibilityLabel="Predict the next days" />
-                </View>
+                </View></TourTarget>
               ) : null}
               <View style={styles.switchRow}>
                 <View style={{ flex: 1 }}>
@@ -182,7 +185,7 @@ const InsightsScreen = () => {
         ) : null}
 
         {/* ---- overview ---- */}
-        <Text style={styles.section}>Overview</Text>
+        <TourTarget id="ins.overview"><Text style={styles.section}>Overview</Text></TourTarget>
         {overviewQ.isLoading ? (
           <>
             <ChartSkeleton height={160} />

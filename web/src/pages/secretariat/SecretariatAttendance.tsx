@@ -138,7 +138,7 @@ const EntryRow: React.FC<{ e: SecRollEntry; open: boolean; busy: boolean; onMark
         {!open ? (
           <Badge tone={statusTone(e.status)}>{STATUS_WORD[e.status]}</Badge>
         ) : e.source !== 'checkin' ? (
-          <button onClick={onRemove} disabled={busy} className="shrink-0 min-h-[36px] px-2 text-xs font-bold text-gray-600 hover:text-red-700">Take off the list</button>
+          <button data-tour="sec.rollcall_take_off" onClick={onRemove} disabled={busy} className="shrink-0 min-h-[36px] px-2 text-xs font-bold text-gray-600 hover:text-red-700">Take off the list</button>
         ) : null}
       </div>
       {open && (
@@ -181,7 +181,7 @@ const TakeOff: React.FC<{ name: string; onClose: () => void; onSubmit: (reason: 
       <p className="text-sm text-gray-700">This does not delete anything: the name stays in the record as withdrawn, with your reason.</p>
       {error && <ErrorBox>{error}</ErrorBox>}
       <div className="flex gap-2">
-        <Btn kind="red" busy={busy} onClick={go} className="flex-1">Take off the list</Btn>
+        <Btn data-tour="sec.rollcall_take_off_confirm" kind="red" busy={busy} onClick={go} className="flex-1">Take off the list</Btn>
         <Btn kind="plain" onClick={onClose}>Not now</Btn>
       </div>
     </Modal>
@@ -275,7 +275,7 @@ const RollScreen: React.FC<{ id: number }> = ({ id }) => {
           </div>
 
           {(rc.removed ?? []).length > 0 && (
-            <details className="rounded-xl border border-gray-200 bg-white p-3 text-gray-900">
+            <details data-tour="sec.rollcall_withdrawn" className="rounded-xl border border-gray-200 bg-white p-3 text-gray-900">
               <summary className="cursor-pointer min-h-[44px] flex items-center text-sm font-extrabold text-gray-700">Withdrawn from this list ({(rc.removed ?? []).length})</summary>
               <div className="space-y-2 pt-1">
                 {(rc.removed ?? []).map((r) => (

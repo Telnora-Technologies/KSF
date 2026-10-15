@@ -117,7 +117,7 @@ const InsightsStudio: React.FC = () => {
         <h2 className="text-base font-bold text-gray-900">Build your own chart</h2>
         {metricsError && <div role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{metricsError}</div>}
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="sm:col-span-2">
+          <div data-tour="ins.measure" className="sm:col-span-2">
             <label className={LABEL} htmlFor="ins-metric">What to measure</label>
             <select id="ins-metric" className={FIELD} value={metricId} onChange={(e) => setMetricId(e.target.value)} disabled={!metrics.length}>
               {!metrics.length && <option value="">{metricsError ? 'Not available' : 'Loading…'}</option>}
@@ -125,13 +125,13 @@ const InsightsStudio: React.FC = () => {
             </select>
             {metric?.description && <p className="text-xs text-gray-600 mt-1">{metric.description}</p>}
           </div>
-          <div>
+          <div data-tour="ins.period">
             <label className={LABEL} htmlFor="ins-period">Period</label>
             <select id="ins-period" className={FIELD} value={period} onChange={(e) => setPeriod(e.target.value as ApiInsightsPeriod)}>
               {PERIODS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
           </div>
-          <div>
+          <div data-tour="ins.split">
             <label className={LABEL} htmlFor="ins-group">Split by</label>
             <select id="ins-group" className={FIELD} value={groupBy} onChange={(e) => setGroupBy(e.target.value)} disabled={!metric}>
               <option value="">Nothing (one total)</option>
@@ -160,7 +160,7 @@ const InsightsStudio: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap gap-x-6 gap-y-2">
-          <label className={`${toggles} ${!metric?.supports_forecast ? 'opacity-50 cursor-not-allowed' : ''}`}>
+          <label data-tour="ins.forecast" className={`${toggles} ${!metric?.supports_forecast ? 'opacity-50 cursor-not-allowed' : ''}`}>
             <input type="checkbox" className="mt-0.5 w-4 h-4" checked={forecast} disabled={!metric?.supports_forecast} onChange={(e) => setForecast(e.target.checked)} />
             <span>Predict the next days <span className="text-xs text-gray-600">{metric && !metric.supports_forecast ? '(not available for this measure)' : '(an estimate with a range)'}</span></span>
           </label>
@@ -186,7 +186,7 @@ const InsightsStudio: React.FC = () => {
       </section>
 
       {/* ---- overview */}
-      <section aria-label="Overview" className="space-y-3">
+      <section data-tour="ins.overview" aria-label="Overview" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-base font-bold text-gray-900">Overview{period !== 'custom' ? ` · ${PERIODS.find((p) => p.id === period)?.label.toLowerCase()}` : ' · last 30 days'}</h2>
           <button type="button" onClick={loadOverview} className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:text-blue-900 px-2 py-1 rounded-lg">

@@ -73,10 +73,12 @@ export const SecretariatForYouCard: React.FC = () => {
       {unread.slice(0, SHOW).map((n) => <NoticeRow key={n.id} n={n} />)}
       {more(unread.length)}
 
+      <TourTarget id="letters.for_me_link">
       <TouchableOpacity style={styles.library} onPress={() => router.push('/(app)/secMyLetters' as any)} accessibilityRole="button" accessibilityLabel="Open Letters for me">
         <Ionicons name="mail-outline" size={18} color={theme.colors.primary} />
         <Text style={styles.libraryText}>Letters for me</Text>
       </TouchableOpacity>
+      </TourTarget>
       <TouchableOpacity style={styles.library} onPress={() => router.push('/(app)/secLibrary' as any)} accessibilityRole="button" accessibilityLabel="Open the Library">
         <Ionicons name="library-outline" size={18} color={theme.colors.primary} />
         <Text style={styles.libraryText}>Open the Library</Text>

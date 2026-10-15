@@ -26,6 +26,7 @@ import { VehicleAssignment, VehicleStatus } from '../../../types'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { DashboardSection } from '../../shared/components/DashboardSection'
+import { TourTarget } from '../../tutor/TourTarget'
 import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton'
 import { SecretariatForYouCard } from '../../shared/components/SecretariatForYouCard'
 import { StatusBadge } from '../../shared/components/StatusBadge'
@@ -134,10 +135,10 @@ const ConductorDashboardScreen = () => {
     >
       <AppHeader title="My Vehicle" notificationCount={broadcastCount} userAvatar={user?.avatar} />
 
-      <EmergencyAlertButton />
+      <TourTarget id="trn.emergency_button"><EmergencyAlertButton /></TourTarget>
       <SecretariatForYouCard />
 
-      <DashboardSection title="My Route">
+      <TourTarget id="trn.my_route"><DashboardSection title="My Route">
         {!myRoute ? (
           <Text style={styles.emptyText}>Not rostered onto a route right now.</Text>
         ) : routeVehicles.length === 0 ? (
@@ -158,7 +159,7 @@ const ConductorDashboardScreen = () => {
                   {isMe ? <StatusBadge label="YOU'RE HERE" type="success" /> : null}
                 </View>
                 {!isMe ? (
-                  <TouchableOpacity
+                  <TourTarget id="trn.board_vehicle"><TouchableOpacity
                     style={styles.advanceBtn}
                     onPress={() => handleCheckIn(v.id)}
                     disabled={isCheckingIn}
@@ -167,15 +168,15 @@ const ConductorDashboardScreen = () => {
                   >
                     <Ionicons name="checkmark-circle" size={20} color={theme.colors.white} />
                     <Text style={styles.advanceBtnText}>I&apos;m on this vehicle</Text>
-                  </TouchableOpacity>
+                  </TouchableOpacity></TourTarget>
                 ) : null}
               </View>
             )
           })
         )}
-      </DashboardSection>
+      </DashboardSection></TourTarget>
 
-      <DashboardSection title="Assigned Vehicles">
+      <TourTarget id="trn.assigned_vehicles"><DashboardSection title="Assigned Vehicles">
         {isLoading ? (
           <Text style={styles.emptyText}>Loading...</Text>
         ) : activeAssignments.length === 0 ? (
@@ -197,7 +198,7 @@ const ConductorDashboardScreen = () => {
 
                 <Text style={styles.routeName}>{assignment.route?.name || `Route #${assignment.route_id}`}</Text>
 
-                <View style={styles.headcountRow}>
+                <TourTarget id="trn.headcount"><View style={styles.headcountRow}>
                   <Text style={styles.headcountLabel}>Current Headcount</Text>
                   <TextInput
                     style={styles.headcountInput}
@@ -209,10 +210,10 @@ const ConductorDashboardScreen = () => {
                       setHeadcountDrafts((prev) => ({ ...prev, [assignment.id]: text.replace(/[^0-9]/g, '') }))
                     }
                   />
-                </View>
+                </View></TourTarget>
 
                 {nextStatus && nextStatus !== 'assigned' ? (
-                  <TouchableOpacity
+                  <TourTarget id="trn.advance_status"><TouchableOpacity
                     style={styles.advanceBtn}
                     onPress={() => handleAdvanceStatus(assignment)}
                     disabled={isSubmitting}
@@ -221,7 +222,7 @@ const ConductorDashboardScreen = () => {
                   >
                     <Ionicons name="arrow-forward-circle" size={20} color={theme.colors.white} />
                     <Text style={styles.advanceBtnText}>Mark as {STATUS_LABELS[nextStatus]}</Text>
-                  </TouchableOpacity>
+                  </TouchableOpacity></TourTarget>
                 ) : (
                   <Text style={styles.completeText}>Trip completed</Text>
                 )}
@@ -229,7 +230,7 @@ const ConductorDashboardScreen = () => {
             )
           })
         )}
-      </DashboardSection>
+      </DashboardSection></TourTarget>
     </ScreenContainer>
   )
 }

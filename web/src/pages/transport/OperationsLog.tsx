@@ -124,7 +124,7 @@ const OperationsLog: React.FC<OperationsLogProps> = ({
         <p className="text-gray-600">Transport activity feed</p>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div data-tour="trn.oplog_tabs" className="flex gap-2 overflow-x-auto pb-1">
         {TABS.map((tab) => (
           <button
             key={tab}

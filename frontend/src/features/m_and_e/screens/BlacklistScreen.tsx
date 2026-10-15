@@ -20,6 +20,7 @@ import { canManageBlacklist } from '../../../utils/rolePermissions';
 
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
+import { TourTarget } from '../../tutor/TourTarget';
 
 // Fixed-contrast pastel badge colors (light background + matching saturated
 // text), defined at module scope with no access to the theme. Like the
@@ -99,6 +100,7 @@ const BlacklistScreen = () => {
                 </View>
             </View>
 
+            <TourTarget id="blacklist.search">
             <View style={styles.searchBar}>
                 <Ionicons name="search" size={20} color={theme.colors.textSecondary} />
                 <TextInput
@@ -119,6 +121,7 @@ const BlacklistScreen = () => {
                     </TouchableOpacity>
                 )}
             </View>
+            </TourTarget>
 
             <View style={styles.filterRow}>
                 {(['all', 'active', 'inactive'] as const).map((f) => (
@@ -149,10 +152,10 @@ const BlacklistScreen = () => {
                 </View>
             ) : (
                 <ScrollView style={styles.listContainer} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled">
-                    {filteredData.map((person: any) => {
+                    {filteredData.map((person: any, pi: number) => {
                         const threat = threatColors[person.threat_level] || threatColors.Low;
                         const displayName = person.name || person.other_user?.name || 'Unknown';
-                        return (
+                        const card = (
                             <TouchableOpacity
                                 key={person.id}
                                 style={styles.personCard}
@@ -220,6 +223,7 @@ const BlacklistScreen = () => {
                                 )}
                             </TouchableOpacity>
                         );
+                        return pi === 0 ? <TourTarget key={person.id} id="blacklist.entry">{card}</TourTarget> : card;
                     })}
                 </ScrollView>
             )}

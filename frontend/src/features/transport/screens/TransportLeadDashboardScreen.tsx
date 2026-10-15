@@ -25,6 +25,7 @@ import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { TourTarget } from '../../tutor/TourTarget'
 import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton'
 import { SecretariatForYouCard } from '../../shared/components/SecretariatForYouCard'
 import { ActionGrid } from '../../shared/components/ActionGrid'
@@ -168,21 +169,21 @@ const TransportLeadDashboardScreen = () => {
         userAvatar={user?.avatar}
       />
 
-      <EmergencyAlertButton />
+      <TourTarget id="trn.emergency_button"><EmergencyAlertButton /></TourTarget>
       <SecretariatForYouCard />
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Quick Actions</Text>
         <ActionGrid items={[
-          { icon: 'add-circle', iconColor: theme.colors.info, title: 'Add Program', subtitle: 'Create a new transport program', href: '/(app)/transportCreateProgram' },
-          { icon: 'git-network', iconColor: theme.colors.info, title: 'Add Route', subtitle: 'Create a new route for a program', href: '/(app)/transportCreateRoute' },
+          { icon: 'add-circle', iconColor: theme.colors.info, title: 'Add Program', subtitle: 'Create a new transport program', href: '/(app)/transportCreateProgram', tourId: 'trn.add_program_tile' },
+          { icon: 'git-network', iconColor: theme.colors.info, title: 'Add Route', subtitle: 'Create a new route for a program', href: '/(app)/transportCreateRoute', tourId: 'trn.add_route_tile' },
           { icon: 'star', iconColor: theme.colors.info, title: 'My Team', subtitle: 'Lead duties for this operation', href: '/(app)/transportMyTeam', tourId: 'team.my_team' },
           { icon: 'map', iconColor: theme.colors.info, title: 'Central Map', subtitle: 'Live operations map', href: '/(app)/centralMap' },
-          { icon: 'list', iconColor: theme.colors.info, title: 'Operations Log', subtitle: 'Activity log', href: '/(app)/transportOperationsLog' },
+          { icon: 'list', iconColor: theme.colors.info, title: 'Operations Log', subtitle: 'Activity log', href: '/(app)/transportOperationsLog', tourId: 'trn.ops_log_tile' },
         ]} />
       </View>
 
-      <View style={styles.section}>
+      <TourTarget id="trn.resolutions"><View style={styles.section}>
          <Text style={styles.sectionTitle}>Command Resolutions Required ({flaggedRouteCount})</Text>
          {flaggedRoutes.length > 0 ? (
            flaggedRoutes.map(route => (
@@ -239,9 +240,9 @@ const TransportLeadDashboardScreen = () => {
              <Text style={styles.emptyStateText}>All routes within capacity</Text>
            </View>
          )}
-      </View>
+      </View></TourTarget>
 
-      <View style={styles.section}>
+      <TourTarget id="trn.alerts_section"><View style={styles.section}>
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionTitle}>
             Alerts - {criticalAlerts.length} Critical / {alerts.length - criticalAlerts.length} Pending
@@ -289,9 +290,9 @@ const TransportLeadDashboardScreen = () => {
             <Text style={styles.emptyStateText}>No critical alerts</Text>
           </View>
         )}
-      </View>
+      </View></TourTarget>
 
-      <View style={styles.section}>
+      <TourTarget id="trn.programs_overview"><View style={styles.section}>
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionTitle}>Programs Overview</Text>
         </View>
@@ -386,7 +387,7 @@ const TransportLeadDashboardScreen = () => {
             </View>
           )
         })}
-      </View>
+      </View></TourTarget>
 
       <View style={styles.section}>
         <View style={styles.sectionHeaderRow}>

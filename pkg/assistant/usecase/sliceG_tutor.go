@@ -362,7 +362,7 @@ func preTutorStart(db *gorm.DB, text string, f fields) []string {
 	delete(f, "lesson")
 	actor := adminActor(db, f)
 	if id := tutorLessonInAs(spoken(normalise(text)), tutorHoldsFinance(actor)); id != "" {
-		f["lesson"] = id
+		f["lesson"] = tutorVariantFor(actor, id)
 		return nil
 	}
 	// Nothing named: carry on with the lesson in progress, otherwise the suggested one.

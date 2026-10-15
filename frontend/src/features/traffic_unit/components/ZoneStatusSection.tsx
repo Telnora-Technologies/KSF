@@ -190,10 +190,12 @@ const ZoneStatusSection: React.FC = () => {
                   </TouchableOpacity>
                   </TourTarget>
                 )}
+                <TourTarget id="traffic.zone_history">
                 <TouchableOpacity style={[styles.btn, styles.btnGhost]} onPress={() => open('history', z)} accessibilityRole="button" accessibilityLabel={`History of ${z.name}`}>
                   <Ionicons name="time-outline" size={14} color={theme.colors.text} />
                   <Text style={[styles.btnText, { color: theme.colors.text }]}>History</Text>
                 </TouchableOpacity>
+                </TourTarget>
               </View>
             </View>
           )

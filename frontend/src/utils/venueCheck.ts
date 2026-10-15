@@ -1,4 +1,4 @@
-// A quick "are you too far from the venue?" check, done on the phone BEFORE it asks for a fingerprint, so a person
+// A quick "are you too far from the venue?" check, done on the phone BEFORE it sends the check-in, so a person
 // who is far away is told at once. It uses the same rule as the server (the venue circle plus the phone's own GPS
 // accuracy, at most 50 m). The server stays the authority: it repeats the check and keeps the record of the attempt.
 

@@ -176,7 +176,7 @@ const ProgramsManagement: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div data-tour="trn.program_page" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Transport Programs</h1>
           <p className="text-gray-600">Manage transport programs and schedules</p>
@@ -339,7 +339,7 @@ const ProgramsManagement: React.FC = () => {
               </div>
               <div className="flex gap-3 pt-2">
                 <button type="button" disabled={saving} onClick={() => setShowModal(false)} className="flex-1 py-3 border border-gray-200 bg-white text-gray-800 font-semibold rounded-lg hover:bg-gray-50">Cancel</button>
-                <button type="submit" disabled={saving} className="flex-1 py-3 bg-primary-500 text-white font-bold rounded-lg hover:bg-primary-600 disabled:opacity-70">{saving ? 'Saving...' : editingProgram ? 'Update Program' : 'Create Program'}</button>
+                <button type="submit" disabled={saving} data-tour="trn.program_save" className="flex-1 py-3 bg-primary-500 text-white font-bold rounded-lg hover:bg-primary-600 disabled:opacity-70">{saving ? 'Saving...' : editingProgram ? 'Update Program' : 'Create Program'}</button>
               </div>
             </form>
           </div>

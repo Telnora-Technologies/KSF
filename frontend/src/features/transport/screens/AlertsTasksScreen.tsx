@@ -29,6 +29,7 @@ import { RootState } from '../../../state/store'
 import type { TransportAlert } from '../../../types'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { TourTarget } from '../../tutor/TourTarget'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { StatusBadge } from '../../shared/components/StatusBadge'
 import { getDispatcherId } from '../../../utils/transportDispatcher'
@@ -353,7 +354,7 @@ const AlertsTasksScreen = () => {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.tabRow}>
+      <TourTarget id="trn.alerts_list"><View style={styles.tabRow}>
         <TouchableOpacity
           style={[styles.tabButton, activeTab === 'pending' && styles.tabButtonActive]}
           onPress={() => setActiveTab('pending')}
@@ -370,7 +371,7 @@ const AlertsTasksScreen = () => {
         >
           <Text style={[styles.tabText, activeTab === 'resolved' && styles.tabTextActive]}>Resolved</Text>
         </TouchableOpacity>
-      </View>
+      </View></TourTarget>
 
       {activeTab === 'pending' ? (
         <>
@@ -414,14 +415,14 @@ const AlertsTasksScreen = () => {
                     </TouchableOpacity>
                     )}
                     {canResolve && (
-                    <TouchableOpacity
+                    <TourTarget id="trn.alert_resolve"><TouchableOpacity
                       style={[styles.actionButton, styles.progressButton]}
                       onPress={() => setResolvingAlertId(alert.id)}
                       accessibilityLabel={`Resolve ${alert.title}`}
                       accessibilityRole="button"
                     >
                       <Text style={styles.actionButtonText}>Resolve</Text>
-                    </TouchableOpacity>
+                    </TouchableOpacity></TourTarget>
                     )}
                     {!!alert.route_id && (
                     <TouchableOpacity

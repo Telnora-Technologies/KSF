@@ -120,7 +120,6 @@ import {
   PurgeSummary,
   AssistantRequest,
   AnalyticsOverview,
-  CheckInPhoneStatus,
   AnalyticsParams,
   InventoryItem,
   InventoryPerson,
@@ -2932,20 +2931,6 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: AnalyticsOverview }) => response.data,
     }),
 
-    // Admin: is this person's check-in phone registered, and since when (never the phone's id).
-    getCheckInPhone: builder.query<CheckInPhoneStatus, number>({
-        query: (userId) => `attendance/devices/${userId}`,
-        transformResponse: (response: { data: CheckInPhoneStatus }) => response.data,
-        providesTags: (_r, _e, userId) => [{ type: 'Attendance', id: `PHONE-${userId}` }],
-    }),
-    // Admin: forget a person's registered check-in phone (they got a new one). One phone per person,
-    // shared by the app and the browser; the reply message says plainly what happened.
-    resetCheckInPhone: builder.mutation<{ message: string }, number>({
-        query: (userId) => ({ url: `attendance/devices/${userId}/reset`, method: 'POST' }),
-        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Phone reset.' }),
-        invalidatesTags: (_r, _e, userId) => [{ type: 'Attendance', id: `PHONE-${userId}` }],
-    }),
-
     // ---- Inventory (the Guardian). No money anywhere.
     getInventoryItems: builder.query<InventoryItem[], string | void>({
         query: (search) => (search ? `inventory/items?search=${encodeURIComponent(search)}` : 'inventory/items'),
@@ -4496,8 +4481,6 @@ export const {
   useTutorFirstDayDismissMutation,
   useSendAssistantMessageMutation,
   useGetAnalyticsOverviewQuery,
-  useGetCheckInPhoneQuery,
-  useResetCheckInPhoneMutation,
   useGetFindingsQuery,
   useGetFindingsSummaryQuery,
   useGetFindingQuery,

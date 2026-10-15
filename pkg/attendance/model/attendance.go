@@ -64,14 +64,13 @@ type Attendance struct {
 	// The phone says the position came from a mock-location app.
 	MockLocation bool `gorm:"default:false" json:"mock_location"`
 
-	// Secure check-in: which registered phone made the check-in and how the person proved it
-	// was them ("biometric" or "pin"). Blank for older app versions that do not send them.
+	// Unused since 2026-10-15 (check-in is location-only); kept so old rows and the table stay valid.
 	DeviceId     string `gorm:"type:varchar(64)" json:"-"`
 	UnlockMethod string `gorm:"type:varchar(16)" json:"unlock_method,omitempty"`
 }
 
-// UserDevice is the one phone a person's check-ins must come from. Registered by the person's
-// first secure check-in; the Admin can reset it (new phone). One row per person.
+// UserDevice is UNUSED since 2026-10-15 (check-in no longer uses a registered phone). The table stays so
+// nothing has to be migrated away; nothing reads or writes it.
 type UserDevice struct {
 	ID           uint      `json:"id"`
 	UserId       uint      `gorm:"not null;uniqueIndex" json:"user_id"`
@@ -120,7 +119,7 @@ type View struct {
 type OperationRef struct {
 	ID   uint   `json:"id"`
 	Name string `json:"name"`
-	// The venue circle, so the phone can say "you are too far" before it asks for a fingerprint. Nil when the
+	// The venue circle,  Nil when the
 	// operation has no venue pin. The server still decides; this is only so the phone can warn early.
 	VenueLatitude  *float64 `json:"venue_latitude,omitempty"`
 	VenueLongitude *float64 `json:"venue_longitude,omitempty"`
@@ -144,7 +143,8 @@ type CheckRequest struct {
 	Longitude    float64 `json:"longitude"`
 	Address      string  `json:"address"`
 	MockLocation bool    `json:"mock_location"`
-	// Secure check-in (newer app versions; blank/nil from older ones, which skip those checks).
+	// AccuracyM is used for the location rule. DeviceId and UnlockMethod are sent by app versions 1.0.6-1.0.10
+	// and are IGNORED since 2026-10-15 (check-in is location-only).
 	AccuracyM    *float64 `json:"accuracy_m"`    // how precise the phone says its position is, metres
 	DeviceId     string   `json:"device_id"`     // random id the app keeps in the phone's secure storage
 	UnlockMethod string   `json:"unlock_method"` // "biometric", "pin" or "none"

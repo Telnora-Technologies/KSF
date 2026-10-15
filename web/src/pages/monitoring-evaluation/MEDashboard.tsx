@@ -35,16 +35,18 @@ const MEDashboard: React.FC = () => {
     <div className="p-6 space-y-6 max-w-3xl">
       <PageHeader title="M&E Dashboard" subtitle="Monitoring & Evaluation" Icon={LineChart} />
 
-      <StatRow>
-        <StatBox value={activeAlerts} label="Alerts" color={STAT.error} />
-        <StatBox value={blacklist.length} label="Blacklist" color={STAT.warning} />
-        <StatBox value={triggerLogs.length} label="Events" color={STAT.info} />
-      </StatRow>
+      <div data-tour="me.stats">
+        <StatRow>
+          <StatBox value={activeAlerts} label="Alerts" color={STAT.error} />
+          <StatBox value={blacklist.length} label="Blacklist" color={STAT.warning} />
+          <StatBox value={triggerLogs.length} label="Events" color={STAT.info} />
+        </StatRow>
+      </div>
 
       <ForYouCard />
       <GuideCard />
 
-      <Section title="M&E Controls">
+      <div data-tour="me.controls"><Section title="M&E Controls">
         <TileGrid items={[
           { Icon: XCircle, color: COLORS.error, title: 'Blacklist', subtitle: 'Threat Intel', onClick: go('blacklist') },
           { Icon: Zap, color: COLORS.violet, title: 'Rule Engine', subtitle: 'Detections', onClick: go('triggers') },
@@ -53,12 +55,12 @@ const MEDashboard: React.FC = () => {
           { Icon: Layers, color: COLORS.warning, title: 'Operations', subtitle: 'For Assessment', onClick: go('operation-history') },
           { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', tour: 'team.my_team', onClick: go('my-leadership') },
           { Icon: Clock, color: COLORS.success, title: 'Check-ins', subtitle: 'Who checked in, and where', tour: 'attendance.see_who_button', onClick: go('attendance') },
-          { Icon: List, color: COLORS.info, title: 'Routine Checks', subtitle: 'Status reports from the field', onClick: go('routine-checks') },
+          { Icon: List, color: COLORS.info, title: 'Routine Checks', subtitle: 'Status reports from the field', tour: 'me.routine_tile', onClick: go('routine-checks') },
           { Icon: Layers, color: COLORS.info, title: 'Operation Map', subtitle: 'Venue, people and incidents', onClick: go('operation-map') },
         ]} />
-      </Section>
+      </Section></div>
 
-      <Section title="Recent Trigger Events">
+      <div data-tour="me.recent_events"><Section title="Recent Trigger Events">
         {triggerLogs.slice(0, 4).map((log) => (
           <div key={log.id} className="flex items-center bg-white rounded-xl border border-gray-200 p-4">
             <div className="flex-1 min-w-0">
@@ -69,17 +71,17 @@ const MEDashboard: React.FC = () => {
           </div>
         ))}
         {triggerLogs.length === 0 && <p className="text-center text-sm italic text-gray-500 py-3">No recent trigger events</p>}
-      </Section>
+      </Section></div>
 
-      <Section title="Quick Actions">
+      <div data-tour="me.quick_actions"><Section title="Quick Actions">
         <RowList items={[
           { Icon: List, color: COLORS.warning, title: 'View Trigger Logs', subtitle: 'Full history of fired rules', onClick: go('triggers') },
           { Icon: Download, color: COLORS.success, title: 'Export Compliance', subtitle: 'Download audit reports', onClick: go('compliance') },
-          { Icon: Car, color: COLORS.info, title: 'Transport Reports', subtitle: 'Routes, vehicles & alert activity log', onClick: go('transport-reports') },
-          { Icon: Clock, color: COLORS.error, title: 'Incident History', subtitle: 'Past Incidents', onClick: go('incident-history') },
-          { Icon: Star, color: COLORS.warning, title: 'VIP Report', subtitle: 'Visit frequency & attendance', onClick: go('vip-report') },
+          { Icon: Car, color: COLORS.info, title: 'Transport Reports', subtitle: 'Routes, vehicles & alert activity log', tour: 'me.transport_reports_row', onClick: go('transport-reports') },
+          { Icon: Clock, color: COLORS.error, title: 'Incident History', subtitle: 'Past Incidents', tour: 'me.incident_history_row', onClick: go('incident-history') },
+          { Icon: Star, color: COLORS.warning, title: 'VIP Report', subtitle: 'Visit frequency & attendance', tour: 'me.vip_report_row', onClick: go('vip-report') },
         ]} />
-      </Section>
+      </Section></div>
     </div>
   );
 };

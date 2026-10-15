@@ -34,7 +34,7 @@ const RoleGroup: React.FC<{
     <div className="flex items-center justify-between">
       <h4 className="text-[13px] font-bold text-primary-600">{title} ({people.length})</h4>
       {onAdd && (
-        <button onClick={onAdd} aria-label={`Add to ${title}`} className="text-primary-600 hover:text-primary-700">
+        <button onClick={onAdd} data-tour="trn.team_add" aria-label={`Add to ${title}`} className="text-primary-600 hover:text-primary-700">
           <Plus className="w-5 h-5" />
         </button>
       )}
@@ -145,7 +145,7 @@ const TransportMyTeam: React.FC = () => {
       ) : (
         <div className="space-y-5">
           {team.map((group) => (
-            <div key={`${group.program_id}-${group.operation_id}`} className="space-y-3">
+            <div key={`${group.program_id}-${group.operation_id}`} data-tour="trn.team_groups" className="space-y-3">
               <div>
                 <h3 className="text-base font-extrabold text-gray-800">{group.program_name || group.operation_name}</h3>
                 {group.program_id && group.operation_name ? (

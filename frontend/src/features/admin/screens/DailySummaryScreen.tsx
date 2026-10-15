@@ -4,12 +4,11 @@ import { Ionicons } from '@expo/vector-icons'
 import { useSelector } from 'react-redux'
 import { RootState } from '../../../state/store'
 import { useAppTheme } from '../../../theme/useAppTheme'
-import { useGetAnalyticsOverviewQuery, useResetCheckInPhoneMutation } from '../../../state/features/apiSlice'
+import { useGetAnalyticsOverviewQuery } from '../../../state/features/apiSlice'
 import type { AnalyticsKPI, AnalyticsParams, AnalyticsPerson } from '../../../types'
 
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
-import { confirmResetPhone } from '../components/CheckInPhoneSection'
 
 type Period = AnalyticsParams['period']
 const PERIODS: { key: Period; label: string }[] = [
@@ -42,17 +41,6 @@ const AdminDailySummaryScreen = () => {
   )
 
   const onRefresh = useCallback(() => { refetch() }, [refetch])
-
-  const [resetPhone] = useResetCheckInPhoneMutation()
-  const [phoneNote, setPhoneNote] = useState('')
-  const doResetPhone = async (userId: number, name: string) => {
-    try {
-      const res = await resetPhone(userId).unwrap()
-      setPhoneNote(res.message || `${name}'s phone was reset.`)
-    } catch (e: any) {
-      setPhoneNote(e?.data?.message || 'Could not reset the phone. Please try again.')
-    }
-  }
 
   const delta = (k: AnalyticsKPI) => {
     if (!k.has_prev || !k.has_value) return null
@@ -209,21 +197,10 @@ const AdminDailySummaryScreen = () => {
               <View style={styles.card}>
                 <Text style={styles.sectionLabel}>CHECK-INS TURNED AWAY</Text>
                 <Text style={styles.muted}>{data.refused.total} by {data.refused.people} {data.refused.people === 1 ? 'person' : 'people'}.</Text>
-                {phoneNote ? <Text style={[styles.muted, { color: theme.colors.success, fontWeight: '700' }]}>{phoneNote}</Text> : null}
                 {data.refused.list.slice(0, 8).map((r, n) => (
                   <View key={`${r.user_id}-${n}`} style={styles.opRow}>
                     <Text style={styles.teamName}>{r.name} <Text style={styles.muted}>· check-{r.kind}</Text></Text>
                     <Text style={styles.muted}>{r.reason}{r.distance_m > 0 ? ` · ${r.distance_m >= 1000 ? `${(r.distance_m / 1000).toFixed(1)} km` : `${Math.round(r.distance_m)} m`} away` : ''} · {r.when}</Text>
-                    {r.reason === 'not their registered phone' && (
-                      <TouchableOpacity
-                        onPress={() => confirmResetPhone(r.name.split(' ')[0], () => doResetPhone(r.user_id, r.name))}
-                        style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 14, marginTop: 6, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Reset phone for ${r.name}`}
-                      >
-                        <Text style={{ color: theme.colors.text, fontWeight: '700', fontSize: 13 }}>Reset phone</Text>
-                      </TouchableOpacity>
-                    )}
                   </View>
                 ))}
               </View>

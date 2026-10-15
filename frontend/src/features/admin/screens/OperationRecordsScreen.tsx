@@ -11,6 +11,10 @@ import { errText, opsRecordApi, RecPickOp, RecSummary } from '../opsRecord/opsRe
 import { Centered, ExportBar, TAB_LABEL, dayHeading, humanize, localParts, whenText } from '../opsRecord/parts'
 import RecordList from '../opsRecord/RecordList'
 import RecordGps from '../opsRecord/RecordGps'
+import { TourTarget } from '../../tutor/TourTarget'
+
+// Wraps a child in a tutor marker only when an id is given (used for "the first one on the list").
+const MaybeTour = ({ id, children }: { id?: string; children: React.ReactElement }) => (id ? <TourTarget id={id}>{children}</TourTarget> : children)
 
 type Tab = 'overview' | 'timeline' | 'incidents' | 'routine_checks' | 'attendance' | 'activity' | 'gps'
 type Filter = 'all' | 'running' | 'scheduled' | 'finished'
@@ -104,7 +108,7 @@ const OperationRecordsScreen = () => {
 
         {sum.notes && sum.notes.length > 0 ? <Text style={s.muted}>Some activity sources could not be read: {sum.notes.join(' ')}</Text> : null}
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <TourTarget id="rec.tabs"><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {tabs.map((t) => {
             const on = tab === t.id
             return (
@@ -113,7 +117,7 @@ const OperationRecordsScreen = () => {
               </TouchableOpacity>
             )
           })}
-        </ScrollView>
+        </ScrollView></TourTarget>
 
         {tab === 'overview' ? (
           <View style={{ gap: 12 }}>
@@ -152,6 +156,7 @@ const OperationRecordsScreen = () => {
         {opId ? renderRecord() : (
           <>
             <Text style={s.muted}>Pick an operation to see everything that happened on it.</Text>
+            <TourTarget id="rec.filters"><View style={{ gap: 12 }}>
             <TextInput style={s.input} placeholder="Search by name, place or Gideon…" placeholderTextColor={theme.colors.textSecondary} value={search} onChangeText={setSearch} accessibilityLabel="Search operations" />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               {FILTERS.map((f) => {
@@ -163,11 +168,13 @@ const OperationRecordsScreen = () => {
                 )
               })}
             </ScrollView>
+            </View></TourTarget>
             {loadingOps ? <Centered busy title="Loading operations…" />
               : opsError ? <Centered icon="cloud-offline-outline" title={opsError} action={{ label: 'Try again', onPress: loadOps }} />
               : list.length === 0 ? <Centered icon="file-tray-outline" title={ops.length === 0 ? 'No operations yet.' : 'No operations match.'} hint={ops.length === 0 ? 'Once an operation has been created it will appear here.' : 'Try another word or filter.'} />
               : list.map((o) => (
-                <TouchableOpacity key={o.id} style={s.opRow} onPress={() => setOpId(o.id)} accessibilityRole="button" accessibilityLabel={`${o.name}, ${WORD[o.status]}. Open the record`}>
+                <MaybeTour key={o.id} id={list[0]?.id === o.id ? 'rec.operation_row' : undefined}>
+                <TouchableOpacity style={s.opRow} onPress={() => setOpId(o.id)} accessibilityRole="button" accessibilityLabel={`${o.name}, ${WORD[o.status]}. Open the record`}>
                   <View style={[s.bar, { backgroundColor: DOT[o.status] }]} />
                   <View style={{ flex: 1, padding: 12, gap: 4 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
@@ -182,6 +189,7 @@ const OperationRecordsScreen = () => {
                     <Text style={s.muted}>{[o.event_date ? dayHeading(o.event_date) : '', o.venue, o.gideon_name ? `Gideon: ${o.gideon_name}` : ''].filter(Boolean).join(' · ') || humanize(o.rawStatus)}</Text>
                   </View>
                 </TouchableOpacity>
+                </MaybeTour>
               ))}
           </>
         )}

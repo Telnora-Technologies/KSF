@@ -48,6 +48,9 @@ import {
 } from '../../../utils/chatSeen';
 import { SeenSheet, TickBadge } from './SeenTicks';
 
+// Wraps a child in a tutor marker only when an id is given.
+const MaybeTour = ({ id, children }: { id?: string; children: React.ReactElement }) => (id ? <TourTarget id={id}>{children}</TourTarget> : children);
+
 // Team Lead gets the same group-chat privilege via a separate leadership
 // check below (not a role in this set) - see canCreateGroup in ChatScreen.
 const GROUP_CHAT_ROLES = new Set(['admin', 'gideon']);
@@ -271,6 +274,11 @@ export default function ChatScreen() {
         ? lastSeenOwnMessageId(combinedMessages, currentUserId, seenMembers, liveReads)
         : null,
     [selectedConversation, combinedMessages, currentUserId, seenMembers, liveReads]
+  );
+  // The newest message I wrote: the tutor points at its ticks (and its "Seen by" line).
+  const lastOwnId = useMemo(
+    () => [...combinedMessages].reverse().find((m: any) => m.sender_id === currentUserId)?.id,
+    [combinedMessages, currentUserId]
   );
 
   // Typing in the "Start chat" box narrows the people list: every typed word must appear in the person's
@@ -498,10 +506,15 @@ export default function ChatScreen() {
               <Text style={[styles.messageTimeInline, isOwnMessage && styles.messageTimeOwn]}>
                 {formatRelativeTime(item.created_at)}
               </Text>
-              {seen && tick && <TickBadge state={tick} label={tickLabel(tick, seen, !!isGroupChat)} />}
+              {seen && tick && (
+                <MaybeTour id={item.id === lastOwnId ? 'chat.seen_ticks' : undefined}>
+                  <TickBadge state={tick} label={tickLabel(tick, seen, !!isGroupChat)} />
+                </MaybeTour>
+              )}
             </View>
           </View>
           {seen && tick && isGroupChat && seen.count > 0 && (
+            <MaybeTour id={item.id === lastOwnId ? 'chat.seen_by' : undefined}>
             <TouchableOpacity
               style={styles.seenButton}
               onPress={() => setSeenSheet(seen)}
@@ -510,6 +523,7 @@ export default function ChatScreen() {
             >
               <Text style={styles.seenText}>{groupSeenText(seen)}</Text>
             </TouchableOpacity>
+            </MaybeTour>
           )}
           {seen && !isGroupChat && item.id === lastSeenId && (
             <Text style={styles.seenText}>{directSeenText(seen)}</Text>

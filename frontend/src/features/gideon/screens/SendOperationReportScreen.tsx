@@ -19,6 +19,7 @@ import {
 } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import type { AppTheme } from '../../../theme/theme'
+import { TourTarget } from '../../tutor/TourTarget'
 
 // Lets Gideon compile an end-of-operation report: auto-pulled incident stats
 // for the selected operation, plus a free-text narrative, sent to Admin (and
@@ -142,6 +143,7 @@ const SendOperationReportScreen = () => {
               onChangeText={setNarrative}
             />
 
+            <TourTarget id="gideon.report_send">
             <TouchableOpacity
               style={[styles.sendButton, isSending && styles.sendButtonDisabled]}
               onPress={handleSend}
@@ -158,6 +160,7 @@ const SendOperationReportScreen = () => {
                 </>
               )}
             </TouchableOpacity>
+            </TourTarget>
           </>
         )}
       </ScrollView>

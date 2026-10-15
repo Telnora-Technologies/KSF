@@ -12,6 +12,7 @@ import { AppHeader } from '../../shared/components/AppHeader'
 import DateField from '../../../components/DateField'
 import { todayWAT } from '../../../utils/calendarGrid'
 import { TourModalScope, TourTarget } from '../../tutor/TourTarget'
+import { TutorModalHost } from '../../tutor/TutorModalHost'
 import { itemParts, itemSentence } from '../../../utils/inventoryLabel'
 
 // Wraps a child in a tutor marker only when an id is given (used for "the first one on the list").
@@ -95,9 +96,11 @@ const ItemsScreen = () => {
                   <Text style={styles.btnOutlineText}>Back</Text>
                 </TouchableOpacity>
                 </MaybeTour>
+                <MaybeTour id={groups[0]?.[1][0]?.id === i.id ? 'inv.rename_button' : undefined}>
                 <TouchableOpacity style={styles.btnIcon} onPress={() => setDialog({ kind: 'rename', item: i })} accessibilityRole="button" accessibilityLabel={`Rename ${itemSentence(i.name, i.code)}`}>
                   <Ionicons name="create-outline" size={20} color={theme.colors.primary} />
                 </TouchableOpacity>
+                </MaybeTour>
               </View>
             ))}
           </View>
@@ -166,6 +169,7 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
   const input = [styles.input]
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <TutorModalHost>
       <View style={styles.overlay}>
         <View style={styles.sheet}>
           <View style={styles.sheetHead}>
@@ -221,7 +225,7 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
               </View>
             )}
             {error && <Text style={styles.error}>{error}</Text>}
-            <TourModalScope><TourTarget id={dialog.kind === 'add' ? 'inv.add_confirm' : dialog.kind === 'issue' ? 'inv.issue_confirm' : 'inv.return_confirm'}>
+            <TourModalScope><TourTarget id={dialog.kind === 'add' ? 'inv.add_confirm' : dialog.kind === 'rename' ? 'inv.rename_save' : dialog.kind === 'issue' ? 'inv.issue_confirm' : 'inv.return_confirm'}>
             <TouchableOpacity style={[styles.go, busy && { opacity: 0.6 }]} onPress={go} disabled={busy} accessibilityRole="button" accessibilityLabel={title}>
               {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.goText}>{dialog.kind === 'add' ? 'Add' : dialog.kind === 'rename' ? 'Save' : dialog.kind === 'issue' ? 'Issue it' : 'Take it back'}</Text>}
             </TouchableOpacity>
@@ -229,6 +233,7 @@ const ActionModal = ({ dialog, onClose, onDone }: { dialog: NonNullable<Dialog>;
           </ScrollView>
         </View>
       </View>
+      </TutorModalHost>
     </Modal>
   )
 }

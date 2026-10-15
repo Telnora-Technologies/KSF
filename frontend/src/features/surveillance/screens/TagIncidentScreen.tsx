@@ -414,6 +414,7 @@ const TagIncidentScreen = () => {
           </View>
 
           {/* Escalation Level */}
+          <TourTarget id="surv.escalation">
           <View style={styles.inputGroup}>
             <Text style={styles.inputLabel}>Escalation Level</Text>
             {escalationLevels.map(level => (
@@ -426,6 +427,7 @@ const TagIncidentScreen = () => {
                 />
             ))}
           </View>
+          </TourTarget>
           
           {/* Action Buttons */}
           <View style={styles.actionButtons}>

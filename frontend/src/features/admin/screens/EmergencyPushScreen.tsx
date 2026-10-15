@@ -17,6 +17,7 @@ import { useCreateBroadcastMutation, NewBroadcastPayload } from '../../../state/
 import { alertErrorReason, emergencyReach, reachedText } from '../../../utils/reportFlow';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
+import { TourTarget } from '../../tutor/TourTarget';
 
 const EmergencyPushScreen = () => {
   const [title, setTitle] = useState('EMERGENCY ALERT');
@@ -91,12 +92,14 @@ const EmergencyPushScreen = () => {
         </View>
 
         <View style={styles.content}>
+          <TourTarget id="emergency.reach">
           <View style={styles.warningCard}>
             <Ionicons name="warning" size={32} color={theme.colors.error} />
             <Text style={styles.warningText}>
               This will send an emergency alert to {reach} instantly.
             </Text>
           </View>
+          </TourTarget>
 
           <View style={styles.formSection}>
             <Text style={styles.label}>Emergency Title</Text>
@@ -122,6 +125,7 @@ const EmergencyPushScreen = () => {
             />
           </View>
 
+          <TourTarget id="emergency.send_button">
           <TouchableOpacity
             style={[styles.emergencyButton, isSending && styles.emergencyButtonDisabled]}
             onPress={handleSendEmergency}
@@ -138,6 +142,7 @@ const EmergencyPushScreen = () => {
               </>
             )}
           </TouchableOpacity>
+          </TourTarget>
         </View>
       </View>
     </SafeAreaView>

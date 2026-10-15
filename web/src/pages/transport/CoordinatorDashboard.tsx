@@ -316,6 +316,7 @@ const CoordinatorDashboard: React.FC = () => {
             <button
               onClick={() => document.getElementById('live-count-update')?.scrollIntoView({ behavior: 'smooth' })}
               aria-label={missionLabel}
+              data-tour="trn.current_task"
               className="w-full flex items-center justify-center gap-3 py-4 rounded-2xl text-white font-extrabold text-base hover:opacity-90"
               style={{ backgroundColor: missionColor }}
             >
@@ -324,7 +325,7 @@ const CoordinatorDashboard: React.FC = () => {
           </div>
         )}
 
-        <div className="mb-6 space-y-3">
+        <div data-tour="trn.route_overview" className="mb-6 space-y-3">
           <h2 className="text-xl font-extrabold text-gray-900">Route Overview</h2>
           {assignedRoute ? (
             <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">
@@ -357,7 +358,7 @@ const CoordinatorDashboard: React.FC = () => {
             <p className="text-center text-sm italic text-gray-500">No route assigned</p>
           )}
         </div>
-        <div className="mb-6 space-y-3">
+        <div data-tour="trn.alerts_section" className="mb-6 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-extrabold text-gray-900">Alerts - {criticalAlerts.length} Critical / {alerts.length - criticalAlerts.length} Pending</h2>
             <button onClick={() => setShowAllAlerts((v) => !v)} aria-label="View all alerts" className="text-sm font-bold text-indigo-600 hover:underline">
@@ -428,7 +429,7 @@ const CoordinatorDashboard: React.FC = () => {
           </div>
 
           <h3 className="text-base font-semibold text-gray-800 mt-5 mb-3">Confirmed Count</h3>
-          <div className="flex items-center border border-gray-200 rounded-xl px-4 py-3">
+          <div data-tour="trn.confirmed_count" className="flex items-center border border-gray-200 rounded-xl px-4 py-3">
             <input
               type="number"
               inputMode="numeric"
@@ -525,6 +526,7 @@ const CoordinatorDashboard: React.FC = () => {
             <button
               onClick={handleSubmitUpdate}
               disabled={submitting}
+              data-tour="trn.send_report"
               aria-label="Send Report"
               className="flex-[2] flex items-center justify-center gap-2 py-3.5 rounded-xl bg-violet-500 text-white font-semibold hover:bg-violet-600 disabled:opacity-70"
             >

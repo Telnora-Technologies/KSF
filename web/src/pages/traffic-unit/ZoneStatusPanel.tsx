@@ -111,7 +111,7 @@ const ZoneStatusPanel: React.FC = () => {
                       Mark full
                     </button>
                   )}
-                  <button onClick={() => setModal({ kind: 'history', zone: z })} className="min-h-[40px] px-3 rounded-lg border border-gray-300 text-gray-700 text-xs font-bold flex items-center gap-1">
+                  <button onClick={() => setModal({ kind: 'history', zone: z })} data-tour={zi === 0 ? 'traffic.zone_history' : undefined} className="min-h-[40px] px-3 rounded-lg border border-gray-300 text-gray-700 text-xs font-bold flex items-center gap-1">
                     <History className="w-3.5 h-3.5" /> History
                   </button>
                 </div>

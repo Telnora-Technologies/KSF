@@ -447,7 +447,7 @@ const RoutineCheckScreen = () => {
 
           <Text style={styles.sectionTitle}>Routine checks · {dayLabel}</Text>
 
-          <View style={styles.dayRow}>
+          <TourTarget id="me.routine_filters"><View style={styles.dayRow}>
             <TouchableOpacity onPress={() => { setDayOffset((d) => d - 1); setOpFilter(0); }} style={styles.dayBtn} accessibilityRole="button" accessibilityLabel="Previous day">
               <Ionicons name="chevron-back" size={20} color={theme.colors.primary} />
             </TouchableOpacity>
@@ -465,7 +465,7 @@ const RoutineCheckScreen = () => {
                 <Text style={[styles.chipText, kind === k && { color: theme.colors.white }]}>{label}</Text>
               </TouchableOpacity>
             ))}
-          </View>
+          </View></TourTarget>
 
           {(operationChoices.length > 1 || (operationChoices.length > 0 && hasNoOperation)) && (
             <View style={[styles.chips, { marginTop: 8 }]}>

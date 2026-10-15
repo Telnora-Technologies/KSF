@@ -401,7 +401,7 @@ const AlertsManagement: React.FC = () => {
 
       {activeTab === 'pending' ? (
         <>
-          <div className="bg-white rounded-2xl border border-gray-200 p-3.5 space-y-2.5">
+          <div data-tour="trn.alerts_list" className="bg-white rounded-2xl border border-gray-200 p-3.5 space-y-2.5">
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-bold text-gray-800">Critical Alerts - {criticalAlerts.length}</h2>
               <ChevronRight className="w-4 h-4 text-gray-400" />
@@ -434,7 +434,7 @@ const AlertsManagement: React.FC = () => {
                     >
                       Escalate
                     </button>
-                    <button onClick={() => setResolvingAlertId(alert.id)} className={`${actionBtn} bg-primary-500 hover:bg-primary-600`}>
+                    <button onClick={() => setResolvingAlertId(alert.id)} data-tour="trn.alert_resolve" className={`${actionBtn} bg-primary-500 hover:bg-primary-600`}>
                       Resolve
                     </button>
                     <button onClick={goToRoute} className="px-2.5 py-2 rounded-lg text-[11px] font-bold text-gray-800 bg-white border border-gray-200 hover:bg-gray-50">

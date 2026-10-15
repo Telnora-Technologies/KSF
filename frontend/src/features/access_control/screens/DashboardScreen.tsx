@@ -27,6 +27,7 @@ import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 import { AttendanceCard } from '../../shared/components/AttendanceCard';
 import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
+import { TourTarget } from '../../tutor/TourTarget';
 
 const DashboardScreen = () => {
   const theme = useAppTheme();
@@ -77,8 +78,8 @@ const DashboardScreen = () => {
 
       <DashboardSection title="Core Functions">
         <ActionGrid items={[
-          { icon: "star", iconColor: theme.colors.warning, title: "Manage VIPs", subtitle: "Directory & Vehicles", href: "/(app)/badgePass" },
-          { icon: "car", iconColor: theme.colors.success, title: "Vehicle Log", subtitle: "Entry/Exit", href: "/(app)/vehicles" },
+          { icon: "star", iconColor: theme.colors.warning, title: "Manage VIPs", subtitle: "Directory & Vehicles", href: "/(app)/badgePass", tourId: "ac.vip_tile" },
+          { icon: "car", iconColor: theme.colors.success, title: "Vehicle Log", subtitle: "Entry/Exit", href: "/(app)/vehicles", tourId: "ac.vehicle_log_tile" },
           { icon: "document-text", iconColor: theme.colors.info, title: "Report Incident", subtitle: "Create New", href: "/(app)/reports" },
           { icon: "alert-circle", iconColor: theme.colors.error, title: "Escalate", subtitle: "Alert QRF", href: "/(app)/emergencyPush" },
           // '#8B5CF6' is a deliberate violet accent with no matching theme token — left as a literal
@@ -102,6 +103,7 @@ const DashboardScreen = () => {
       </DashboardSection>
 
       <View style={{ padding: 20 }}>
+        <TourTarget id="ac.contact_command">
         <TouchableOpacity
           style={styles.emergencyButton}
           onPress={handleEmergencyContact}
@@ -111,6 +113,7 @@ const DashboardScreen = () => {
           <Ionicons name="warning" size={24} color={theme.colors.white} />
           <Text style={styles.emergencyButtonText}>CONTACT COMMAND</Text>
         </TouchableOpacity>
+        </TourTarget>
       </View>
 
     </ScreenContainer>

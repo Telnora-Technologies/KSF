@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Alert, Text, TouchableOpacity } from 'react-native'
+import { Alert, Text, TouchableOpacity, View } from 'react-native'
 import { useSelector } from 'react-redux'
 import type { RootState } from '../../../state/store'
 import {
@@ -7,6 +7,10 @@ import {
 } from '../../../state/features/apiSlice'
 import { Banner, Btn, Empty, Field, Loading, SecPage, SectionTitle, Sheet, useSecStyles } from '../components/ui'
 import { errText, fmtWhen } from '../utils'
+import { TourTarget } from '../../tutor/TourTarget'
+
+// Wraps a child in a tutor marker only when an id is given (used for "the first one on the list").
+const MaybeTour = ({ id, children }: { id?: string; children: React.ReactElement }) => (id ? <TourTarget id={id}>{children}</TourTarget> : children)
 
 // "Announce to everyone": the Secretary sends an ordinary message (not an emergency alert) to every person in KSF
 // through the Broadcast Hub. It appears in everyone's messages. Only "Everyone" is offered. The Secretary sees the
@@ -74,17 +78,21 @@ const AnnounceScreen = () => {
     <SecPage title="Announce to everyone" subtitle="A message in everyone's messages" icon="radio" refreshing={isFetching && !isLoading} onRefresh={refetch}>
       <Banner text={msg?.text} tone={msg?.bad ? 'bad' : 'good'} onClose={() => setMsg(null)} />
       <Text style={s.meta}>{"An announcement appears in everyone's messages. If you want a read list you can chase, send a Notice instead."}</Text>
+      <TourTarget id="sec.announce_form"><View style={{ gap: 10 }}>
       <Field label="Title" value={title} onChangeText={setTitle} placeholder="e.g. Sunday service starts at 8am" />
       <Field label="The message" value={message} onChangeText={setMessage} multiline style={{ minHeight: 140 }} />
-      <Btn label="Send to everyone" tone="success" busy={sending} onPress={send} />
+      </View></TourTarget>
+      <TourTarget id="sec.announce_send"><Btn label="Send to everyone" tone="success" busy={sending} onPress={send} /></TourTarget>
 
       <SectionTitle text="Sent by you" />
       {isLoading ? <Loading /> : mine.length === 0 ? <Empty text="You have not sent an announcement yet." /> : mine.slice(0, 20).map((b) => (
-        <TouchableOpacity key={b.id} style={s.card} onPress={() => setOpen({ id: b.id, title: b.title })} accessibilityRole="button" accessibilityLabel={`Open announcement ${b.title}`}>
+        <MaybeTour key={b.id} id={mine[0]?.id === b.id ? 'sec.announce_sent' : undefined}>
+        <TouchableOpacity style={s.card} onPress={() => setOpen({ id: b.id, title: b.title })} accessibilityRole="button" accessibilityLabel={`Open announcement ${b.title}`}>
           <Text style={s.title}>{b.title}</Text>
           <Text style={s.line} numberOfLines={2}>{b.message}</Text>
           <Text style={s.meta}>{fmtWhen(b.created_at)}  ·  tap to see who has read it</Text>
         </TouchableOpacity>
+        </MaybeTour>
       ))}
       {open && <ReceiptsSheet b={open} onClose={() => setOpen(null)} onMessage={(t, bad) => setMsg({ text: t, bad: !!bad })} />}
     </SecPage>

@@ -121,7 +121,7 @@ const InventoryItems: React.FC = () => {
                     className="h-10 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold disabled:opacity-40">Issue</button>
                   <button data-tour={groups[0]?.[1][0]?.id === i.id ? 'inv.return_button' : undefined} onClick={() => setDialog({ kind: 'return', item: i })} disabled={i.out < 1}
                     className="h-10 px-4 rounded-lg border border-gray-300 text-gray-800 text-sm font-extrabold hover:bg-gray-50 disabled:opacity-40">Take back</button>
-                  <button onClick={() => setDialog({ kind: 'rename', item: i })} aria-label={`Rename ${itemSentence(i.name, i.code)}`}
+                  <button data-tour={groups[0]?.[1][0]?.id === i.id ? 'inv.rename_button' : undefined} onClick={() => setDialog({ kind: 'rename', item: i })} aria-label={`Rename ${itemSentence(i.name, i.code)}`}
                     className="h-10 px-3 rounded-lg text-indigo-700 text-sm font-extrabold hover:bg-indigo-50 flex items-center gap-1"><Pencil className="w-4 h-4" /> Rename</button>
                 </div>
               ))}
@@ -237,7 +237,7 @@ const ActionDialog: React.FC<{
         )}
 
         {error && <div className="text-sm font-semibold text-red-600">{error}</div>}
-        <button data-tour={dialog.kind === 'add' ? 'inv.add_confirm' : dialog.kind === 'rename' ? undefined : dialog.kind === 'issue' ? 'inv.issue_confirm' : 'inv.return_confirm'} onClick={go} disabled={busy} className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60 flex items-center justify-center gap-2">
+        <button data-tour={dialog.kind === 'add' ? 'inv.add_confirm' : dialog.kind === 'rename' ? 'inv.rename_save' : dialog.kind === 'issue' ? 'inv.issue_confirm' : 'inv.return_confirm'} onClick={go} disabled={busy} className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60 flex items-center justify-center gap-2">
           {busy && <Loader2 className="w-4 h-4 animate-spin" />} {dialog.kind === 'add' ? 'Add' : dialog.kind === 'rename' ? 'Save' : dialog.kind === 'issue' ? 'Issue it' : 'Take it back'}
         </button>
       </div>

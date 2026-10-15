@@ -788,7 +788,6 @@ func Overview(actor userModel.Users, in model.Request) (model.Overview, error) {
 
 var refusedReasonLabel = map[string]string{
 	"outside_venue": "outside the venue", "weak_signal": "weak GPS signal", "mock_location": "fake location",
-	"wrong_phone": "not their registered phone", "not_verified": "fingerprint / PIN not confirmed",
 }
 
 // refusedAttempts lists the check-ins and check-outs the server turned away in the period
@@ -806,7 +805,9 @@ func refusedAttempts(db *gorm.DB, from, to string, f filters) model.Refused {
 			"check_attempts.kind AS kind, check_attempts.reason AS reason, check_attempts.message AS message, check_attempts.distance_m AS distance_m, check_attempts.created_at AS created_at").
 		Joins("JOIN users ON users.id = check_attempts.user_id").
 		Joins("LEFT JOIN operations ON operations.id = check_attempts.operation_id").
-		Where("check_attempts.created_at >= ? AND check_attempts.created_at < ?", start, end)
+		Where("check_attempts.created_at >= ? AND check_attempts.created_at < ?", start, end).
+		// Check-in is location-only since 2026-10-15: rows turned away by the old phone/fingerprint rules are not listed.
+		Where("check_attempts.reason NOT IN ?", []string{"wrong_phone", "not_verified"})
 	if f.opID != 0 {
 		q = q.Where("check_attempts.operation_id = ?", f.opID)
 	}

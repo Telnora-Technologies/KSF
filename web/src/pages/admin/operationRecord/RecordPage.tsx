@@ -75,7 +75,7 @@ const RecordPage: React.FC<{ opId: number; onBack: () => void }> = ({ opId, onBa
         <p className="text-xs text-gray-600">Some activity sources could not be read: {sum.notes.join(' ')}</p>
       )}
 
-      <div role="tablist" aria-label="Parts of the record" className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+      <div data-tour="rec.tabs" role="tablist" aria-label="Parts of the record" className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
             className={`flex-shrink-0 min-h-[44px] px-3.5 rounded-full border text-sm font-semibold whitespace-nowrap ${tab === t.id ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-gray-300 text-gray-900'}`}>

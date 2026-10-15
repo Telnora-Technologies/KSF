@@ -305,6 +305,7 @@ const FleetManagement: React.FC = () => {
         {canManageFleet && (
           <button
             onClick={() => { resetForm(); setShowModal(true); }}
+            data-tour="trn.add_vehicle_button"
             className="flex items-center gap-1.5 px-3 py-2 bg-primary-500 text-white rounded-lg text-xs font-bold hover:bg-primary-600 transition-colors"
           >
             <Plus className="w-4 h-4" />
@@ -359,7 +360,7 @@ const FleetManagement: React.FC = () => {
 
       {/* Fleet Utilization */}
       <div className="space-y-2.5">
-        <h2 className="text-base font-bold text-gray-800">Fleet Utilization</h2>
+        <h2 data-tour="trn.fleet_utilization" className="text-base font-bold text-gray-800">Fleet Utilization</h2>
         {filteredVehicles.map((vehicle) => {
           const assignment = assignmentByVehicleId.get(vehicle.id);
           const route = assignment ? routeById.get(assignment.route_id) : undefined;

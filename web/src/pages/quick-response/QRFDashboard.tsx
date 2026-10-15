@@ -96,8 +96,9 @@ const QRFDashboard: React.FC<QRFDashboardProps> = ({ onOpenIncident }) => {
   };
   const when = (d?: string) => (d ? new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
   const assigned = assignedIncidents.slice(0, 5);
+  const SECTION_TOUR: Record<string, string> = { 'QRF Escalation Queue': 'qrf.queue', 'Critical Assignments': 'qrf.assignments' };
   const section = (title: string, body: React.ReactNode, action?: React.ReactNode) => (
-    <section className="space-y-3">
+    <section data-tour={SECTION_TOUR[title]} className="space-y-3">
       <div className="flex items-baseline justify-between">
         <h2 className="text-xl font-extrabold text-gray-900">{title}</h2>
         {action}
@@ -116,8 +117,8 @@ const QRFDashboard: React.FC<QRFDashboardProps> = ({ onOpenIncident }) => {
     { title: 'Broadcasts', subtitle: 'Alerts Feed', Icon: Bell, color: '#F59E0B', page: 'notifications' },
     { title: 'Config', subtitle: 'App settings', Icon: SettingsIcon, color: '#6B7280', page: 'settings' },
     { title: 'My Team', subtitle: 'Lead duties', Icon: Star, color: '#F59E0B', page: 'my-leadership', tour: 'team.my_team' },
-    { title: 'Central Map', subtitle: 'Live operations map', Icon: MapIcon, color: '#8B5CF6', page: 'central-map' },
-    { title: 'Incident History', subtitle: 'Past Incidents', Icon: History, color: '#EF4444', page: 'assigned-incidents' },
+    { title: 'Central Map', subtitle: 'Live operations map', Icon: MapIcon, color: '#8B5CF6', page: 'central-map', tour: 'qrf.map_tile' },
+    { title: 'Incident History', subtitle: 'Past Incidents', Icon: History, color: '#EF4444', page: 'assigned-incidents', tour: 'qrf.history_tile' },
   ];
 
   // Mirrors frontend/src/features/qrf/screens/DashboardScreen.tsx (phone).

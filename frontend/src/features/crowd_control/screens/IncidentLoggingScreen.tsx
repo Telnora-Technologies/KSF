@@ -31,6 +31,7 @@ import {
 import { reportAlreadyExplained } from '../../../utils/operationChoice';
 import { saveFailureText } from '../../../utils/reportFlow';
 import { useAppTheme, AppTheme } from '../../../theme/useAppTheme';
+import { TourTarget } from '../../tutor/TourTarget';
 
 
 // --- Reusable Components for this Screen ---
@@ -555,6 +556,7 @@ const IncidentLoggingScreen = () => {
 
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Quick Incident Report</Text>
+                    <TourTarget id="cc.quick_report">
                     <View style={styles.card}>
                         <Text style={styles.label}>Incident Type</Text>
                         <TouchableOpacity
@@ -656,6 +658,7 @@ const IncidentLoggingScreen = () => {
                             )}
                         </TouchableOpacity>
                     </View>
+                    </TourTarget>
                 </View>
 
                 <View style={styles.section}>

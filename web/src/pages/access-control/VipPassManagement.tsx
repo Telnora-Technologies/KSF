@@ -352,6 +352,7 @@ const VipPassManagement: React.FC<{ readOnly?: boolean }> = ({ readOnly = false 
           <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" />
           <input
             type="text"
+            data-tour="ac.vip_search"
             placeholder="Search name, title, contact..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -379,8 +380,8 @@ const VipPassManagement: React.FC<{ readOnly?: boolean }> = ({ readOnly = false 
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
               {filteredMembers.length > 0 ? (
-                filteredMembers.map((member) => (
-                  <tr key={member.id} className="hover:bg-gray-50 transition-colors">
+                filteredMembers.map((member, mi) => (
+                  <tr key={member.id} data-tour={mi === 0 ? 'ac.vip_card' : undefined} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <img

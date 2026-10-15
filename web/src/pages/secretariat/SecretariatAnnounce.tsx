@@ -87,11 +87,13 @@ const SecretariatAnnounce: React.FC = () => {
     <Page title="Announce to everyone" subtitle="A message that appears in everyone's messages">
       <Card>
         <Muted>An announcement appears in everyone's messages. If you want a read list you can chase, send a Notice instead.</Muted>
+        <div data-tour="sec.announce_form" className="space-y-3">
         <Field label="Title"><input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} placeholder="e.g. Sunday service starts at 8am" /></Field>
         <Field label="The message"><textarea value={text} onChange={(e) => setText(e.target.value)} rows={6} className={textareaCls} /></Field>
+        </div>
         {error && <ErrorBox>{error}</ErrorBox>}
         {msg && <Good>{msg}</Good>}
-        <Btn kind="green" busy={busy} onClick={send}>Send to everyone</Btn>
+        <Btn data-tour="sec.announce_send" kind="green" busy={busy} onClick={send}>Send to everyone</Btn>
       </Card>
 
       <div className="text-lg font-extrabold text-gray-900">Sent by you</div>
@@ -99,7 +101,7 @@ const SecretariatAnnounce: React.FC = () => {
       {loadError && <ErrorBox onRetry={reload}>{loadError}</ErrorBox>}
       {data && data.length === 0 && <Empty>You have not sent an announcement yet.</Empty>}
       {data && data.slice(0, 30).map((b) => (
-        <button key={b.id} onClick={() => setOpen(b)} className="w-full text-left bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition min-h-[64px] space-y-1">
+        <button key={b.id} data-tour={data[0]?.id === b.id ? 'sec.announce_sent' : undefined} onClick={() => setOpen(b)} className="w-full text-left bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition min-h-[64px] space-y-1">
           <div className="font-extrabold text-gray-900">{b.title}</div>
           <div className="text-sm text-gray-800 line-clamp-2">{b.message}</div>
           <div className="text-xs text-gray-600">{watWhen(b.created_at)} · click to see who has read it</div>

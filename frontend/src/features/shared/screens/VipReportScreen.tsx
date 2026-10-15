@@ -8,6 +8,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { AppHeader } from '../components/AppHeader';
 import { StatusBadge } from '../components/StatusBadge';
+import { TourTarget } from '../../tutor/TourTarget';
 
 // Admin + M&E only (see rolePermissions.ts 'vipReport'). Answers the
 // question neither role had a way to answer before: how often has this VIP
@@ -40,7 +41,7 @@ const VipReportScreen = () => {
     <ScreenContainer edges={['top']}>
       <AppHeader title="VIP Report" subtitle="Visit frequency & attendance" icon="bar-chart" userAvatar={user?.avatar} showBackButton />
 
-      <View style={styles.statsRow}>
+      <TourTarget id="me.vip_stats"><View style={styles.statsRow}>
         <View style={styles.statCard}>
           <Text style={styles.statValue}>{totals.totalVips}</Text>
           <Text style={styles.statLabel}>VIPs</Text>
@@ -53,9 +54,9 @@ const VipReportScreen = () => {
           <Text style={styles.statValue}>{totals.totalVisits}</Text>
           <Text style={styles.statLabel}>Total Visits</Text>
         </View>
-      </View>
+      </View></TourTarget>
 
-      <View style={styles.searchBar}>
+      <TourTarget id="me.vip_search"><View style={styles.searchBar}>
         <Ionicons name="search" size={18} color={theme.colors.textSecondary} />
         <TextInput
           style={styles.searchInput}
@@ -67,7 +68,7 @@ const VipReportScreen = () => {
         <TouchableOpacity onPress={() => refetch()} accessibilityLabel="Refresh report" accessibilityRole="button" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
           <Ionicons name="refresh" size={20} color={theme.colors.primary} />
         </TouchableOpacity>
-      </View>
+      </View></TourTarget>
 
       {isLoading ? (
         <ActivityIndicator style={{ marginTop: 40 }} color={theme.colors.primary} />

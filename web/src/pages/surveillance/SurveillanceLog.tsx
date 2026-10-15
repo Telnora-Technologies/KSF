@@ -36,10 +36,12 @@ const SurveillanceLog: React.FC = () => {
     <div className="p-6 space-y-6 max-w-3xl">
       <PageHeader title="Surveillance Log" subtitle="Eyes on the Field" Icon={Eye} />
 
+      <div data-tour="surv.stats">
       <StatRow>
         <StatBox value={incidents.length} label="My Reports" color={STAT.info} />
         <StatBox value={critical} label="Critical" color={STAT.error} />
       </StatRow>
+      </div>
 
       <AttendanceCard />
 
@@ -47,9 +49,9 @@ const SurveillanceLog: React.FC = () => {
 
       <Section title="Report & Escalate">
         <TileGrid items={[
-          { Icon: PlusCircle, color: COLORS.info, title: 'Report', subtitle: 'Log Incident', tour: 'incident.report_button', onClick: go('tag-incident') },
+          { Icon: PlusCircle, color: COLORS.info, title: 'Report', subtitle: 'Log Incident', tour: 'surv.report_tile', onClick: go('tag-incident') },
           { Icon: AlertCircle, color: COLORS.error, title: 'Alert QRF', subtitle: 'Escalate Now', onClick: go('emergency-push') },
-          { Icon: Clock, color: COLORS.violet, title: 'My Reports', subtitle: 'Track Status', onClick: go('incident-history') },
+          { Icon: Clock, color: COLORS.violet, title: 'My Reports', subtitle: 'Track Status', tour: 'surv.my_reports_tile', onClick: go('incident-history') },
           { Icon: Bell, color: COLORS.warning, title: 'Broadcasts', subtitle: 'Updates', onClick: go('notifications') },
           { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', tour: 'team.my_team', onClick: go('my-leadership') },
         ]} />
@@ -57,6 +59,7 @@ const SurveillanceLog: React.FC = () => {
 
       <RoleEscalationQueue role="surveillance" />
 
+      <div data-tour="surv.recent">
       <Section title="Recent Observations">
         {loading ? (
           <div className="flex justify-center py-3"><Loader2 className="w-5 h-5 animate-spin text-indigo-600" /></div>
@@ -72,6 +75,7 @@ const SurveillanceLog: React.FC = () => {
           <p className="text-center text-gray-500 p-5">No recent observations logged</p>
         )}
       </Section>
+      </div>
 
       <button onClick={go('incident-history')} aria-label="View report history"
         className="w-full py-[18px] rounded-xl bg-gray-100 border border-gray-200 text-indigo-600 font-extrabold text-sm tracking-wide hover:bg-gray-200">

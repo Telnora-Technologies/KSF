@@ -26,6 +26,7 @@ import {
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
+import { TourTarget } from '../../tutor/TourTarget';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { ActionRow } from '../../shared/components/ActionRow';
 import { StatCard } from '../../shared/components/StatCard';
@@ -141,6 +142,7 @@ const GideonCommandScreen = () => {
 
       <DashboardSection title="Quick Actions">
         <ActionRow
+          tourId="gideon.report_row"
           icon="document-attach"
           iconColor={theme.colors.info}
           title="Send Operation Report"
@@ -174,6 +176,7 @@ const GideonCommandScreen = () => {
           href="/(app)/centralMap"
         />
         <ActionRow
+          tourId="gideon.incidents_row"
           icon="document-text"
           iconColor={theme.colors.error}
           title="Reports"
@@ -181,6 +184,7 @@ const GideonCommandScreen = () => {
           href="/(app)/reports"
         />
         <ActionRow
+          tourId="gideon.escalations_row"
           icon="git-branch"
           iconColor={theme.colors.warning}
           title="Escalations"
@@ -278,6 +282,7 @@ const GideonCommandScreen = () => {
         }
       </DashboardSection>
 
+      <TourTarget id="gideon.team_list">
       <DashboardSection title="Team Coordination">
         {(isLoadingUsers || isLoadingAllUsers) ? <ActivityIndicator color={theme.colors.primary} /> :
          teamMembers.slice(0, 5).map((member, index) => (
@@ -303,6 +308,7 @@ const GideonCommandScreen = () => {
          ))
         }
         {teamMembers.length > 5 && (
+            <TourTarget id="gideon.see_all_button">
             <TouchableOpacity
               style={styles.seeAllButton}
               onPress={openAllMembers}
@@ -311,8 +317,10 @@ const GideonCommandScreen = () => {
             >
                 <Text style={styles.seeAllText}>See All {teamMembers.length} Members</Text>
             </TouchableOpacity>
+            </TourTarget>
         )}
       </DashboardSection>
+      </TourTarget>
 
     </ScreenContainer>
   );

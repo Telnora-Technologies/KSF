@@ -26,6 +26,7 @@ import { StatusBadge } from '../../shared/components/StatusBadge';
 import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
 import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton';
 import { AttendanceCard } from '../../shared/components/AttendanceCard';
+import { TourTarget } from '../../tutor/TourTarget';
 
 const TrafficControlScreen = () => {
     const theme = useAppTheme();
@@ -50,11 +51,13 @@ const TrafficControlScreen = () => {
         <ScreenContainer edges={['top']}>
             <AppHeader title="Traffic Unit" subtitle="Flow & Parking" icon="car" notificationCount={broadcastCount} userAvatar={user?.avatar} />
 
+            <TourTarget id="traffic.stats">
             <View style={styles.statsContainer}>
                 <StatCard count={totalOccupied} label="Vehicles In" color={theme.colors.info} />
                 <StatCard count={Math.max(0, totalCapacity - totalOccupied)} label="Slots Left" color={theme.colors.success} />
                 <StatCard count={activeAlerts} label="Alerts" color={theme.colors.error} />
             </View>
+            </TourTarget>
 
             <AttendanceCard />
 
@@ -73,7 +76,7 @@ const TrafficControlScreen = () => {
             <DashboardSection title="Operations">
                 <ActionGrid items={[
                     // '#9333EA' has no matching theme token — deliberately not themed
-                    { icon: "car-sport", iconColor: "#9333EA", title: "VIP Vehicles", subtitle: "Entry & Exit", href: "/(app)/vipVehicles" },
+                    { icon: "car-sport", iconColor: "#9333EA", title: "VIP Vehicles", subtitle: "Entry & Exit", href: "/(app)/vipVehicles", tourId: "traffic.vip_tile" },
                     { icon: "map", iconColor: theme.colors.success, title: "Live Map", subtitle: "Parking Zones", href: "/(app)/map" },
                     { icon: "warning", iconColor: theme.colors.error, title: "Incidents", subtitle: "Report Traffic", href: "/(app)/reports" },
                     { icon: "list", iconColor: theme.colors.warning, title: "History", subtitle: "Traffic Logs", href: "/(app)/incidentHistory" },
@@ -83,13 +86,14 @@ const TrafficControlScreen = () => {
                     { icon: "car", iconColor: "#0EA5E9", title: "Vehicles", subtitle: "Access & entry logs", href: "/(app)/vehicles" },
                     ...(isTrafficTeamLead ? [
                         { icon: "add-circle" as const, iconColor: theme.colors.primary, title: "Create Zone", subtitle: "New parking zone", href: "/(app)/trafficCreateZone" },
-                        { icon: "people" as const, iconColor: theme.colors.primary, title: "Assign Team", subtitle: "Officers to zones", href: "/(app)/trafficAssignZoneOfficers" },
+                        { icon: "people" as const, iconColor: theme.colors.primary, title: "Assign Team", subtitle: "Officers to zones", href: "/(app)/trafficAssignZoneOfficers", tourId: "traffic.assign_tile" },
                     ] : []),
                 ]} />
             </DashboardSection>
 
             <RoleEscalationQueueSection role="traffic" />
 
+            <TourTarget id="traffic.parking_list">
             <DashboardSection title="Parking Zones">
                 {parkingZonesData?.map((z, i) => (
                     <View key={i} style={styles.zoneRow}>
@@ -101,6 +105,7 @@ const TrafficControlScreen = () => {
                     </View>
                 ))}
             </DashboardSection>
+            </TourTarget>
 
         </ScreenContainer>
     );

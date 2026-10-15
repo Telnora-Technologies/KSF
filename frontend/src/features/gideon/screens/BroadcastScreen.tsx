@@ -224,6 +224,7 @@ const GideonBroadcastScreen = () => {
     <ScreenContainer edges={['top']}>
       <AppHeader title="Command Broadcast" subtitle="Your operation's team" icon="megaphone" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
+      <TourTarget id="gideon.broadcast_targets">
       <DashboardSection title="Target Recipients">
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.recipientScroll} keyboardShouldPersistTaps="handled">
             {([
@@ -259,6 +260,7 @@ const GideonBroadcastScreen = () => {
           </ScrollView>
         )}
       </DashboardSection>
+      </TourTarget>
 
       <DashboardSection title="Broadcast Type">
         <View style={styles.methodToggle}>
@@ -322,11 +324,13 @@ const GideonBroadcastScreen = () => {
         </TourTarget>
       </View>
 
+      <TourTarget id="gideon.broadcast_history">
       <DashboardSection title="Recent History">
         {broadcasts?.slice(0, 5).map((b: any) => (
             <BroadcastHistoryItem key={b.id} broadcast={b} />
         ))}
       </DashboardSection>
+      </TourTarget>
 
     </ScreenContainer>
   );

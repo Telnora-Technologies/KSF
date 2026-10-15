@@ -33,6 +33,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { TourTarget } from '../../tutor/TourTarget';
 
 const statusMeta: Record<VipVehicle['status'], { label: string; type: 'error' | 'success' | 'warning' | 'neutral' }> = {
   active: { label: 'Active', type: 'success' },
@@ -231,6 +232,7 @@ const VehicleAccessScreen = () => {
       />
 
       <DashboardSection title="New Entry Log">
+        <TourTarget id="ac.entry_form">
         <View style={styles.formCard}>
           <View style={styles.inputGroup}>
             <Text style={styles.label}>License Plate *</Text>
@@ -301,6 +303,7 @@ const VehicleAccessScreen = () => {
             />
           </View>
 
+          <TourTarget id="ac.log_entry_button">
           <TouchableOpacity
             style={[styles.submitButton, isRegistering && styles.disabledButton]}
             onPress={handleRegisterVehicle}
@@ -317,9 +320,12 @@ const VehicleAccessScreen = () => {
               </>
             )}
           </TouchableOpacity>
+          </TourTarget>
         </View>
+        </TourTarget>
       </DashboardSection>
 
+      <TourTarget id="ac.recent_activity">
       <DashboardSection title="Recent Activity">
         {isLoadingVehicles ? (
           <ActivityIndicator style={{ padding: 20 }} />
@@ -377,8 +383,10 @@ const VehicleAccessScreen = () => {
           <Text style={styles.emptyText}>No recent entries</Text>
         )}
       </DashboardSection>
+      </TourTarget>
 
       <View style={{ paddingHorizontal: 20, paddingBottom: 20 }}>
+          <TourTarget id="ac.qrf_request">
           <TouchableOpacity
             style={styles.alertButton}
             onPress={handleAlertSecurity}
@@ -388,6 +396,7 @@ const VehicleAccessScreen = () => {
             <Ionicons name="warning" size={24} color={theme.colors.white} />
             <Text style={styles.alertText}>URGENT QRF REQUEST</Text>
           </TouchableOpacity>
+          </TourTarget>
       </View>
 
       <ActivityHistoryModal vehicle={activityVehicle} onClose={() => setActivityVehicle(null)} styles={styles} theme={theme} />

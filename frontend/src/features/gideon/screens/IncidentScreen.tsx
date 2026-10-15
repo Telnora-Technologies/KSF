@@ -20,6 +20,7 @@ import {
 // Shared Components
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
+import { TourTarget } from '../../tutor/TourTarget';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
 import { StatusBadge } from '../../shared/components/StatusBadge';
@@ -48,6 +49,7 @@ const GideonIncidentScreen = () => {
         <ScreenContainer edges={['top']}>
             <AppHeader title="Incident Oversight" subtitle="Force Crisis Review" icon="warning" showBackButton userAvatar={user?.avatar} notificationCount={broadcasts?.length} />
 
+            <TourTarget id="gideon.priority_filters">
             <View style={styles.filterBar}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
                     {['All', 'Critical', 'Medium', 'Low'].map(p => (
@@ -64,6 +66,7 @@ const GideonIncidentScreen = () => {
                     ))}
                 </ScrollView>
             </View>
+            </TourTarget>
 
             <View style={styles.statsContainer}>
                 <StatCard count={activeCount} label="Active" color={theme.colors.error} />

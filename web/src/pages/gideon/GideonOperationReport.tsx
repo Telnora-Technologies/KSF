@@ -193,7 +193,7 @@ const GideonOperationReport: React.FC = () => {
             className="w-full min-h-[140px] bg-white rounded-xl border border-gray-200 p-3.5 text-[15px] text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
           />
 
-          <button onClick={handleSendReport} disabled={sendingReport} aria-label="Send report to Admin"
+          <button onClick={handleSendReport} disabled={sendingReport} aria-label="Send report to Admin" data-tour="gideon.report_send"
             className="w-full mt-3 flex items-center justify-center gap-2 py-4 rounded-xl text-white font-bold disabled:opacity-60" style={{ backgroundColor: PRIMARY }}>
             {sendingReport ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Send className="w-5 h-5" /> Send Report to Admin</>}
           </button>

@@ -344,6 +344,7 @@ const VehicleAccessManagement: React.FC = () => {
 
       <button
         onClick={handleAlertSecurity}
+        data-tour="ac.qrf_request"
         disabled={alertingSecurity}
         className="w-full flex items-center justify-center gap-3 bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-extrabold tracking-wide py-4 rounded-xl shadow-lg"
       >

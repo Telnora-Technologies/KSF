@@ -208,7 +208,7 @@ const TagIncident: React.FC = () => {
           />
         </div>
 
-        <div>
+        <div data-tour="surv.escalation">
           <label className="block text-sm font-medium text-gray-700 mb-2">Escalation Level</label>
           <div className="space-y-2">
             {escalationLevels.map(level => (
@@ -247,7 +247,7 @@ const TagIncident: React.FC = () => {
           </div>
         )}
 
-        <Button type="submit" disabled={submitting} className="w-full bg-red-600 hover:bg-red-700 text-white">
+        <Button type="submit" disabled={submitting} data-tour="incident.report_button" className="w-full bg-red-600 hover:bg-red-700 text-white">
           {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <AlertCircle className="w-4 h-4 mr-2" />}
           Submit Report
         </Button>

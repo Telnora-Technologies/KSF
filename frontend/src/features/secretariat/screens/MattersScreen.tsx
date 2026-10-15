@@ -8,6 +8,10 @@ import {
 import type { SecTimelineItem } from '../../../types'
 import { Banner, Btn, Chips, Empty, Field, Loading, ReasonSheet, SecPage, Sheet, useSecRole, useSecStyles } from '../components/ui'
 import { errText, fmtDay, fmtWhen } from '../utils'
+import { TourTarget } from '../../tutor/TourTarget'
+
+// Wraps a child in a tutor marker only when an id is given (used for "the first one on the list").
+const MaybeTour = ({ id, children }: { id?: string; children: React.ReactElement }) => (id ? <TourTarget id={id}>{children}</TourTarget> : children)
 
 // Matters: everything about one subject in one place. The list shows every matter (open first); tapping one shows
 // its timeline: meetings, decisions, actions, letters and register entries in time order. A record can be added
@@ -146,7 +150,7 @@ const Detail: React.FC<{ id: number; startAdding: boolean; onBack: () => void }>
           {canWork && isOpen ? (
             <View style={s.row}>
               <Btn label="Add to this matter" tone="primary" flex onPress={() => setAdding(true)} />
-              <Btn label="Close this matter" tone="plain" flex onPress={() => setAsking(true)} />
+              <TourTarget id="sec.matter_close" style={{ flex: 1 }}><Btn label="Close this matter" tone="plain" flex onPress={() => setAsking(true)} /></TourTarget>
             </View>
           ) : null}
 
@@ -157,10 +161,10 @@ const Detail: React.FC<{ id: number; startAdding: boolean; onBack: () => void }>
               <Text style={s.title}>{it.title}</Text>
               {it.detail ? <Text style={s.line}>{STATUS_WORD[it.detail] ?? it.detail}</Text> : null}
               {it.kind === 'action' && it.id && waiting[it.id] ? (
-                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, backgroundColor: '#FFFBEB', borderColor: '#FDE68A', borderWidth: 1, borderRadius: 10, padding: 8 }}>
+                <TourTarget id="sec.matter_waiting"><View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6, backgroundColor: '#FFFBEB', borderColor: '#FDE68A', borderWidth: 1, borderRadius: 10, padding: 8 }}>
                   <Ionicons name="hourglass-outline" size={16} color="#92400E" style={{ marginTop: 1 }} />
                   <Text style={{ flex: 1, fontSize: 13, fontWeight: '800', color: '#92400E' }}>Waiting for: {waiting[it.id]}</Text>
-                </View>
+                </View></TourTarget>
               ) : null}
             </View>
           ))}
@@ -214,19 +218,21 @@ const MattersScreen = () => {
   return (
     <SecPage title="Matters" subtitle="Everything about one subject" icon="albums" refreshing={isFetching && !isLoading} onRefresh={refetch}>
       <Banner text={msg} onClose={() => setMsg(null)} />
-      {canWork ? <Btn label="Open a new matter" tone="success" onPress={() => setCreating(true)} /> : null}
+      {canWork ? <TourTarget id="sec.matter_open_button"><Btn label="Open a new matter" tone="success" onPress={() => setCreating(true)} /></TourTarget> : null}
       <Field value={q} onChangeText={setQ} placeholder="Search the matters" autoCapitalize="none" />
       {isLoading ? <Loading /> : error ? <Empty text="The matters could not be loaded. Pull down to try again." /> : data.length === 0 ? (
         <Empty text='No matters yet. Open one for a subject you want to follow, for example "Lekki gate arrangements".' />
       ) : shown.length === 0 ? <Empty text="No matter matches those words." /> : shown.map((x) => {
         const c = counts[x.id]
         return (
-          <TouchableOpacity key={x.id} style={[s.card, { minHeight: 64 }]} onPress={() => setOpenId({ id: x.id, add: false })} accessibilityRole="button" accessibilityLabel={`Open the matter ${x.title}`}>
+          <MaybeTour key={x.id} id={shown[0]?.id === x.id ? 'sec.matter_row' : undefined}>
+          <TouchableOpacity style={[s.card, { minHeight: 64 }]} onPress={() => setOpenId({ id: x.id, add: false })} accessibilityRole="button" accessibilityLabel={`Open the matter ${x.title}`}>
             <Text style={[s.meta, { fontWeight: '800', color: x.status === 'open' ? theme.colors.success : theme.colors.textSecondary }]}>{x.status === 'open' ? 'OPEN' : 'CLOSED'}</Text>
             <Text style={s.title}>{x.title}</Text>
             <Text style={s.line}>{c ? `${c.meetings} meeting(s)  ·  ${c.actions} action(s)  ·  ${c.letters} letter(s)` : 'Counting what is on it...'}</Text>
             <Text style={s.meta}>Last activity {fmtWhen(x.updated_at)}</Text>
           </TouchableOpacity>
+          </MaybeTour>
         )
       })}
       {creating ? <OpenSheet onClose={() => setCreating(false)} onOpened={(id, addNow) => { setCreating(false); setMsg('The matter is open. Records with the same words join it by themselves.'); setOpenId({ id, add: addNow }) }} /> : null}

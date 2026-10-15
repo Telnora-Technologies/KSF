@@ -100,9 +100,15 @@ func TestEveryLessonIsReachableByARole(t *testing.T) {
 		people = append(people, u)
 	}
 	people = append(people, mkUser(t, db, "Grace", userModel.ROLE_INVENTORY), mkUser(t, db, "Sade", userModel.ROLE_SECRETARIAT), mkUser(t, db, "Fola", userModel.ROLE_FINANCE))
+	people = append(people, mkUser(t, db, "Tess", userModel.ROLE_TRANSPORT_LEAD), mkUser(t, db, "Dara", userModel.ROLE_TRANSPORT_DISPATCHER),
+		mkUser(t, db, "Cora", userModel.ROLE_TRANSPORT_COORDINATOR), mkUser(t, db, "Cody", userModel.ROLE_TRANSPORT_CONDUCTOR))
 	lead := mkUser(t, db, "Leo", userModel.ROLE_ACCESS_CONTROL)
 	rosterOn(t, db, lead, op, userModel.ROLE_ACCESS_CONTROL, true)
 	people = append(people, lead)
+	// a Traffic team lead, for the lessons only a lead sees (traffic-lead-zones)
+	trafficLead := mkUser(t, db, "Tina", userModel.ROLE_TRAFFIC_UNIT)
+	rosterOn(t, db, trafficLead, op, userModel.ROLE_TRAFFIC_UNIT, true)
+	people = append(people, trafficLead)
 	gid := mkUser(t, db, "Gid", userModel.ROLE_GIDEON)
 	require.NoError(t, db.Model(&opModel.Operations{}).Where("id = ?", op.ID).Update("gideon_id", gid.ID).Error)
 	people = append(people, gid)

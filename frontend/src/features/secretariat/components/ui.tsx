@@ -7,6 +7,7 @@ import { useAppTheme } from '../../../theme/useAppTheme'
 import { useGetSecPeopleQuery } from '../../../state/features/apiSlice'
 import type { SecPerson } from '../../../types'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { TutorModalHost } from '../../tutor/TutorModalHost'
 import { AppHeader } from '../../shared/components/AppHeader'
 
 // The small building blocks every Secretariat screen shares, so each screen file stays about its own job.
@@ -140,6 +141,7 @@ export const Sheet: React.FC<{ title: string; onClose: () => void; children: Rea
   const { theme, s } = useSecStyles()
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <TutorModalHost>
       <View style={s.overlay}>
         <View style={s.sheet}>
           <View style={s.sheetHead}>
@@ -149,6 +151,7 @@ export const Sheet: React.FC<{ title: string; onClose: () => void; children: Rea
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10, paddingBottom: 12 }}>{children}</ScrollView>
         </View>
       </View>
+      </TutorModalHost>
     </Modal>
   )
 }

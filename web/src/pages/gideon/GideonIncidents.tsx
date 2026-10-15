@@ -297,7 +297,7 @@ const GideonIncidents: React.FC = () => {
 
       {error && <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-4">{error}</div>}
 
-      <div className="flex gap-2.5 overflow-x-auto pb-1">
+      <div data-tour="gideon.priority_filters" className="flex gap-2.5 overflow-x-auto pb-1">
         {(['All', 'Critical', 'Medium', 'Low'] as const).map((p) => (
           <button key={p} onClick={() => setPriority(p)} aria-label={`Filter by ${p}`}
             className={`flex-shrink-0 px-4 py-2 rounded-full border text-[11px] font-extrabold ${priority === p ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-500 border-gray-200'}`}>

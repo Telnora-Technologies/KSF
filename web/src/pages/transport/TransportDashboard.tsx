@@ -431,7 +431,7 @@ const TransportDashboard: React.FC = () => {
         </div>
       </div>
 
-      <EmergencyAlertButton basePath="/transport" />
+      <div data-tour="trn.emergency_button"><EmergencyAlertButton basePath="/transport" /></div>
 
       <div className="max-w-3xl"><ForYouCard /></div>
 
@@ -440,13 +440,13 @@ const TransportDashboard: React.FC = () => {
         <h2 className="text-xl font-extrabold text-gray-900">{isLead ? 'Quick Actions' : 'Quick Links'}</h2>
         <div className="max-w-3xl">
           <TileGrid items={isLead ? [
-            { Icon: PlusCircle, color: COLORS.info, title: 'Add Program', subtitle: 'Create a new transport program', onClick: () => navigate('/transport?page=programs') },
-            { Icon: GitBranch, color: COLORS.info, title: 'Add Route', subtitle: 'Create a new route for a program', onClick: () => navigate('/transport?page=routes') },
+            { Icon: PlusCircle, color: COLORS.info, title: 'Add Program', subtitle: 'Create a new transport program', tour: 'trn.add_program_tile', onClick: () => navigate('/transport?page=programs') },
+            { Icon: GitBranch, color: COLORS.info, title: 'Add Route', subtitle: 'Create a new route for a program', tour: 'trn.add_route_tile', onClick: () => navigate('/transport?page=routes') },
             { Icon: Star, color: COLORS.info, title: 'My Team', subtitle: 'Lead duties for this operation', tour: 'team.my_team', onClick: () => navigate('/transport?page=myteam') },
             { Icon: MapIcon, color: COLORS.info, title: 'Central Map', subtitle: 'Live operations map', onClick: () => navigate('/transport?page=central-map') },
-            { Icon: ListIcon, color: COLORS.info, title: 'Operations Log', subtitle: 'Activity log', onClick: () => navigate('/transport?page=operations') },
+            { Icon: ListIcon, color: COLORS.info, title: 'Operations Log', subtitle: 'Activity log', tour: 'trn.ops_log_tile', onClick: () => navigate('/transport?page=operations') },
           ] : [
-            { Icon: ListIcon, color: COLORS.info, title: 'Operations Log', subtitle: 'Activity log', onClick: () => navigate('/transport?page=operations') },
+            { Icon: ListIcon, color: COLORS.info, title: 'Operations Log', subtitle: 'Activity log', tour: 'trn.ops_log_tile', onClick: () => navigate('/transport?page=operations') },
           ]} />
         </div>
       </div>
@@ -485,7 +485,7 @@ const TransportDashboard: React.FC = () => {
           Split Route / Add Vehicle / Message Dispatcher resolution actions
           the phone's "Command Resolutions Required" section offers. */}
       {isLead && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div data-tour="trn.resolutions" className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
           <h3 className="text-lg font-semibold text-gray-800 mb-4">
             Command Resolutions Required ({flaggedRoutes.length})
           </h3>
@@ -540,7 +540,7 @@ const TransportDashboard: React.FC = () => {
           routes + active alerts + unread route messages), same ranking as
           DispatcherDashboardScreen.tsx's queueItems. */}
       {!isLead && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div data-tour="trn.action_queue" className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-gray-800">Action Queue ({queueItems.length})</h3>
           </div>
@@ -600,7 +600,7 @@ const TransportDashboard: React.FC = () => {
       )}
 
       {/* Pending Vehicle Requests */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+      <div data-tour="trn.vehicle_requests" className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
         <h3 className="text-lg font-semibold text-gray-800 mb-4">Pending Vehicle Requests ({pendingRequests.length})</h3>
         {pendingRequests.length === 0 ? (
           <p className="text-gray-500 text-center py-8">No pending vehicle requests</p>
@@ -621,6 +621,7 @@ const TransportDashboard: React.FC = () => {
                 </div>
                 <button
                   onClick={() => handleFulfillRequest(request)}
+                  data-tour="trn.fulfill_button"
                   disabled={fulfillingId === request.id}
                   className="px-3 py-1 bg-primary-500 text-white rounded-lg text-sm hover:bg-primary-600 disabled:opacity-60"
                 >
@@ -635,7 +636,7 @@ const TransportDashboard: React.FC = () => {
       {/* Quick Actions & Status */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Active Programs - Lead gets the full resolution toolkit, Dispatcher the plain list */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div data-tour={isLead ? 'trn.programs_overview' : undefined} className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
           <h3 className="text-lg font-semibold text-gray-800 mb-4">
             {isLead ? 'Programs Overview' : 'Active Programs'}
           </h3>
@@ -713,7 +714,7 @@ const TransportDashboard: React.FC = () => {
         </div>
 
         {/* Recent Alerts */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div data-tour="trn.alerts_section" className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
           <h3 className="text-lg font-semibold text-gray-800 mb-4">
             Alerts - {criticalAlerts.length} Critical / {alerts.length - criticalAlerts.length} Pending
           </h3>
@@ -746,7 +747,7 @@ const TransportDashboard: React.FC = () => {
       {/* Dispatcher-only: live route monitor with per-route Chat/Monitor,
           mirroring DispatcherDashboardScreen.tsx's "Active Routes Monitor". */}
       {!isLead && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div data-tour="trn.active_routes" className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
           <h3 className="text-lg font-semibold text-gray-800 mb-4">Active Routes Monitor</h3>
           {routes.length === 0 ? (
             <p className="text-gray-500 text-center py-8">No active routes for the current program.</p>

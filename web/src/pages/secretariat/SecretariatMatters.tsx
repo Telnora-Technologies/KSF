@@ -166,7 +166,7 @@ const Detail: React.FC<{ id: number }> = ({ id }) => {
             {isOpen ? (
               <div className="flex flex-col sm:flex-row gap-2">
                 <Btn onClick={() => setAdding(true)} className="flex-1"><Link2 className="w-4 h-4" />Add to this matter</Btn>
-                <Btn kind="plain" onClick={() => setClosing(true)} className="flex-1">Close this matter</Btn>
+                <Btn data-tour="sec.matter_close" kind="plain" onClick={() => setClosing(true)} className="flex-1">Close this matter</Btn>
               </div>
             ) : <Muted>A closed matter stays in the record. Nothing is deleted.</Muted>}
           </Card>
@@ -185,7 +185,7 @@ const Detail: React.FC<{ id: number }> = ({ id }) => {
                   <div className="text-sm font-bold break-words">{it.title}</div>
                   {it.detail && <div className="text-xs text-gray-700">{STATUS_WORD[it.detail] ?? it.detail}</div>}
                   {dep?.blocked && (
-                    <div className="inline-flex items-start gap-1.5 text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-2 py-1.5">
+                    <div data-tour="sec.matter_waiting" className="inline-flex items-start gap-1.5 text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-2 py-1.5">
                       <Hourglass className="w-3.5 h-3.5 mt-0.5 shrink-0" /><span>Waiting for: {dep.text}</span>
                     </div>
                   )}
@@ -244,7 +244,7 @@ const SecretariatMatters: React.FC = () => {
 
   return (
     <Page title="Matters" subtitle="Everything about one subject, in one place"
-      right={<Btn onClick={() => setOpenNew(true)}><Plus className="w-4 h-4" />Open a new matter</Btn>}>
+      right={<Btn data-tour="sec.matter_open_button" onClick={() => setOpenNew(true)}><Plus className="w-4 h-4" />Open a new matter</Btn>}>
       <div className="relative">
         <Search className="w-4 h-4 text-gray-500 absolute left-3 top-1/2 -translate-y-1/2" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the matters" className={`${inputCls} pl-9`} />
@@ -256,7 +256,7 @@ const SecretariatMatters: React.FC = () => {
       {shown.map((x) => {
         const c = counts[x.id];
         return (
-          <button key={x.id} onClick={() => nav.go('matters', { id: x.id })} className="w-full text-left bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition min-h-[64px] space-y-1 text-gray-900">
+          <button key={x.id} data-tour={shown[0]?.id === x.id ? 'sec.matter_row' : undefined} onClick={() => nav.go('matters', { id: x.id })} className="w-full text-left bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition min-h-[64px] space-y-1 text-gray-900">
             <div className="flex items-center justify-between gap-2">
               <div className="font-extrabold text-gray-900 break-words min-w-0">{x.title}</div>
               <Badge tone={x.status === 'open' ? 'green' : 'gray'}>{x.status === 'open' ? 'Open' : 'Closed'}</Badge>

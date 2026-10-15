@@ -1,5 +1,7 @@
 # Secure check-in plan (draft for owner approval, 2026-10-11)
 
+> **Superseded 2026-10-15: check-in is location-only.** Owner decision: no fingerprint, no PIN prompt, no registered phone. Check-in and check-out only need the person to be inside the operation's venue circle (Part A below, plus the fake-location and weak-GPS refusals). Part B (registered phone, fingerprint/PIN) and the Admin "Reset phone" are removed: the server ignores `device_id` / `unlock_method` from older apps (1.0.6-1.0.10), never registers or compares phones, and `REQUIRE_SECURE_CHECKIN` is ignored. The `user_devices` table stays but is unused. The old reset routes answer 410. The "Confirm your equipment" fingerprint/PIN unlock is a different feature and is unchanged.
+
 Nothing here is built yet.
 
 ## The goal

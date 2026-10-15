@@ -1,7 +1,6 @@
 package usecase
 
 import (
-	"encoding/json"
 	"testing"
 	"time"
 
@@ -69,17 +68,20 @@ func f(v float64) *float64 { return &v }
 
 // about 0.001 degrees of latitude = 111 m
 func at(dLat float64) model.CheckRequest {
-	return model.CheckRequest{Latitude: venueLat + dLat, Longitude: venueLng, AccuracyM: f(10), DeviceId: "dev-a", UnlockMethod: "biometric"}
+	return model.CheckRequest{Latitude: venueLat + dLat, Longitude: venueLng, AccuracyM: f(10)}
 }
 
-func TestInsideVenueCheckInWorksAndRegistersPhone(t *testing.T) {
+func TestInsideVenueCheckInWorksAndRegistersNoPhone(t *testing.T) {
 	db, _, p := gWorld(t, "una")
-	v, err := CheckIn(p[0], at(0.0002)) // ~22 m
+	// An old app still sends device and unlock details: they are ignored, nothing is registered.
+	r := at(0.0002) // ~22 m
+	r.DeviceId, r.UnlockMethod = "dev-a", "biometric"
+	v, err := CheckIn(p[0], r)
 	require.NoError(t, err)
-	require.Equal(t, "biometric", v.UnlockMethod)
+	require.Equal(t, "", v.UnlockMethod)
 	var n int64
-	db.Model(&model.UserDevice{}).Where("user_id = ?", p[0].ID).Count(&n)
-	require.EqualValues(t, 1, n)
+	db.Model(&model.UserDevice{}).Count(&n)
+	require.EqualValues(t, 0, n)
 }
 
 func TestOutsideVenueIsRefusedAndLogged(t *testing.T) {
@@ -107,12 +109,11 @@ func TestAccuracyAllowanceIsCapped(t *testing.T) {
 	// ~178 m away with accuracy 90: allowance capped at 50, so 150 m limit -> refused.
 	r2 := at(0.0016)
 	r2.AccuracyM = f(90)
-	r2.DeviceId = "dev-b"
 	_, err = CheckIn(p[1], r2)
 	require.Error(t, err)
 }
 
-func TestWeakSignalFakeLocationAndNoUnlockAreRefused(t *testing.T) {
+func TestWeakSignalAndFakeLocationAreRefusedButNoUnlockIsNeeded(t *testing.T) {
 	_, _, p := gWorld(t, "una")
 	r := at(0)
 	r.AccuracyM = f(150)
@@ -124,28 +125,25 @@ func TestWeakSignalFakeLocationAndNoUnlockAreRefused(t *testing.T) {
 	_, err = CheckIn(p[0], r)
 	require.ErrorContains(t, err, "fake")
 
+	// "none" or any unlock value from an old app is ignored
 	r = at(0)
 	r.UnlockMethod = "none"
 	_, err = CheckIn(p[0], r)
-	require.ErrorContains(t, err, "confirm it is you")
+	require.NoError(t, err)
 }
 
-func TestAnotherPhoneIsRefusedUntilAdminResets(t *testing.T) {
-	db, admin, p := gWorld(t, "una")
-	_, err := CheckIn(p[0], at(0))
-	require.NoError(t, err)
-	_, err = CheckOut(p[0], func() model.CheckRequest { r := at(0); r.DeviceId = "someone-elses"; return r }())
-	require.ErrorContains(t, err, "not the phone you registered")
-
-	require.Error(t, ResetDevice(p[0], p[0].ID)) // not Admin
-	require.NoError(t, ResetDevice(admin, p[0].ID))
+func TestAnotherPhoneIsNeverRefused(t *testing.T) {
+	db, _, p := gWorld(t, "una")
 	r := at(0)
-	r.DeviceId = "new-phone"
+	r.DeviceId = "phone-1"
+	_, err := CheckIn(p[0], r)
+	require.NoError(t, err)
+	r.DeviceId = "someone-elses"
 	_, err = CheckOut(p[0], r)
 	require.NoError(t, err)
-	var d model.UserDevice
-	require.NoError(t, db.Where("user_id = ?", p[0].ID).First(&d).Error)
-	require.Equal(t, "new-phone", d.DeviceId)
+	var n int64
+	db.Model(&model.UserDevice{}).Count(&n)
+	require.EqualValues(t, 0, n)
 }
 
 func TestCheckOutAwayFromVenueIsRefused(t *testing.T) {
@@ -156,7 +154,7 @@ func TestCheckOutAwayFromVenueIsRefused(t *testing.T) {
 	require.ErrorContains(t, err, "check out")
 }
 
-func TestOlderPhonesSkipPhoneChecksButNotLocation(t *testing.T) {
+func TestEveryPhoneVersionIsOnlyHeldToLocation(t *testing.T) {
 	_, _, p := gWorld(t, "una", "uche")
 	old := model.CheckRequest{Latitude: venueLat + 0.0001, Longitude: venueLng}
 	_, err := CheckIn(p[0], old)
@@ -166,12 +164,10 @@ func TestOlderPhonesSkipPhoneChecksButNotLocation(t *testing.T) {
 	require.ErrorContains(t, err, "from the venue")
 }
 
-func TestRequireSecureSwitchRefusesPhonesWithoutDetails(t *testing.T) {
+func TestRequireSecureSwitchIsIgnored(t *testing.T) {
 	_, _, p := gWorld(t, "una")
 	t.Setenv("REQUIRE_SECURE_CHECKIN", "true")
 	_, err := CheckIn(p[0], model.CheckRequest{Latitude: venueLat, Longitude: venueLng})
-	require.ErrorContains(t, err, "update the KSF app")
-	_, err = CheckIn(p[0], at(0))
 	require.NoError(t, err)
 }
 
@@ -239,66 +235,10 @@ func TestFirstCheckInMayBeOnDayTwo(t *testing.T) {
 	require.ErrorContains(t, err, "already checked in for this operation")
 }
 
-func TestDeviceStatusIsAdminOnlyAndNeverLeaksTheDeviceId(t *testing.T) {
-	db, admin, p := gWorld(t, "mia")
-
-	_, err := GetDeviceStatus(p[0], p[0].ID)
-	require.True(t, IsNotAdmin(err), "a non-Admin must be refused")
-
-	st, err := GetDeviceStatus(admin, p[0].ID)
-	require.NoError(t, err)
-	require.False(t, st.Registered)
-	require.Nil(t, st.RegisteredAt)
-
-	_, err = CheckIn(p[0], at(0)) // registers "dev-a"
-	require.NoError(t, err)
-	st, err = GetDeviceStatus(admin, p[0].ID)
-	require.NoError(t, err)
-	require.True(t, st.Registered)
-	require.NotNil(t, st.RegisteredAt)
-	raw, _ := json.Marshal(st)
-	require.NotContains(t, string(raw), "dev-a")
-	require.NotContains(t, string(raw), "device")
-
-	_, err = GetDeviceStatus(admin, 99999)
-	require.True(t, IsNotFound(err))
-	require.NoError(t, db.Model(&userModel.Users{}).Where("id = ?", p[0].ID).Update("status", userModel.USER_STATUS_INACTIVE).Error)
-	_, err = GetDeviceStatus(admin, p[0].ID)
-	require.True(t, IsNotFound(err), "an inactive account is not found")
-}
-
-func TestResetDeviceSaysWhenThereWasNothingToReset(t *testing.T) {
-	db, admin, p := gWorld(t, "mia")
-	msg, err := ResetDeviceWithMessage(admin, p[0].ID)
-	require.NoError(t, err)
-	require.Equal(t, "mia has no registered phone, nothing to reset.", msg)
-	var audits int64
-	db.Model(&userModel.Audit{}).Where("details LIKE ?", "%reset the registered phone%").Count(&audits)
-
-	_, err = CheckIn(p[0], at(0))
-	require.NoError(t, err)
-	msg, err = ResetDeviceWithMessage(admin, p[0].ID)
-	require.NoError(t, err)
-	require.Contains(t, msg, "Phone reset")
-	st, _ := GetDeviceStatus(admin, p[0].ID)
-	require.False(t, st.Registered)
-	// the audit line is written in the background
-	require.Eventually(t, func() bool {
-		var after int64
-		db.Model(&userModel.Audit{}).Where("details LIKE ?", "%reset the registered phone%").Count(&after)
-		return after > audits
-	}, 2*time.Second, 20*time.Millisecond, "a real reset is written to the audit log")
-
-	_, err = ResetDeviceWithMessage(p[0], p[0].ID)
-	require.True(t, IsNotAdmin(err))
-}
-
-// The phone checks the distance before it asks for a fingerprint, and then sends the attempt with no unlock. The
-// server must log it as "outside the venue" (not as a missing unlock) and must not register the phone.
-func TestFarAttemptWithoutUnlockIsLoggedAsOutsideAndRegistersNothing(t *testing.T) {
+// The phone checks the distance before sending and still sends the attempt; the server logs it as "outside the venue".
+func TestFarAttemptIsLoggedAsOutsideAndRegistersNothing(t *testing.T) {
 	db, _, p := gWorld(t, "una")
 	req := at(0.003) // ~333 m
-	req.UnlockMethod = ""
 	_, err := CheckIn(p[0], req)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "from the venue")

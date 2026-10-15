@@ -111,11 +111,13 @@ const CrowdControlDashboard: React.FC = () => {
     <div className="p-6 space-y-6 max-w-3xl">
       <PageHeader title="Unit Command" subtitle="Crowd Control Operations" Icon={Users} />
 
+      <div data-tour="cc.stats">
       <StatRow>
         <StatBox value={ready} label="Ready" color={STAT.success} />
         <StatBox value={inField} label="In Field" color={STAT.error} />
         <StatBox value={crowdControlIncidents.length} label="Reports" color={STAT.info} />
       </StatRow>
+      </div>
 
       <AttendanceCard />
 
@@ -126,12 +128,12 @@ const CrowdControlDashboard: React.FC = () => {
       <Section title="Quick Actions">
         <TileGrid items={[
           { Icon: FileText, color: COLORS.info, title: 'Reports', subtitle: 'Incident filing', tour: 'incident.report_button', onClick: go('report-incident') },
-          { Icon: List, color: COLORS.violet, title: 'Incident Log', subtitle: 'Manage & resolve', onClick: go('incident-logging') },
-          { Icon: MapIcon, color: COLORS.warning, title: 'Live Map', subtitle: 'Unit locations', onClick: go('map') },
-          { Icon: Bell, color: COLORS.error, title: 'Alerts', subtitle: 'Unit wide', onClick: go('alerts') },
+          { Icon: List, color: COLORS.violet, title: 'Incident Log', subtitle: 'Manage & resolve', tour: 'cc.log_tile', onClick: go('incident-logging') },
+          { Icon: MapIcon, color: COLORS.warning, title: 'Live Map', subtitle: 'Unit locations', tour: 'cc.map_tile', onClick: go('map') },
+          { Icon: Bell, color: COLORS.error, title: 'Alerts', subtitle: 'Unit wide', tour: 'cc.alerts_tile', onClick: go('alerts') },
           { Icon: Star, color: COLORS.warning, title: 'My Team', subtitle: 'Lead duties', tour: 'team.my_team', onClick: go('my-leadership') },
           { Icon: AlertTriangle, color: COLORS.error, title: 'Emergency Push', subtitle: 'Instant emergency alert', onClick: go('emergency-push') },
-          { Icon: MessageCircle, color: COLORS.success, title: 'Broadcast', subtitle: 'Force alert', onClick: go('emergency-alert') },
+          { Icon: MessageCircle, color: COLORS.success, title: 'Broadcast', subtitle: 'Force alert', tour: 'cc.force_alert_tile', onClick: go('emergency-alert') },
         ]} />
       </Section>
 
@@ -147,6 +149,7 @@ const CrowdControlDashboard: React.FC = () => {
 
       <RoleEscalationQueue role="crowd_control" />
 
+      <div data-tour="cc.personnel">
       <Section title="Personnel Status">
         {loading ? (
           <div className="flex justify-center py-4"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600" /></div>
@@ -160,8 +163,9 @@ const CrowdControlDashboard: React.FC = () => {
             <span className={`text-[11px] font-extrabold uppercase px-2.5 py-1 rounded-full ${statusTone(p.status)}`}>{p.status}</span>
           </div>
         ))}
-        <button onClick={go('team')} aria-label="See all personnel" className="w-full py-3 text-sm font-bold text-indigo-600">See All Personnel</button>
+        <button onClick={go('team')} aria-label="See all personnel" data-tour="cc.see_all_button" className="w-full py-3 text-sm font-bold text-indigo-600">See All Personnel</button>
       </Section>
+      </div>
 
       <Section title="Recent Activity Log">
         {loading ? (

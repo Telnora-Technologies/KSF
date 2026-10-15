@@ -22,6 +22,11 @@ import { User } from '../../../types';
 import { formatRoleName, getRoleIdsFromUserRoles, grantableRoleLabel, sortGrantableRoles } from '../../../utils/roleUtils';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
+import { TourTarget } from '../../tutor/TourTarget';
+import { TutorModalHost } from '../../tutor/TutorModalHost';
+
+// Wraps a child in a tutor marker only when an id is given (used for "the first one on the list").
+const MaybeTour = ({ id, children }: { id?: string; children: React.ReactElement }) => (id ? <TourTarget id={id}>{children}</TourTarget> : children);
 
 const RoleAssignment: React.FC = () => {
   const theme = useAppTheme();
@@ -106,6 +111,7 @@ const RoleAssignment: React.FC = () => {
   };
 
   const renderUser = ({ item }: { item: User }) => (
+    <MaybeTour id={users[0]?.id === item.id ? 'role.user_row' : undefined}>
     <TouchableOpacity
       style={styles.userItem}
       onPress={() => openModal(item)}
@@ -122,6 +128,7 @@ const RoleAssignment: React.FC = () => {
         ))}
       </View>
     </TouchableOpacity>
+    </MaybeTour>
   );
 
   const renderEmptyList = () => (
@@ -159,6 +166,7 @@ const RoleAssignment: React.FC = () => {
         }
       />
       <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={closeModal}>
+        <TutorModalHost>
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
             <Text style={styles.modalTitle}>
@@ -168,7 +176,7 @@ const RoleAssignment: React.FC = () => {
               Admin, Monitoring/M&E, Finance, Secretariat, Inventory and the four Transport roles are granted here. Every
               other role comes from an operation&apos;s roster instead.
             </Text>
-            <ScrollView
+            <TourTarget id="role.list"><ScrollView
               style={styles.modalScroll}
               persistentScrollbar
               showsVerticalScrollIndicator
@@ -202,11 +210,12 @@ const RoleAssignment: React.FC = () => {
                   </View>
                 </TouchableOpacity>
               ))}
-            </ScrollView>
+            </ScrollView></TourTarget>
             {assignableRoles.length > 4 && !rolesAtEnd ? (
               <Text style={styles.scrollHint} accessibilityLabel="Scroll down for more roles">▼  Scroll for more roles ({assignableRoles.length} in all)</Text>
             ) : null}
             <View style={styles.modalButtons}>
+              <TourTarget id="role.save" style={{ flex: 1 }}>
               <TouchableOpacity
                 style={[styles.button, styles.saveButton]}
                 onPress={performSave}
@@ -215,6 +224,7 @@ const RoleAssignment: React.FC = () => {
               >
                 <Text style={styles.buttonText}>Save</Text>
               </TouchableOpacity>
+              </TourTarget>
               <TouchableOpacity
                 style={[styles.button, styles.cancelButton]}
                 onPress={closeModal}
@@ -226,6 +236,7 @@ const RoleAssignment: React.FC = () => {
             </View>
           </View>
         </View>
+        </TutorModalHost>
       </Modal>
     </SafeAreaView>
   );

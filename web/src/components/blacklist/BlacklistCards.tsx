@@ -74,7 +74,7 @@ const BlacklistCards: React.FC<Props> = ({ entries, loading, error, onOpen, onEd
           </div>
         </div>
 
-        <div className="relative">
+        <div className="relative" data-tour="blacklist.search">
           <Search className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
           <input type="text" placeholder="Search individuals..." value={search} onChange={(e) => setSearch(e.target.value)}
             className="w-full h-12 pl-12 pr-10 bg-white border border-gray-200 rounded-xl text-[15px] text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -104,13 +104,13 @@ const BlacklistCards: React.FC<Props> = ({ entries, loading, error, onOpen, onEd
               {search ? 'Try a different search term' : (canManage ? 'Tap + to add someone to the blacklist' : 'Nobody has been added to the blacklist yet')}
             </p>
           </div>
-        ) : filtered.map((person) => {
+        ) : filtered.map((person, pi) => {
           const threat = THREAT[person.threat_level] || THREAT.Low;
           const displayName = person.name || person.other_user?.name || 'Unknown';
           const inactive = person.is_active === false;
           const photo = person.other_user?.photo;
           return (
-            <div key={person.id} onClick={() => onOpen(person)} role="button" aria-label={`View blacklist details for ${displayName}`}
+            <div key={person.id} data-tour={pi === 0 ? 'blacklist.entry' : undefined} onClick={() => onOpen(person)} role="button" aria-label={`View blacklist details for ${displayName}`}
               className="flex items-center bg-white border border-gray-200 rounded-2xl p-3.5 cursor-pointer hover:border-gray-300">
               {photo
                 ? <img src={photo} alt="" className="w-12 h-12 rounded-full object-cover mr-3" />

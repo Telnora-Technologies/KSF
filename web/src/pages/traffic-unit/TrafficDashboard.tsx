@@ -62,7 +62,7 @@ const TrafficDashboard: React.FC<TrafficDashboardProps> = ({ isLead }) => {
 
   const go = (page: string) => () => navigate(`/traffic-unit?page=${page}`);
   const tiles: TileItem[] = [
-    { title: 'VIP Vehicles', subtitle: 'Entry & Exit', Icon: Car, color: '#9333EA', onClick: go('vip-vehicles') },
+    { title: 'VIP Vehicles', subtitle: 'Entry & Exit', tour: 'traffic.vip_tile', Icon: Car, color: '#9333EA', onClick: go('vip-vehicles') },
     { title: 'Live Map', subtitle: 'Parking Zones', Icon: Map, color: COLORS.success, onClick: go('parking-zones') },
     { title: 'Incidents', subtitle: 'Report Traffic', tour: 'incident.report_button', Icon: AlertTriangle, color: COLORS.error, onClick: go('incident-report') },
     { title: 'History', subtitle: 'Traffic Logs', Icon: List, color: COLORS.warning, onClick: go('incident-history') },
@@ -70,7 +70,7 @@ const TrafficDashboard: React.FC<TrafficDashboardProps> = ({ isLead }) => {
     { title: 'Vehicles', subtitle: 'Access & entry logs', Icon: Car, color: '#0EA5E9', onClick: go('vehicles') },
     ...(isLead ? [
       { title: 'Create Zone', subtitle: 'New parking zone', Icon: PlusCircle, color: '#4F46E5', onClick: go('parking-zones') },
-      { title: 'Assign Team', subtitle: 'Officers to zones', Icon: UsersIcon, color: '#4F46E5', onClick: go('assign-zone-officers') },
+      { title: 'Assign Team', subtitle: 'Officers to zones', tour: 'traffic.assign_tile', Icon: UsersIcon, color: '#4F46E5', onClick: go('assign-zone-officers') },
     ] : []),
   ];
 
@@ -83,11 +83,13 @@ const TrafficDashboard: React.FC<TrafficDashboardProps> = ({ isLead }) => {
         <div className="flex items-center justify-center py-8"><Loader2 className="w-8 h-8 animate-spin text-indigo-600" /></div>
       ) : (
         <>
+          <div data-tour="traffic.stats">
           <StatRow>
             <StatBox value={totalOccupied} label="Vehicles In" color={STAT.info} />
             <StatBox value={Math.max(0, totalCapacity - totalOccupied)} label="Slots Left" color={STAT.success} />
             <StatBox value={activeAlerts} label="Alerts" color={STAT.error} />
           </StatRow>
+          </div>
 
           <AttendanceCard />
 
@@ -109,6 +111,7 @@ const TrafficDashboard: React.FC<TrafficDashboardProps> = ({ isLead }) => {
 
           <RoleEscalationQueue role="traffic" />
 
+          <div data-tour="traffic.parking_list">
           <Section title="Parking Zones">
             {parkingZones.map((z) => (
               <div key={z.id} className="flex items-center bg-white rounded-xl border border-gray-200 p-4">
@@ -122,6 +125,7 @@ const TrafficDashboard: React.FC<TrafficDashboardProps> = ({ isLead }) => {
               </div>
             ))}
           </Section>
+          </div>
         </>
       )}
     </div>

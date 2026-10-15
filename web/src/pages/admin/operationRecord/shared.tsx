@@ -188,7 +188,7 @@ export const ExportBar: React.FC<{
   const dark = `${btn} bg-indigo-600 border-indigo-600 text-white hover:bg-indigo-700`;
   const off = !!busy;
   return (
-    <div className="bg-white border border-gray-200 rounded-2xl p-3 space-y-2 text-gray-900">
+    <div data-tour="rec.export" className="bg-white border border-gray-200 rounded-2xl p-3 space-y-2 text-gray-900">
       <div className="flex flex-wrap gap-2">
         {category && (
           <>

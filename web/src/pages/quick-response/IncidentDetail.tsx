@@ -294,7 +294,7 @@ const IncidentDetail: React.FC<IncidentDetailProps> = ({ incidentId, onBack }) =
             </div>
           )}
 
-          <div>
+          <div data-tour="qrf.workflow">
             <h3 className="text-sm font-semibold text-gray-900 mb-3">Workflow Actions</h3>
             <div className="flex flex-wrap gap-3">
               {canAccept && (

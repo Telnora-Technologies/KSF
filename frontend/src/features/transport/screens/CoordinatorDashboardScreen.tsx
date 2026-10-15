@@ -26,6 +26,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { TourTarget } from '../../tutor/TourTarget';
 import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton';
 import { SecretariatForYouCard } from '../../shared/components/SecretariatForYouCard'
 
@@ -147,13 +148,13 @@ const CoordinatorDashboardScreen = () => {
         userAvatar={user?.avatar}
       />
 
-      <EmergencyAlertButton />
+      <TourTarget id="trn.emergency_button"><EmergencyAlertButton /></TourTarget>
       <SecretariatForYouCard />
 
       {assignedRoute && (
         <View style={styles.primaryActionContainer}>
           <Text style={styles.actionPrompt}>Current Task</Text>
-          <TouchableOpacity
+          <TourTarget id="trn.current_task"><TouchableOpacity
             style={[styles.primaryMissionBtn, { backgroundColor: missionAction?.color }]}
             onPress={() => router.push({ pathname: '/(app)/transportUpdateReport', params: { routeId: assignedRoute.route_id } })}
             accessibilityLabel={missionAction?.label || 'Update Status'}
@@ -161,11 +162,11 @@ const CoordinatorDashboardScreen = () => {
           >
             <Ionicons name={missionAction?.icon as any} size={24} color={theme.colors.white} />
             <Text style={styles.primaryMissionBtnText}>{missionAction?.label}</Text>
-          </TouchableOpacity>
+          </TouchableOpacity></TourTarget>
         </View>
       )}
 
-      <DashboardSection title="Route Overview" actionText="Details" onActionPress={handleRouteNavigation}>
+      <TourTarget id="trn.route_overview"><DashboardSection title="Route Overview" actionText="Details" onActionPress={handleRouteNavigation}>
         {assignedRoute ? (
           <TouchableOpacity
             style={styles.routeCard}
@@ -231,9 +232,9 @@ const CoordinatorDashboardScreen = () => {
         ) : (
           <Text style={styles.emptyText}>No route assigned</Text>
         )}
-      </DashboardSection>
+      </DashboardSection></TourTarget>
 
-      <DashboardSection title={`Alerts - ${criticalAlerts.length} Critical / ${alerts.length - criticalAlerts.length} Pending`} actionText="View All" onActionPress={() => router.push('/(app)/transportAlertsTasks')}>
+      <TourTarget id="trn.alerts_section"><DashboardSection title={`Alerts - ${criticalAlerts.length} Critical / ${alerts.length - criticalAlerts.length} Pending`} actionText="View All" onActionPress={() => router.push('/(app)/transportAlertsTasks')}>
         {criticalAlerts.length > 0 ? (
             <>
                 <View style={styles.urgentPriorityHeader}>
@@ -269,7 +270,7 @@ const CoordinatorDashboardScreen = () => {
         ) : (
             <Text style={styles.emptyText}>No critical alerts</Text>
         )}
-      </DashboardSection>
+      </DashboardSection></TourTarget>
 
     </ScreenContainer>
   )

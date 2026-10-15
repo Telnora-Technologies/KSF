@@ -34,7 +34,6 @@ import { DashboardSection } from '../../shared/components/DashboardSection';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 import TempPasswordModal from '../components/TempPasswordModal';
-import CheckInPhoneSection from '../components/CheckInPhoneSection';
 import { TourTarget } from '../../tutor/TourTarget';
 import type { TempPasswordInfo } from '../../../utils/tempPasswordShare';
 
@@ -542,9 +541,6 @@ const UsersScreen = () => {
               </>
             )}
 
-            {editingUser && (
-              <CheckInPhoneSection userId={parseInt(editingUser.id, 10)} firstName={editingUser.firstname || editingUser.name.split(' ')[0] || editingUser.name} />
-            )}
             </ScrollView>
 
             <View style={styles.modalButtons}>

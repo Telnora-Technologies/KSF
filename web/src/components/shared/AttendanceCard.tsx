@@ -11,7 +11,6 @@ import RequestEquipment from './RequestEquipment';
 import ForYouCard from './ForYouCard';
 import { setGuideOpen, useGuideOpen } from './guideOpenState';
 import { useAuth } from '../../hooks/useAuth';
-import { confirmItIsYou, getDeviceId } from '../../utils/secureCheckIn';
 import { tooFarFromVenue, tooFarMessage } from '../../utils/venueCheck';
 
 // Twin of the phone's AttendanceCard: the morning Check In / evening Check Out
@@ -88,18 +87,17 @@ const AttendanceMain: React.FC = () => {
     }
     setBusy(true);
     try {
-      // Admin and M&E are exempt on the server, so they are not asked to prove it is them.
+      // Admin and M&E are exempt on the server, so they are not checked against the venue.
       const exempt = user?.selectedRole === 'admin' || user?.selectedRole === 'monitoring_evaluation';
-      // Where first: a person who is far from the venue is told so at once, before any unlock is asked for.
+      // The only rule is the venue: a person who is far from it is told so at once, with how far they are.
       const where = await readPosition();
       if (!exempt) {
         const far = tooFarFromVenue(operations.find((o) => o.id === opId), where);
         if (far) {
-          // Still tell the server, so the refused attempt is recorded for the Admin (it says "outside the venue"
-          // before it looks for an unlock). No unlock is sent, so nothing can be checked in by this.
+          // Still tell the server, so the refused attempt is recorded for the Admin.
           let text = tooFarMessage(far.meters, far.radius, kind);
           try {
-            const early = { ...where, operation_id: opId, device_id: getDeviceId() };
+            const early = { ...where, operation_id: opId };
             if (kind === 'in') await attendanceApi.checkIn(early); else await attendanceApi.checkOut(early);
           } catch (e: any) {
             if (typeof e?.message === 'string' && e.message.includes('from the venue')) text = e.message;
@@ -108,8 +106,7 @@ const AttendanceMain: React.FC = () => {
           return;
         }
       }
-      const unlock_method = exempt ? undefined : await confirmItIsYou(user?.id ?? '', `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim());
-      const payload = { ...where, operation_id: opId, device_id: exempt ? undefined : getDeviceId(), unlock_method };
+      const payload = { ...where, operation_id: opId };
       const res = kind === 'in' ? await attendanceApi.checkIn(payload) : await attendanceApi.checkOut(payload);
       if (!res.success) throw new Error(res.message || 'Please try again.');
       const dist = kind === 'in'

@@ -20,6 +20,7 @@ import { StatusBadge } from '../../shared/components/StatusBadge';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 import { AttendanceCard } from '../../shared/components/AttendanceCard';
 import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
+import { TourTarget } from '../../tutor/TourTarget';
 import { FALLBACK_AVATAR_URL } from '../../../utils/userAvatar';
 import { useOnlineIds } from '../../shared/components/OnlineDot';
 
@@ -87,11 +88,13 @@ const CommandCenterScreen = () => {
         userAvatar={user?.avatar}
       />
 
+      <TourTarget id="cc.stats">
       <View style={styles.statsContainer}>
         <StatCard count={teamStats.online} label="Online" color={theme.colors.success} />
         <StatCard count={teamStats.total} label="Team" color={theme.colors.error} />
         <StatCard count={crowdControlIncidents.length} label="Reports" color={theme.colors.info} />
       </View>
+      </TourTarget>
 
       <AttendanceCard />
 
@@ -101,12 +104,12 @@ const CommandCenterScreen = () => {
         <ActionGrid items={[
           { icon: "document-text", iconColor: theme.colors.info, title: "Reports", subtitle: "Incident filing", href: "/(app)/reports" },
           // '#8B5CF6' (purple) has no matching theme token — decorative icon color, left as a literal
-          { icon: "list", iconColor: "#8B5CF6", title: "Incident Log", subtitle: "Manage & resolve", href: "/(app)/logging" },
-          { icon: "map", iconColor: theme.colors.warning, title: "Live Map", subtitle: "Unit locations", href: "/(app)/map" },
-          { icon: "notifications", iconColor: theme.colors.error, title: "Alerts", subtitle: "Unit wide", href: "/(app)/alerts" },
+          { icon: "list", iconColor: "#8B5CF6", title: "Incident Log", subtitle: "Manage & resolve", href: "/(app)/logging", tourId: "cc.log_tile" },
+          { icon: "map", iconColor: theme.colors.warning, title: "Live Map", subtitle: "Unit locations", href: "/(app)/map", tourId: "cc.map_tile" },
+          { icon: "notifications", iconColor: theme.colors.error, title: "Alerts", subtitle: "Unit wide", href: "/(app)/alerts", tourId: "cc.alerts_tile" },
           { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership", tourId: "team.my_team" },
           { icon: "warning", iconColor: theme.colors.error, title: "Emergency Push", subtitle: "Instant emergency alert", href: "/(app)/emergencyPush" },
-          { icon: "chatbubbles", iconColor: theme.colors.success, title: "Broadcast", subtitle: "Force alert", href: "/(app)/broadcast" },
+          { icon: "chatbubbles", iconColor: theme.colors.success, title: "Broadcast", subtitle: "Force alert", href: "/(app)/broadcast", tourId: "cc.force_alert_tile" },
         ]} />
       </DashboardSection>
 
@@ -126,6 +129,7 @@ const CommandCenterScreen = () => {
 
       <RoleEscalationQueueSection role="crowd_control" />
 
+      <TourTarget id="cc.personnel">
       <DashboardSection title="Personnel Status">
         {isLoadingUsers ? (
             <ActivityIndicator size="large" color={theme.colors.primary} />
@@ -141,6 +145,7 @@ const CommandCenterScreen = () => {
                 </View>
             ))
         )}
+        <TourTarget id="cc.see_all_button">
         <TouchableOpacity
             style={styles.seeAllButton}
             onPress={() => router.push('/(app)/team')}
@@ -149,7 +154,9 @@ const CommandCenterScreen = () => {
         >
             <Text style={styles.seeAllText}>See All Personnel</Text>
         </TouchableOpacity>
+        </TourTarget>
       </DashboardSection>
+      </TourTarget>
 
       <DashboardSection title="Recent Activity Log">
         {isLoadingIncidents ? (

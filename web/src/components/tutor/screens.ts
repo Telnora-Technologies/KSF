@@ -1,17 +1,25 @@
 import { LAYOUT_PAGES } from '../shared/GuidePanel';
 import { EXTRA_SCREENS_FIELD } from './extra_field';
+import { EXTRA_SCREENS_FIELD_ROLES } from './extra_field_roles';
 import { EXTRA_SCREENS_ADMIN } from './extra_admin';
 import { EXTRA_SCREENS_OFFICE } from './extra_office';
+import { EXTRA_SCREENS_RECENT } from './extra_recent';
 import { EXTRA_SCREENS_FINANCE } from './extra_finance';
+import { EXTRA_SCREENS_TRANSPORT } from './extra_transport';
+import { EXTRA_SCREENS_ME } from './extra_me';
 
 // Logical screen keys used by lessons -> the website `?page=` names that can show that screen.
 // The first name that exists for the person's role (see LAYOUT_PAGES in GuidePanel) wins; if none
 // exists the tutor shows the instruction without a "Take me there" button.
 const SCREEN_PAGES: Record<string, string[]> = {
   ...EXTRA_SCREENS_FIELD,
+  ...EXTRA_SCREENS_FIELD_ROLES,
   ...EXTRA_SCREENS_ADMIN,
   ...EXTRA_SCREENS_OFFICE,
+  ...EXTRA_SCREENS_RECENT,
   ...EXTRA_SCREENS_FINANCE,
+  ...EXTRA_SCREENS_TRANSPORT,
+  ...EXTRA_SCREENS_ME,
   dashboard: ['dashboard'],
   settings: ['settings'],
   notifications: ['notifications'],

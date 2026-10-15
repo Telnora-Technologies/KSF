@@ -28,6 +28,7 @@ import {
 } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import type { AppTheme } from '../../../theme/theme'
+import { TourTarget } from '../../tutor/TourTarget'
 import type { VipMember } from '../../../state/features/apiSlice'
 import { hasFeature } from '../../../utils/rolePermissions'
 
@@ -253,6 +254,7 @@ const BadgePassScreen = () => {
       </View>
 
       <View style={styles.searchSection}>
+        <TourTarget id="ac.vip_search">
         <View style={styles.searchBar}>
           <Ionicons name="search" size={20} color={theme.colors.textSecondary} />
           <TextInput
@@ -274,6 +276,7 @@ const BadgePassScreen = () => {
             </TouchableOpacity>
           )}
         </View>
+        </TourTarget>
 
         <View style={styles.filterRow}>
           {(['all', 'present', 'away'] as const).map((f) => (
@@ -315,7 +318,8 @@ const BadgePassScreen = () => {
           refreshControl={undefined}
           keyboardShouldPersistTaps="handled"
         >
-          {filteredMembers.map((member) => (
+          {filteredMembers.map((member, mi) => {
+            const card = (
             <View key={member.id} style={styles.vipCard}>
               <View style={styles.vipCardHeader}>
                 <View style={styles.vipAvatar}>
@@ -424,7 +428,9 @@ const BadgePassScreen = () => {
                 )}
               </View>
             </View>
-          ))}
+            )
+            return mi === 0 ? <TourTarget key={member.id} id="ac.vip_card">{card}</TourTarget> : card
+          })}
         </ScrollView>
       )}
 

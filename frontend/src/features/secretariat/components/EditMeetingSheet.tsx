@@ -5,6 +5,7 @@ import { useEditSecMeetingMutation } from '../../../state/features/apiSlice'
 import type { SecClashResult, SecMeeting, SecMeetingEdit, SecPerson } from '../../../types'
 import { Btn, Chips, Field, PersonPicker, Sheet, useSecStyles } from './ui'
 import { errText, fmtWhen, isStartsAt, toStartsAt } from '../utils'
+import { TourTarget } from '../../tutor/TourTarget'
 
 // "Change this meeting" for a PLANNED meeting. The boxes start with what the meeting says now; only what the
 // Secretary really changes is sent. If the time moved, the server tells everyone invited and they must answer again.
@@ -125,6 +126,7 @@ export const EditMeetingSheet: React.FC<{ m: SecMeeting; onClose: () => void; on
       <Text style={s.label}>Does it repeat?</Text>
       <Chips options={[['', 'Once'], ['weekly', 'Every week'], ['monthly', 'Every month']]} value={recurrence} onChange={setRecurrence} />
 
+      <TourTarget id="sec.meeting_edit_people"><View style={{ gap: 10 }}>
       <Text style={s.label}>People invited</Text>
       {invited.length === 0 ? <Text style={s.hint}>Nobody was invited.</Text> : invited.map((p) => {
         const off = removed.includes(p.id)
@@ -139,6 +141,7 @@ export const EditMeetingSheet: React.FC<{ m: SecMeeting; onClose: () => void; on
         )
       })}
       {removed.length > 0 ? <Text style={s.hint}>The people you take off are told they are no longer invited. Only their invitation is removed.</Text> : null}
+      </View></TourTarget>
 
       <Text style={s.label}>Invite more people (type a name)</Text>
       <PersonPicker selected={added} onChange={(p) => { setAdded(p); setClash(null) }} />
@@ -161,7 +164,7 @@ export const EditMeetingSheet: React.FC<{ m: SecMeeting; onClose: () => void; on
         </View>
       ) : (
         <>
-          <Btn label="Save the changes" tone="success" busy={isLoading} onPress={() => send(false)} />
+          <TourTarget id="sec.meeting_edit_save"><Btn label="Save the changes" tone="success" busy={isLoading} onPress={() => send(false)} /></TourTarget>
           <Btn label="Not now" tone="plain" disabled={isLoading} onPress={onClose} />
         </>
       )}

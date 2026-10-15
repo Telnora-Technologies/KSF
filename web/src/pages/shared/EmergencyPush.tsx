@@ -52,7 +52,7 @@ const EmergencyPush: React.FC<EmergencyPushProps> = ({ reach }) => {
           <AlertTriangle className="w-6 h-6 mr-3 text-red-600" />
           Emergency Push
         </h1>
-        <p className="text-sm text-gray-600 mt-1">One-tap alert to {reach}.</p>
+        <p data-tour="emergency.reach" className="text-sm text-gray-600 mt-1">One-tap alert to {reach}.</p>
       </div>
 
       {error && (
@@ -81,13 +81,16 @@ const EmergencyPush: React.FC<EmergencyPushProps> = ({ reach }) => {
         </div>
 
         {!confirming ? (
+          <div data-tour="emergency.send_button">
           <button
             onClick={() => setConfirming(true)}
+            data-tour="trn.broadcast_send"
             disabled={sending}
             className="w-full flex items-center justify-center gap-2 py-3 rounded-lg bg-red-600 text-white font-extrabold tracking-wide hover:bg-red-700 disabled:opacity-50"
           >
             <Send className="w-5 h-5" /> SEND EMERGENCY ALERT
           </button>
+          </div>
         ) : (
           <div className="border border-red-300 bg-red-50 rounded-lg p-4 space-y-3">
             <p className="text-sm text-red-800 font-medium">This will send an emergency alert to {reach} instantly. Are you sure?</p>

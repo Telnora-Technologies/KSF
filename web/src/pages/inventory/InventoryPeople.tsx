@@ -74,7 +74,7 @@ const InventoryPeople: React.FC = () => {
         <div className="relative">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search a name"
-            className="w-full h-12 pl-10 pr-3 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" aria-label="Search people" />
+            className="w-full h-12 pl-10 pr-3 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" aria-label="Search people" data-tour="inv.people_search" />
         </div>
 
         <button onClick={() => setOnlyHolding((v) => !v)} aria-pressed={onlyHolding}
@@ -93,7 +93,7 @@ const InventoryPeople: React.FC = () => {
         ) : (
           <div className="space-y-2">
             {people.map((p) => (
-              <button key={p.id} onClick={() => setSelected(p.id)}
+              <button key={p.id} onClick={() => setSelected(p.id)} data-tour={people[0]?.id === p.id ? 'inv.person_row' : undefined}
                 className="w-full text-left bg-white rounded-xl border border-gray-200 p-4 min-h-[56px] flex items-center gap-3 hover:border-indigo-400">
                 <div className="min-w-0 flex-1">
                   <div className="font-extrabold text-gray-900 truncate">{p.name}{p.inactive && <span className="ml-2 text-[11px] font-bold uppercase text-gray-500">account switched off</span>}</div>
@@ -193,7 +193,7 @@ const PersonPage: React.FC<{ id: number; onBack: () => void }> = ({ id, onBack }
           ) : view.holding.map((h) => {
             const st = statusOf(h, first);
             return (
-              <div key={`${h.item_id}-${h.operation_id ?? 0}`} className="bg-white rounded-xl border border-gray-200 p-4 space-y-2">
+              <div key={`${h.item_id}-${h.operation_id ?? 0}`} data-tour={view.holding[0] === h ? 'inv.person_holding' : undefined} className="bg-white rounded-xl border border-gray-200 p-4 space-y-2">
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="font-extrabold text-gray-900">
@@ -210,8 +210,8 @@ const PersonPage: React.FC<{ id: number; onBack: () => void }> = ({ id, onBack }
                   </div>
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={() => setDialog({ kind: 'return', line: h })} className="h-11 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold">Mark returned</button>
-                  <button onClick={() => setDialog({ kind: 'lost', line: h })} className="h-11 px-4 rounded-lg border border-gray-300 bg-white text-gray-800 text-sm font-extrabold">Lost</button>
+                  <button onClick={() => setDialog({ kind: 'return', line: h })} data-tour={view.holding[0] === h ? 'inv.mark_returned' : undefined} className="h-11 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold">Mark returned</button>
+                  <button onClick={() => setDialog({ kind: 'lost', line: h })} data-tour={view.holding[0] === h ? 'inv.mark_lost' : undefined} className="h-11 px-4 rounded-lg border border-gray-300 bg-white text-gray-800 text-sm font-extrabold">Lost</button>
                 </div>
               </div>
             );
@@ -403,7 +403,7 @@ const HandOutForm: React.FC<{ personId: number; first: string; name: string; onD
   return (
     <div className="space-y-3">
       <h2 className="text-lg font-extrabold text-gray-900">Hand out</h2>
-      <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-4 text-gray-900">
+      <div data-tour="inv.handout_form" className="bg-white rounded-xl border border-gray-200 p-4 space-y-4 text-gray-900">
         {loadError && <div className="text-sm font-semibold text-red-600">{loadError}</div>}
         {!opts && !loadError && <div className="flex justify-center py-4"><Loader2 className="w-6 h-6 animate-spin text-indigo-600" /></div>}
         {opts && rows.map((r, idx) => {
@@ -437,7 +437,7 @@ const HandOutForm: React.FC<{ personId: number; first: string; name: string; onD
         )}
         {opts && (
           <>
-            <label className="block text-sm font-bold text-gray-800">Back by (optional)
+            <label data-tour="inv.handout_due" className="block text-sm font-bold text-gray-800">Back by (optional)
               <input className={`${field} mt-1`} type="date" value={due} onChange={(e) => setDue(e.target.value)} />
             </label>
             <label className="block text-sm font-bold text-gray-800">For an operation (optional)
@@ -449,7 +449,7 @@ const HandOutForm: React.FC<{ personId: number; first: string; name: string; onD
             <label className="block text-sm font-bold text-gray-800">A note (optional)
               <input className={`${field} mt-1`} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
             </label>
-            <label className="flex items-start gap-3 min-h-[44px] text-sm text-gray-900 cursor-pointer">
+            <label data-tour="inv.handout_in_person" className="flex items-start gap-3 min-h-[44px] text-sm text-gray-900 cursor-pointer">
               <input type="checkbox" className="mt-1 w-5 h-5" checked={inPerson} onChange={(e) => setInPerson(e.target.checked)} />
               <span><b>They collected it in person (no confirmation needed)</b><br /><span className="text-gray-600">Tick this for someone who does not use the app. It is recorded as received at once, on your word. Without the tick, {first} is asked to confirm in their own app.</span></span>
             </label>
@@ -457,7 +457,7 @@ const HandOutForm: React.FC<{ personId: number; first: string; name: string; onD
         )}
         {error && <div className="text-sm font-semibold text-red-600">{error}</div>}
         {opts && (
-          <button onClick={next} className="w-full min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-3">Record that {first} collected these</button>
+          <button onClick={next} data-tour="inv.handout_record" className="w-full min-h-[48px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-3">Record that {first} collected these</button>
         )}
       </div>
 

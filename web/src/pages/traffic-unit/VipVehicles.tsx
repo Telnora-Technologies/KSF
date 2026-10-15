@@ -255,6 +255,7 @@ const VipVehicles: React.FC = () => {
           <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" />
           <input
             type="text"
+            data-tour="traffic.vip_search"
             placeholder="Search plate, owner, make..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}

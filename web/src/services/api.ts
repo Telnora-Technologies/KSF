@@ -822,10 +822,7 @@ export interface ApiAttendanceCheckPayload {
   longitude: number;
   address: string;
   mock_location?: boolean;
-  // Secure check-in (see utils/secureCheckIn.ts)
   accuracy_m?: number;
-  device_id?: string;
-  unlock_method?: 'biometric' | 'pin';
 }
 
 // M&E / Admin "My Team" overview: the M&E team itself and every team on every running operation.
@@ -3145,16 +3142,6 @@ class ApiClient {
       return this.request(`/inventory/handover/${moveId}/confirm`, { method: 'POST', body: JSON.stringify(body) });
   }
 
-  // Admin: forget a person's registered check-in phone (they got a new one).
-  async resetCheckInPhone(userId: number): Promise<{ success: boolean; message?: string }> {
-      return this.request(`/attendance/devices/${userId}/reset`, { method: 'POST' });
-  }
-
-  // Admin: is this person's check-in phone registered, and since when (never the phone's id).
-  async getCheckInPhone(userId: number): Promise<{ success: boolean; data: ApiCheckInPhone; message?: string }> {
-      return this.request(`/attendance/devices/${userId}`);
-  }
-
   async sendAssistantMessage(payload: ApiAssistantRequest): Promise<{ success: boolean; data: ApiAssistantResponse }> {
       return this.request('/assistant/message', { method: 'POST', body: JSON.stringify(payload) });
   }
@@ -3754,18 +3741,6 @@ export const inventoryApi = {
     myRequests: () => apiClient.inventoryMyRequests(),
     ask: (b: Parameters<ApiClient['inventoryAsk']>[0]) => apiClient.inventoryAsk(b),
     confirm: (moveId: number, b: Parameters<ApiClient['inventoryConfirm']>[1]) => apiClient.inventoryConfirm(moveId, b),
-};
-
-export interface ApiCheckInPhone {
-    user_id: number;
-    name: string;
-    registered: boolean;
-    registered_at?: string;
-}
-
-export const checkInSecurityApi = {
-    resetPhone: (userId: number) => apiClient.resetCheckInPhone(userId),
-    status: (userId: number) => apiClient.getCheckInPhone(userId),
 };
 
 export const analyticsApi = {

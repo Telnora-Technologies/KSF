@@ -109,14 +109,16 @@ export const LetterSheet: React.FC<{ id: number; onClose: () => void; onMessage:
 
       {editable ? (
         <>
-          {d.kind !== 'circular' && <Field label="To" value={to} onChangeText={setTo} />}
+          {d.kind !== 'circular' && <TourTarget id="sec.letter_written_to"><Field label="To" value={to} onChangeText={setTo} /></TourTarget>}
           <Field label="Subject" value={subject} onChangeText={setSubject} />
           <Field label="The words" value={body} onChangeText={setBody} multiline style={{ minHeight: 200 }} />
           {stillBlank ? <Text style={[s.hint, { color: theme.colors.warning, fontWeight: '800' }]}>Some blanks are still in square brackets, like [name]. Fill them in before sending.</Text> : null}
           {d.kind === 'circular' ? <Text style={s.meta}>Goes to: {audienceWords(d.audience)}</Text> : (
             <>
+              <TourTarget id="sec.letter_deliver_to"><View style={{ gap: 10 }}>
               <Text style={s.label}>Deliver to people in KSF</Text>
               <DeliverPicker value={deliver} onChange={setDeliver} />
+              </View></TourTarget>
             </>
           )}
           {error ? <Text style={s.error}>{error}</Text> : null}

@@ -23,6 +23,7 @@ import { RootState } from '../../../state/store'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { StatusBadge } from '../../shared/components/StatusBadge'
+import { TourTarget } from '../../tutor/TourTarget'
 import { getDispatcherId } from '../../../utils/transportDispatcher'
 
 const TransportRoutesManagementScreen = () => {
@@ -147,9 +148,9 @@ const TransportRoutesManagementScreen = () => {
       ) : null}
 
       <View style={styles.sectionBlock}>
-        <View style={styles.sectionTitleRow}>
+        <TourTarget id="trn.routes_list"><View style={styles.sectionTitleRow}>
           <Text style={styles.sectionTitle}>Routes Overview</Text>
-          <TouchableOpacity
+          <TourTarget id="trn.add_route_button"><TouchableOpacity
             style={styles.addRouteButton}
             onPress={() => router.push('/(app)/transportCreateRoute')}
             accessibilityLabel="Add Route"
@@ -157,8 +158,8 @@ const TransportRoutesManagementScreen = () => {
           >
             <Ionicons name="add" size={16} color={theme.colors.white} />
             <Text style={styles.addRouteButtonText}>Add Route</Text>
-          </TouchableOpacity>
-        </View>
+          </TouchableOpacity></TourTarget>
+        </View></TourTarget>
 
         {!activeProgram ? (
           <View style={styles.emptyState}>
@@ -229,14 +230,14 @@ const TransportRoutesManagementScreen = () => {
         >
           <Text style={styles.bottomButtonText}>Message Dispatcher</Text>
         </TouchableOpacity>
-        <TouchableOpacity
+        <TourTarget id="trn.routes_broadcast" style={{ flex: 1 }}><TouchableOpacity
           style={[styles.bottomButton, styles.bottomButtonPrimary]}
           onPress={() => router.push('/(app)/broadcast')}
           accessibilityLabel="Broadcast to Routes"
           accessibilityRole="button"
         >
           <Text style={styles.bottomButtonText}>Broadcast to Routes</Text>
-        </TouchableOpacity>
+        </TouchableOpacity></TourTarget>
       </View>
     </ScrollView>
       )}

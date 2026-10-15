@@ -185,13 +185,13 @@ const DocumentView: React.FC<{ id: number }> = ({ id }) => {
                 </Card>
               )}
               <Card title="The letter">
-                {d.kind !== 'circular' && <Field label="Written to"><textarea value={curTo} onChange={(e) => setTo(e.target.value)} rows={2} className={textareaCls} /></Field>}
+                {d.kind !== 'circular' && <div data-tour="sec.letter_written_to"><Field label="Written to"><textarea value={curTo} onChange={(e) => setTo(e.target.value)} rows={2} className={textareaCls} /></Field></div>}
                 <Field label="About"><input value={curSubject} onChange={(e) => setSubject(e.target.value)} className={inputCls} /></Field>
                 <Field label="The words"><textarea value={curBody} onChange={(e) => setBody(e.target.value)} rows={12} className={textareaCls} /></Field>
                 {d.kind === 'circular' && <Field label="Who gets it"><AudiencePicker value={curAudience} onChange={setAudience} /></Field>}
                 {d.kind !== 'circular' && (
                   <Field label="Deliver to people in KSF" hint="They get a short notification and find the letter under Letters for me. Leave it as 'Nobody' to only print it and enter it in the Register.">
-                    <DeliverPicker value={curAudience} onChange={setAudience} />
+                    <div data-tour="sec.letter_deliver_to"><DeliverPicker value={curAudience} onChange={setAudience} /></div>
                   </Field>
                 )}
                 {err && <ErrorBox>{err}</ErrorBox>}

@@ -58,7 +58,7 @@ const LettersForMe: React.FC<{ onClose: () => void; openId?: number; onChanged?:
       {error && <ErrorBox onRetry={load}>{error}</ErrorBox>}
       {items && items.length === 0 && <div className="text-sm text-gray-700 py-4 text-center">No letters have been sent to you.</div>}
       {(items ?? []).map((l) => (
-        <button key={l.id} onClick={() => open(l.id)} disabled={opening === l.id}
+        <button key={l.id} data-tour={items && items[0]?.id === l.id ? 'letters.first_letter' : undefined} onClick={() => open(l.id)} disabled={opening === l.id}
           className={`w-full text-left rounded-xl border p-3 min-h-[56px] space-y-1 ${l.read ? 'border-gray-200 bg-white' : 'border-indigo-300 bg-indigo-50'}`}>
           <div className="flex items-start justify-between gap-2">
             <div className={`text-sm text-gray-900 ${l.read ? 'font-semibold' : 'font-extrabold'}`}>{l.subject}</div>

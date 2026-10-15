@@ -60,18 +60,19 @@ const GideonDashboard: React.FC = () => {
   const shown = showAll ? members : members.slice(0, 5);
 
   const actions = [
-    { Icon: FileText, color: INFO, title: 'Send Operation Report', subtitle: 'Compile incidents + summary, send to Admin', page: 'operation-report' },
+    { Icon: FileText, color: INFO, title: 'Send Operation Report', subtitle: 'Compile incidents + summary, send to Admin', page: 'operation-report', tour: 'gideon.report_row' },
     { Icon: Star, color: VIOLET, title: 'VIP Directory', subtitle: 'View VIPs, presence, and visit history (read-only)', page: 'badge-pass' },
     { Icon: Calendar, color: SUCCESS, title: 'Shift Schedule', subtitle: "View who's on duty (read-only)", page: 'shifts' },
     { Icon: MapIcon, color: INFO, title: 'Operation Map', subtitle: 'Venue, people (with names) and incidents', page: 'operation-map' },
     { Icon: MapIcon, color: VIOLET, title: 'Central Map', subtitle: 'Live operations map', page: 'central-map' },
-    { Icon: FileText, color: ERROR, title: 'Reports', subtitle: 'Incident management', page: 'incidents' },
-    { Icon: GitBranch, color: WARNING, title: 'Escalations', subtitle: 'Escalate to Admin or reassign to a unit', page: 'escalations' },
+    { Icon: FileText, color: ERROR, title: 'Reports', subtitle: 'Incident management', page: 'incidents', tour: 'gideon.incidents_row' },
+    { Icon: GitBranch, color: WARNING, title: 'Escalations', subtitle: 'Escalate to Admin or reassign to a unit', page: 'escalations', tour: 'gideon.escalations_row' },
     { Icon: Bell, color: WARNING, title: 'Alerts', subtitle: 'System alerts & notices', page: 'alerts' },
   ];
 
+  const SECTION_TOUR: Record<string, string> = { 'Team Coordination': 'gideon.team_list' };
   const section = (title: string, body: React.ReactNode, action?: React.ReactNode) => (
-    <section className="space-y-3">
+    <section data-tour={SECTION_TOUR[title]} className="space-y-3">
       <div className="flex items-baseline justify-between">
         <h2 className="text-xl font-extrabold text-gray-900">{title}</h2>
         {action}
@@ -107,8 +108,8 @@ const GideonDashboard: React.FC = () => {
 
       {section('Quick Actions', (
         <div className="space-y-3">
-          {actions.map(({ Icon, color, title, subtitle, page }) => (
-            <button key={title} onClick={() => go(page)} aria-label={`${title} - ${subtitle}`}
+          {actions.map(({ Icon, color, title, subtitle, page, tour }) => (
+            <button key={title} data-tour={tour} onClick={() => go(page)} aria-label={`${title} - ${subtitle}`}
               className="w-full flex items-center gap-4 text-left bg-white rounded-2xl border border-gray-200 p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition">
               <span className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0" style={{ backgroundColor: color }}>
                 <Icon className="w-6 h-6 text-white" />
@@ -200,7 +201,7 @@ const GideonDashboard: React.FC = () => {
               </div>
             ))}
             {members.length > 5 && (
-              <button onClick={() => setShowAll((v) => !v)} aria-label={`See all ${members.length} members`} className="w-full py-3 text-sm font-bold text-indigo-600">
+              <button onClick={() => setShowAll((v) => !v)} data-tour="gideon.see_all_button" aria-label={`See all ${members.length} members`} className="w-full py-3 text-sm font-bold text-indigo-600">
                 {showAll ? 'Show Fewer' : `See All ${members.length} Members`}
               </button>
             )}

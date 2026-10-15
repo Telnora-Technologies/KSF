@@ -36,6 +36,7 @@ const DRAWER_TOUR_IDS: Record<string, string> = {
   assistant: 'nav.assistant',
   settings: 'nav.settings',
   chat: 'chat.open',
+  'blacklist/': 'nav.blacklist',
 };
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');

@@ -22,6 +22,7 @@ import { ActionRow } from '../../shared/components/ActionRow';
 import { ShiftCheckInCard } from '../../shared/components/ShiftCheckInCard';
 import { AttendanceCard } from '../../shared/components/AttendanceCard';
 import { RoleEscalationQueueSection } from '../../shared/components/RoleEscalationQueueSection';
+import { TourTarget } from '../../tutor/TourTarget';
 
 const SurveillanceLogScreen = () => {
     const theme = useAppTheme();
@@ -43,10 +44,12 @@ const SurveillanceLogScreen = () => {
                 userAvatar={user?.avatar}
             />
 
+            <TourTarget id="surv.stats">
             <View style={styles.statsContainer}>
                 <StatCard count={incidents.length} label="My Reports" color={theme.colors.info} />
                 <StatCard count={criticalIncidents} label="Critical" color={theme.colors.error} />
             </View>
+            </TourTarget>
 
             {/* ShiftCheckInCard is the real source of duty status now — a
                 hardcoded "ACTIVE / On Duty" stat here would contradict it
@@ -57,9 +60,9 @@ const SurveillanceLogScreen = () => {
 
             <DashboardSection title="Report & Escalate">
                 <ActionGrid items={[
-                    { icon: "add-circle", iconColor: theme.colors.info, title: "Report", subtitle: "Log Incident", href: "/(app)/reports" },
+                    { icon: "add-circle", iconColor: theme.colors.info, title: "Report", subtitle: "Log Incident", href: "/(app)/reports", tourId: "surv.report_tile" },
                     { icon: "alert-circle", iconColor: theme.colors.error, title: "Alert QRF", subtitle: "Escalate Now", href: "/(app)/emergencyPush" },
-                    { icon: "time", iconColor: "#8B5CF6", title: "My Reports", subtitle: "Track Status", href: "/(app)/incidentHistory" }, // decorative accent, no semantic theme mapping
+                    { icon: "time", iconColor: "#8B5CF6", title: "My Reports", subtitle: "Track Status", href: "/(app)/incidentHistory", tourId: "surv.my_reports_tile" }, // decorative accent, no semantic theme mapping
                     { icon: "notifications", iconColor: theme.colors.warning, title: "Broadcasts", subtitle: "Updates", href: "/(app)/notifications" },
                     { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership", tourId: "team.my_team" },
                 ]} />
@@ -67,6 +70,7 @@ const SurveillanceLogScreen = () => {
 
             <RoleEscalationQueueSection role="surveillance" />
 
+            <TourTarget id="surv.recent">
             <DashboardSection title="Recent Observations">
                 {isLoading ? <ActivityIndicator color={theme.colors.primary} /> : 
                  incidents.slice(0, 5).map((incident: any, index: number) => (
@@ -83,6 +87,7 @@ const SurveillanceLogScreen = () => {
                     <Text style={styles.emptyText}>No recent observations logged</Text>
                 )}
             </DashboardSection>
+            </TourTarget>
 
             <View style={{ padding: 20 }}>
                 <TouchableOpacity

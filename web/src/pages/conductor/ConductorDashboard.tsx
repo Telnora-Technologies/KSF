@@ -146,7 +146,7 @@ const ConductorDashboard: React.FC = () => {
       )}
 
       {/* My Route */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+      <div data-tour="trn.my_route" className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
         <h2 className="text-lg font-bold text-gray-800 mb-4">My Route</h2>
         {!myRoute ? (
           <p className="text-center text-gray-500 py-6">Not rostered onto a route right now.</p>
@@ -189,6 +189,7 @@ const ConductorDashboard: React.FC = () => {
                       ) : (
                         <button
                           onClick={() => handleCheckIn(v.id)}
+                          data-tour="trn.board_vehicle"
                           disabled={checkingInId === v.id}
                           className="flex items-center space-x-2 px-4 py-2 bg-primary-500 text-white rounded-lg hover:bg-primary-600 disabled:opacity-50"
                         >
@@ -210,7 +211,7 @@ const ConductorDashboard: React.FC = () => {
       </div>
 
       {/* Assigned Vehicles / End-of-Trip Report */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+      <div data-tour="trn.assigned_vehicles" className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
         <h2 className="text-lg font-bold text-gray-800 mb-4">Assigned Vehicles</h2>
         {activeAssignments.length === 0 ? (
           <p className="text-center text-gray-500 py-6">No active vehicle assignment.</p>
@@ -241,7 +242,7 @@ const ConductorDashboard: React.FC = () => {
                   </p>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
-                    <div>
+                    <div data-tour="trn.headcount">
                       <label className="flex items-center text-sm font-medium text-gray-700 mb-1">
                         <UsersIcon className="w-4 h-4 mr-1" /> Current Headcount
                       </label>
@@ -275,6 +276,7 @@ const ConductorDashboard: React.FC = () => {
                   {nextStatus && nextStatus !== 'assigned' ? (
                     <button
                       onClick={() => handleAdvanceStatus(assignment)}
+                      data-tour="trn.advance_status"
                       disabled={submittingId === assignment.id}
                       className={`flex items-center justify-center space-x-2 w-full px-4 py-2 rounded-lg text-white disabled:opacity-50 ${
                         isReportStage ? 'bg-orange-500 hover:bg-orange-600' : 'bg-green-600 hover:bg-green-700'

@@ -191,7 +191,7 @@ const ForYouCard: React.FC = () => {
             </div>
           )}
 
-          <button onClick={() => { setLetterId(0); setLetters(true); }} className="flex items-center gap-2 text-sm font-bold text-indigo-700 min-h-[44px]"><Mail className="w-4 h-4" />Letters for me</button>
+          <button data-tour="letters.for_me_link" onClick={() => { setLetterId(0); setLetters(true); }} className="flex items-center gap-2 text-sm font-bold text-indigo-700 min-h-[44px]"><Mail className="w-4 h-4" />Letters for me</button>
           <button onClick={() => setLibrary(true)} className="flex items-center gap-2 text-sm font-bold text-indigo-700 min-h-[44px]"><BookOpen className="w-4 h-4" />Open the library (rules and policies)</button>
         </div>
       )}

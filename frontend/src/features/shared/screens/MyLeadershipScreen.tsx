@@ -221,7 +221,7 @@ const OversightView: React.FC<{ data: OversightTeams; styles: ReturnType<typeof 
   });
   return (
     <>
-      <View style={[styles.card, { borderColor: theme.colors.border, backgroundColor: theme.colors.card }]}>
+      <TourTarget id="me.team_card"><View style={[styles.card, { borderColor: theme.colors.border, backgroundColor: theme.colors.card }]}>
         <View style={styles.cardHeader}>
           <Ionicons name="people" size={18} color={theme.colors.primary} />
           <View style={{ marginLeft: 10, flex: 1 }}>
@@ -237,14 +237,14 @@ const OversightView: React.FC<{ data: OversightTeams; styles: ReturnType<typeof 
             <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>No M&E accounts yet.</Text>
           )}
         </View>
-      </View>
+      </View></TourTarget>
       {byOperation.size === 0 ? (
         <Text style={[styles.emptyText, { color: theme.colors.textSecondary, marginTop: 24 }]}>
           No teams on a running operation right now.
         </Text>
       ) : (
         [...byOperation.entries()].map(([opId, op]) => (
-          <View key={opId} style={[styles.card, { borderColor: theme.colors.border, backgroundColor: theme.colors.card }]}>
+          <TourTarget key={opId} id="me.operation_teams"><View style={[styles.card, { borderColor: theme.colors.border, backgroundColor: theme.colors.card }]}>
             <View style={styles.cardHeader}>
               <Ionicons name="flag" size={18} color={theme.colors.primary} />
               <Text style={[styles.opName, { color: theme.colors.text, marginLeft: 10, flex: 1 }]} numberOfLines={1}>
@@ -263,7 +263,7 @@ const OversightView: React.FC<{ data: OversightTeams; styles: ReturnType<typeof 
                 </View>
               </View>
             ))}
-          </View>
+          </View></TourTarget>
         ))
       )}
     </>

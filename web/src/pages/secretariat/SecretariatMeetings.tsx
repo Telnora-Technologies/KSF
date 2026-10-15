@@ -221,7 +221,7 @@ const EditMeeting: React.FC<{ m: SecMeeting; onClose: () => void; onDone: (r: Se
       </Field>
       <Field label="What will be talked about"><textarea value={agenda} onChange={(e) => setAgenda(e.target.value)} rows={3} className={textareaCls} /></Field>
 
-      <div className="space-y-2">
+      <div data-tour="sec.meeting_edit_people" className="space-y-2">
         <div className="text-sm font-bold text-gray-800">People invited</div>
         {invited.length === 0 && <Muted>Nobody was invited.</Muted>}
         {invited.map((p) => {
@@ -262,7 +262,7 @@ const EditMeeting: React.FC<{ m: SecMeeting; onClose: () => void; onDone: (r: Se
       {error && <ErrorBox>{error}</ErrorBox>}
       {!clash && (
         <div className="flex gap-2">
-          <Btn busy={busy} onClick={() => send(`${date} ${time}`, false)} className="flex-1">Save the changes</Btn>
+          <Btn data-tour="sec.meeting_edit_save" busy={busy} onClick={() => send(`${date} ${time}`, false)} className="flex-1">Save the changes</Btn>
           <Btn kind="plain" disabled={busy} onClick={onClose}>Not now</Btn>
         </div>
       )}
@@ -364,7 +364,7 @@ const MeetingDetail: React.FC<{ id: number }> = ({ id }) => {
             {m.status === 'planned' && <Btn full kind="green" busy={busy} onClick={openBrief} data-tour="sec.meeting_brief_button">Prepare me for this meeting</Btn>}
             {m.status !== 'cancelled' && <Btn full kind="plain" busy={busy} onClick={takeAttendance}>Take attendance</Btn>}
             {m.status !== 'cancelled' && <Btn full onClick={() => nav.go('minutes', { new: 1, meeting: m.id })}>Write the minutes</Btn>}
-            {m.status === 'planned' && <Btn kind="plain" full onClick={() => setEditing(true)}>Change this meeting</Btn>}
+            {m.status === 'planned' && <Btn kind="plain" full data-tour="sec.meeting_change_button" onClick={() => setEditing(true)}>Change this meeting</Btn>}
             {m.status === 'planned' && <Btn kind="green" full onClick={openHeld}>Mark as held</Btn>}
             {m.status === 'planned' && <Btn kind="plain" full onClick={() => setCancel(true)}>Cancel the meeting (with a reason)</Btn>}
             {m.has_minutes && <Btn kind="plain" full onClick={() => nav.go('minutes')}>See the filed minutes</Btn>}

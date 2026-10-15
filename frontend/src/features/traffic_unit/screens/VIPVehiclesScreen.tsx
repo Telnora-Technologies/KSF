@@ -17,6 +17,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { StatCard } from '../../shared/components/StatCard';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { TourTarget } from '../../tutor/TourTarget';
 import {
   useGetVipVehiclesQuery,
   useMarkVipVehicleEntryMutation,
@@ -311,6 +312,7 @@ const VIPVehiclesScreen = () => {
       </View>
 
       <View style={styles.searchContainer}>
+        <TourTarget id="traffic.vip_search" style={{ flex: 1 }}>
         <View style={styles.searchInputContainer}>
           <Ionicons name="search" size={20} color={theme.colors.textSecondary} />
           <TextInput
@@ -331,6 +333,7 @@ const VIPVehiclesScreen = () => {
             </TouchableOpacity>
           )}
         </View>
+        </TourTarget>
         <TouchableOpacity
           style={styles.addBtn}
           onPress={() => router.push('/(app)/addVipVehicle')}

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import * as Sharing from 'expo-sharing'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { errText, opsRecordApi, RecExportCategory, RecFilters, RecItem } from './opsRecordApi'
+import { TourTarget } from '../../tutor/TourTarget'
 
 // Small pieces shared by the operation record screens. Read-only; nothing here logs.
 
@@ -208,6 +209,7 @@ export const ExportBar: React.FC<{ opId: number; category: RecExportCategory | n
     </TouchableOpacity>
   )
   return (
+    <TourTarget id="rec.export">
     <View style={s.card}>
       <View style={s.row}>
         {category ? (
@@ -224,5 +226,6 @@ export const ExportBar: React.FC<{ opId: number; category: RecExportCategory | n
       {error ? <Text style={[s.note, { color: theme.colors.error }]}>{error}</Text> : null}
       {category ? <Text style={s.note}>The {tabLabel} buttons use the filters you have set.</Text> : null}
     </View>
+    </TourTarget>
   )
 }

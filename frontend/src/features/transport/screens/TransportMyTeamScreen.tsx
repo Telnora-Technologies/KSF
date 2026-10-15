@@ -12,6 +12,7 @@ import {
 } from '../../../state/features/apiSlice'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { TourTarget } from '../../tutor/TourTarget'
 import { AppHeader } from '../../shared/components/AppHeader'
 
 type Person = { id?: number | string; firstname?: string; lastname?: string; contact?: string; name?: string }
@@ -141,7 +142,7 @@ const TransportMyTeamScreen = () => {
       ) : (
         <View style={styles.content}>
           {team.map((group) => (
-            <View key={`${group.program_id}-${group.operation_id}`} style={styles.operationBlock}>
+            <TourTarget key={`${group.program_id}-${group.operation_id}`} id="trn.team_groups"><View style={styles.operationBlock}>
               <Text style={styles.operationTitle}>{group.program_name || group.operation_name}</Text>
               {group.program_id && group.operation_name ? (
                 <Text style={styles.operationSub}>Operation: {group.operation_name}</Text>
@@ -156,7 +157,7 @@ const TransportMyTeamScreen = () => {
                         {rg.title} ({people.length})
                       </Text>
                       {manageHere && (
-                        <TouchableOpacity
+                        <TourTarget id="trn.team_add"><TouchableOpacity
                           onPress={() =>
                             setAdding({
                               programId: group.program_id,
@@ -170,7 +171,7 @@ const TransportMyTeamScreen = () => {
                           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                         >
                           <Ionicons name="add-circle-outline" size={24} color={theme.colors.primary} />
-                        </TouchableOpacity>
+                        </TouchableOpacity></TourTarget>
                       )}
                     </View>
                     {people.length === 0 ? (
@@ -199,7 +200,7 @@ const TransportMyTeamScreen = () => {
                   </View>
                 )
               })}
-            </View>
+            </View></TourTarget>
           ))}
         </View>
       )}

@@ -25,6 +25,7 @@ import {
   useSubmitTransportMessageMutation,
   useGetMyAssignedRouteQuery,
 } from '../../../state/features/apiSlice'
+import { TourTarget } from '../../tutor/TourTarget';
 import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import { canPerformTransportAction, canCoordinatorAccessRoute } from '../utils/transportPermissions'
@@ -348,7 +349,7 @@ const UpdateReportScreen = () => {
         </Section>
 
         <Section title="Confirmed Count">
-          <View style={styles.countInputContainer}>
+          <TourTarget id="trn.confirmed_count"><View style={styles.countInputContainer}>
             <TextInput
               style={styles.countInput}
               placeholder="Enter confirmed passenger count..."
@@ -358,7 +359,7 @@ const UpdateReportScreen = () => {
               onChangeText={setConfirmedCount}
             />
             <Text style={styles.countLabel}>passengers</Text>
-          </View>
+          </View></TourTarget>
         </Section>
 
         <Section title="Update Details">
@@ -448,7 +449,7 @@ const UpdateReportScreen = () => {
           </View>
         )}
 
-        <View style={styles.actionButtons}>
+        <TourTarget id="trn.send_report"><View style={styles.actionButtons}>
           <TouchableOpacity
             style={styles.cancelButton}
             onPress={handleCancel}
@@ -477,7 +478,7 @@ const UpdateReportScreen = () => {
               </>
             )}
           </TouchableOpacity>
-        </View>
+        </View></TourTarget>
       </ScrollView>
     </SafeAreaView>
   )

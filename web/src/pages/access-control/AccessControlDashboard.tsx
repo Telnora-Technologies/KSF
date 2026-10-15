@@ -66,8 +66,8 @@ const AccessControlDashboard: React.FC = () => {
 
       <Section title="Core Functions">
         <TileGrid items={[
-          { Icon: Star, color: COLORS.warning, title: 'Manage VIPs', subtitle: 'Directory & Vehicles', onClick: go('vip-management') },
-          { Icon: Car, color: COLORS.success, title: 'Vehicle Log', subtitle: 'Entry/Exit', onClick: go('vehicle-access-management') },
+          { Icon: Star, color: COLORS.warning, title: 'Manage VIPs', subtitle: 'Directory & Vehicles', tour: 'ac.vip_tile', onClick: go('vip-management') },
+          { Icon: Car, color: COLORS.success, title: 'Vehicle Log', subtitle: 'Entry/Exit', tour: 'ac.vehicle_log_tile', onClick: go('vehicle-access-management') },
           { Icon: FileText, color: COLORS.info, title: 'Report Incident', subtitle: 'Create New', tour: 'incident.report_button', onClick: go('incident-tagging') },
           { Icon: AlertCircle, color: COLORS.error, title: 'Escalate', subtitle: 'Alert QRF', onClick: go('emergency-push') },
           { Icon: List, color: COLORS.violet, title: 'Incident History', subtitle: 'View Logs', onClick: go('incident-logs') },
@@ -86,7 +86,7 @@ const AccessControlDashboard: React.FC = () => {
         </div>
       </Section>
 
-      <button onClick={handleContactCommand} disabled={contactSending} aria-label="Contact command center"
+      <button onClick={handleContactCommand} disabled={contactSending} aria-label="Contact command center" data-tour="ac.contact_command"
         className="w-full flex items-center justify-center gap-3 py-[18px] rounded-2xl bg-red-500 text-white font-black text-base tracking-wide hover:bg-red-600 disabled:opacity-50">
         <AlertTriangle className="w-6 h-6" /> {contactSending ? 'SENDING...' : 'CONTACT COMMAND'}
       </button>

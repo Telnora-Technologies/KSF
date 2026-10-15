@@ -84,7 +84,7 @@ const RequestEquipment: React.FC = () => {
   const recent = mine.slice(0, 5);
 
   return (
-    <div className="bg-white rounded-2xl border border-indigo-200 p-5 space-y-3 shadow-sm">
+    <div data-tour="equip.ask_card" className="bg-white rounded-2xl border border-indigo-200 p-5 space-y-3 shadow-sm">
       <div className="flex items-center gap-3">
         <span className="w-12 h-12 rounded-2xl bg-indigo-600 flex items-center justify-center shrink-0"><PackagePlus className="w-6 h-6 text-white" /></span>
         <div className="flex-1">
@@ -94,7 +94,7 @@ const RequestEquipment: React.FC = () => {
       </div>
 
       {!open && (
-        <button onClick={() => { setOpen(true); setMessage(null); setError(null); }}
+        <button data-tour="equip.ask_open" onClick={() => { setOpen(true); setMessage(null); setError(null); }}
           className="w-full min-h-[44px] h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-base font-extrabold flex items-center justify-center gap-2">
           <PackagePlus className="w-5 h-5" /> Request equipment
         </button>
@@ -114,7 +114,7 @@ const RequestEquipment: React.FC = () => {
             <p className="text-sm font-bold text-gray-900">For: <span className="font-black">{operations[0].name}</span></p>
           )}
 
-          <div className="space-y-2">
+          <div data-tour="equip.ask_lines" className="space-y-2">
             <span className="text-sm font-bold text-gray-900">What do you need?</span>
             {items.length === 0 && <p className="text-sm text-gray-600">The store has no items listed yet. Please ask the Guardian.</p>}
             {lines.map((l, i) => (
@@ -154,7 +154,7 @@ const RequestEquipment: React.FC = () => {
 
           {error && <div className="text-sm font-semibold text-red-700">{error}</div>}
           <div className="flex gap-2">
-            <button onClick={send} disabled={!ready}
+            <button data-tour="equip.ask_send" onClick={send} disabled={!ready}
               className="flex-1 min-h-[44px] h-12 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-base font-extrabold disabled:opacity-50 flex items-center justify-center gap-2">
               {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : null} Send
             </button>
@@ -167,7 +167,7 @@ const RequestEquipment: React.FC = () => {
       {message && <div className="text-sm font-semibold text-emerald-700">{message}</div>}
 
       {recent.length > 0 && (
-        <div className="space-y-2 pt-1">
+        <div data-tour="equip.ask_mine" className="space-y-2 pt-1">
           <h4 className="text-sm font-black text-gray-900">My requests</h4>
           {recent.map((r) => {
             const s = statusText(r);

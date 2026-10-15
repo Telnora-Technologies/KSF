@@ -81,6 +81,7 @@ const EmergencyAlert: React.FC = () => {
         </div>
 
         {!confirming ? (
+          <div data-tour="cc.force_alert_send">
           <Button
             className="w-full bg-red-600 hover:bg-red-700 text-white"
             onClick={() => setConfirming(true)}
@@ -88,6 +89,7 @@ const EmergencyAlert: React.FC = () => {
           >
             <Send className="w-4 h-4 mr-2" /> Send Force Alert
           </Button>
+          </div>
         ) : (
           <div className="space-y-2">
             <p className="text-sm text-gray-700">This will send an emergency alert immediately. Proceed?</p>

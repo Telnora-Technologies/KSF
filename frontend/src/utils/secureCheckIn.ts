@@ -1,31 +1,7 @@
-import * as SecureStore from 'expo-secure-store'
 import * as LocalAuthentication from 'expo-local-authentication'
 
-// Secure check-in: the server only accepts a check-in from the person's own registered phone, after
-// they proved it is them with the phone's fingerprint (or the phone's PIN on a phone that cannot do
-// fingerprints). This file holds the phone's side of that.
-
-const DEVICE_KEY = 'ksf_checkin_device_id'
-
-const randomId = () => {
-  let s = ''
-  for (let i = 0; i < 32; i += 1) s += Math.floor(Math.random() * 16).toString(16)
-  return s
-}
-
-// A random id made once and kept in the phone's secure storage. The server remembers it as "this
-// person's phone". Someone else's phone has a different id, even with the same login.
-export async function getDeviceId(): Promise<string> {
-  try {
-    const existing = await SecureStore.getItemAsync(DEVICE_KEY)
-    if (existing) return existing
-    const fresh = randomId()
-    await SecureStore.setItemAsync(DEVICE_KEY, fresh)
-    return fresh
-  } catch {
-    return ''
-  }
-}
+// Unlock with the phone's own method (fingerprint, or the phone's PIN on a phone that cannot read fingerprints).
+// Check-in no longer uses this (2026-10-15: check-in is location-only); it is used only to confirm received equipment.
 
 export type UnlockMethod = 'biometric' | 'pin'
 

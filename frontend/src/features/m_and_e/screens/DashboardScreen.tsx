@@ -22,6 +22,7 @@ import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { TourTarget } from '../../tutor/TourTarget';
 import { GuideCard } from '../../shared/components/AttendanceCard';
 import { SecretariatForYouCard } from '../../shared/components/SecretariatForYouCard';
 
@@ -49,16 +50,16 @@ const MEDashboardScreen = () => {
                 userAvatar={user?.avatar}
             />
 
-            <View style={styles.statsContainer}>
+            <TourTarget id="me.stats"><View style={styles.statsContainer}>
                 <StatCard count={activeAlerts} label="Alerts" color={theme.colors.error} />
                 <StatCard count={blacklistCount} label="Blacklist" color={theme.colors.warning} />
                 <StatCard count={firedLogsCount} label="Events" color={theme.colors.info} />
-            </View>
+            </View></TourTarget>
 
             <GuideCard />
             <SecretariatForYouCard />
 
-            <DashboardSection title="M&E Controls">
+            <TourTarget id="me.controls"><DashboardSection title="M&E Controls">
                 <ActionGrid items={[
                     { icon: "close-circle", iconColor: theme.colors.error, title: "Blacklist", subtitle: "Threat Intel", href: "/(app)/blacklist" },
                     { icon: "flash", iconColor: "#8B5CF6", title: "Rule Engine", subtitle: "Detections", href: "/(app)/rule_engine" }, // #8B5CF6 (violet) has no matching theme token and isn't a status color - left as a deliberate decorative accent
@@ -68,11 +69,11 @@ const MEDashboardScreen = () => {
                     { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership", tourId: "team.my_team" },
                     { icon: "log-in", iconColor: theme.colors.success, title: "Check-ins", subtitle: "Who checked in, and where", href: "/(app)/attendance", tourId: "attendance.see_who_button" },
                     { icon: "map", iconColor: theme.colors.info, title: "Operation Map", subtitle: "Venue, people and incidents", href: "/(app)/operationMap" },
-                    { icon: "clipboard", iconColor: theme.colors.info, title: "Routine Checks", subtitle: "Status reports from the field", href: "/(app)/routineCheck" },
+                    { icon: "clipboard", iconColor: theme.colors.info, title: "Routine Checks", subtitle: "Status reports from the field", href: "/(app)/routineCheck", tourId: "me.routine_tile" },
                 ]} />
-            </DashboardSection>
+            </DashboardSection></TourTarget>
 
-            <DashboardSection title="Recent Trigger Events">
+            <TourTarget id="me.recent_events"><DashboardSection title="Recent Trigger Events">
                 {triggerLogs && triggerLogs.slice(0, 4).map((log: any, index: number) => (
                     <View key={index} style={styles.eventCard}>
                         <View style={styles.eventInfo}>
@@ -85,15 +86,15 @@ const MEDashboardScreen = () => {
                 {(!triggerLogs || triggerLogs.length === 0) && (
                     <Text style={styles.emptyText}>No recent trigger events</Text>
                 )}
-            </DashboardSection>
+            </DashboardSection></TourTarget>
 
-            <DashboardSection title="Quick Actions">
+            <TourTarget id="me.quick_actions"><DashboardSection title="Quick Actions">
                 <ActionRow icon="list" iconColor={theme.colors.warning} title="View Trigger Logs" subtitle="Full history of fired rules" href="/(app)/rule_engine/logs" />
                 <ActionRow icon="download" iconColor={theme.colors.success} title="Export Compliance" subtitle="Download audit reports" href="/(app)/compliance" />
-                <ActionRow icon="car-sport" iconColor={theme.colors.info} title="Transport Reports" subtitle="Routes, vehicles & alert activity log" href="/(app)/transportReports" />
-                <ActionRow icon="time" iconColor={theme.colors.error} title="Incident History" subtitle="Past Incidents" href="/(app)/incidentHistory" />
-                <ActionRow icon="star" iconColor={theme.colors.warning} title="VIP Report" subtitle="Visit frequency & attendance" href="/(app)/vipReport" />
-            </DashboardSection>
+                <ActionRow icon="car-sport" iconColor={theme.colors.info} title="Transport Reports" subtitle="Routes, vehicles & alert activity log" href="/(app)/transportReports" tourId="me.transport_reports_row" />
+                <ActionRow icon="time" iconColor={theme.colors.error} title="Incident History" subtitle="Past Incidents" href="/(app)/incidentHistory" tourId="me.incident_history_row" />
+                <ActionRow icon="star" iconColor={theme.colors.warning} title="VIP Report" subtitle="Visit frequency & attendance" href="/(app)/vipReport" tourId="me.vip_report_row" />
+            </DashboardSection></TourTarget>
 
         </ScreenContainer>
     );

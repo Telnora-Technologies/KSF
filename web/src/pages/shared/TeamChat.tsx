@@ -547,13 +547,14 @@ const TeamChat: React.FC = () => {
                           <div className={cn('flex items-center justify-end gap-1.5 mt-1 text-[10px]', own ? 'text-white/70' : 'text-gray-400')}>
                             <span>{formatRelativeTime(message.created_at)}</span>
                             {seen && tick && (
-                              <TickBadge state={tick} label={tickLabel(tick, seen, isGroupChat)} />
+                              <span data-tour={combinedMessages.filter((m) => m.sender_id === currentUserId).pop()?.id === message.id ? 'chat.seen_ticks' : undefined} className="inline-flex"><TickBadge state={tick} label={tickLabel(tick, seen, isGroupChat)} /></span>
                             )}
                           </div>
                         </div>
                         {seen && tick && isGroupChat && seen.count > 0 && (
                           <button
                             type="button"
+                            data-tour="chat.seen_by"
                             onClick={() => setSeenSheet(seen)}
                             className="min-h-[44px] px-2 -mt-1 text-xs font-medium text-gray-600 hover:text-gray-900 underline-offset-2 hover:underline"
                           >

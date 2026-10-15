@@ -98,7 +98,7 @@ const VehicleRegistryPanel: React.FC<{ vehicles: ApiVipVehicle[]; loading: boole
     <>
       <div>
         <h2 className="text-lg font-bold text-gray-900 mb-3">New Entry Log</h2>
-        <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm max-w-2xl">
+        <div data-tour="ac.entry_form" className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm max-w-2xl">
           <label className="block text-sm font-bold text-gray-900 mb-2">License Plate *</label>
           <input className={`${inputCls} mb-4 uppercase`} placeholder="e.g. ABC-1234" value={plate} onChange={(e) => setPlate(e.target.value)} />
 
@@ -135,6 +135,7 @@ const VehicleRegistryPanel: React.FC<{ vehicles: ApiVipVehicle[]; loading: boole
 
           <button
             onClick={handleRegister}
+            data-tour="ac.log_entry_button"
             disabled={submitting}
             className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-extrabold text-base rounded-xl py-3.5"
           >
@@ -143,7 +144,7 @@ const VehicleRegistryPanel: React.FC<{ vehicles: ApiVipVehicle[]; loading: boole
         </div>
       </div>
 
-      <div>
+      <div data-tour="ac.recent_activity">
         <h2 className="text-lg font-bold text-gray-900 mb-3">Recent Activity</h2>
         {loading ? (
           <div className="p-5 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-gray-500" /></div>

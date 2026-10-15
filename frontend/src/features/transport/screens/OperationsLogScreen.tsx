@@ -21,6 +21,7 @@ import {
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { RootState } from '../../../state/store'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
+import { TourTarget } from '../../tutor/TourTarget'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { StatusBadge } from '../../shared/components/StatusBadge'
 import { getDispatcherId } from '../../../utils/transportDispatcher'
@@ -111,7 +112,7 @@ const OperationsLogScreen = () => {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         keyboardShouldPersistTaps="handled"
       >
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow} keyboardShouldPersistTaps="handled">
+      <TourTarget id="trn.oplog_tabs"><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsRow} keyboardShouldPersistTaps="handled">
         {LOG_TABS.map((tab) => (
           <TouchableOpacity
             key={tab}
@@ -123,7 +124,7 @@ const OperationsLogScreen = () => {
             <Text style={[styles.tabText, activeTab === tab && styles.tabTextActive]}>{TAB_LABELS[tab]}</Text>
           </TouchableOpacity>
         ))}
-      </ScrollView>
+      </ScrollView></TourTarget>
 
       <View style={styles.searchBox}>
         <Ionicons name="search" size={18} color={theme.colors.textSecondary} />

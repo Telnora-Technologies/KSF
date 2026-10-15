@@ -19,6 +19,7 @@ import { alertErrorReason, emergencyReach, reachedText } from '../../../utils/re
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { AppHeader } from '../../shared/components/AppHeader'
 import { DashboardSection } from '../../shared/components/DashboardSection'
+import { TourTarget } from '../../tutor/TourTarget'
 
 const ForceAlertScreen = ({ headerTitle = 'Force Alert', headerSubtitle = 'Emergency alert to your team and command' }: { headerTitle?: string; headerSubtitle?: string }) => {
   const theme = useAppTheme()
@@ -102,7 +103,7 @@ const ForceAlertScreen = ({ headerTitle = 'Force Alert', headerSubtitle = 'Emerg
           multiline
         />
 
-        <TouchableOpacity
+        <TourTarget id="cc.force_alert_send"><TourTarget id="trn.broadcast_send"><TouchableOpacity
           style={[styles.sendBtn, isSending && styles.sendBtnDisabled]}
           onPress={handleConfirm}
           disabled={isSending}
@@ -117,7 +118,7 @@ const ForceAlertScreen = ({ headerTitle = 'Force Alert', headerSubtitle = 'Emerg
               <Text style={styles.sendBtnText}>SEND FORCE ALERT</Text>
             </>
           )}
-        </TouchableOpacity>
+        </TouchableOpacity></TourTarget></TourTarget>
       </DashboardSection>
     </ScreenContainer>
   )

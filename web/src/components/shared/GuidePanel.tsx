@@ -12,17 +12,17 @@ import { guideApi, ApiGuideMe, ApiGuideTopic, ApiGuideAskResult, ApiGuideTopicSu
 // *Layout.tsx file of each role). A "Take me there" button is shown only when the guide's page
 // exists for the person's role, so it never opens the wrong place.
 export const LAYOUT_PAGES: Record<string, string[]> = {
-  '/admin': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'user-management', 'operations', 'special-roles', 'assign-gideon', 'bulk-import', 'gps-tracking', 'daily-summary', 'emergency-push', 'communication', 'insights', 'findings'],
+  '/admin': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'user-management', 'operations', 'special-roles', 'assign-gideon', 'bulk-import', 'gps-tracking', 'daily-summary', 'emergency-push', 'communication', 'insights', 'findings', 'operation-records', 'roles'],
   '/secretariat': ['dashboard', 'meetings', 'minutes', 'actions', 'letters', 'notices', 'announce', 'register', 'library', 'operation-file', 'attendance', 'matters', 'chat', 'settings', 'notifications'],
-  '/inventory': ['dashboard', 'items', 'requests', 'reports', 'chat', 'settings', 'notifications'],
-  '/m-and-e': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'reports', 'blacklist', 'analytics', 'compliance', 'operation-history', 'my-leadership'],
-  '/gideon': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'broadcast', 'emergency-push', 'incidents', 'central-map'],
-  '/access-control': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'vehicle-access-management', 'incident-tagging', 'emergency-push', 'vip-management', 'lost-found'],
-  '/surveillance': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'tag-incident', 'incident-history', 'emergency-push'],
-  '/crowd-control': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'report-incident', 'incident-logging', 'alerts', 'emergency-push'],
-  '/traffic-unit': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'parking-zones', 'assign-zone-officers', 'emergency-push'],
-  '/quick-response': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'report', 'central-map', 'emergency-push'],
-  '/transport': ['dashboard', 'settings', 'notifications', 'myteam'],
+  '/inventory': ['dashboard', 'items', 'people', 'requests', 'reports', 'chat', 'settings', 'notifications'],
+  '/m-and-e': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'reports', 'blacklist', 'analytics', 'compliance', 'operation-history', 'my-leadership', 'incident-history', 'vip-report', 'transport-reports'],
+  '/gideon': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'broadcast', 'emergency-push', 'incidents', 'central-map', 'operation-report', 'blacklist'],
+  '/access-control': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'vehicle-access-management', 'incident-tagging', 'emergency-push', 'vip-management', 'lost-found', 'blacklist'],
+  '/surveillance': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'tag-incident', 'incident-history', 'emergency-push', 'blacklist'],
+  '/crowd-control': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'report-incident', 'incident-logging', 'alerts', 'emergency-push', 'blacklist'],
+  '/traffic-unit': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'parking-zones', 'assign-zone-officers', 'emergency-push', 'vip-vehicles', 'blacklist'],
+  '/quick-response': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'report', 'central-map', 'emergency-push', 'blacklist'],
+  '/transport': ['dashboard', 'settings', 'notifications', 'myteam', 'programs', 'routes', 'fleet', 'alerts', 'operations'],
   '/conductor': ['dashboard', 'settings', 'notifications'],
   '/finance': ['dashboard', 'warnings', 'money-in', 'payments', 'advances', 'ledger', 'documents', 'accounts', 'budgets', 'reconcile', 'receipts', 'reports', 'setup', 'audit', 'chat', 'settings', 'notifications'],
 };

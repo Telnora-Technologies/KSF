@@ -25,6 +25,7 @@ import { Incident } from '../../../types';
 
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
+import { TourTarget } from '../../tutor/TourTarget';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatCard } from '../../shared/components/StatCard';
 import { ActionGrid } from '../../shared/components/ActionGrid';
@@ -147,6 +148,7 @@ const QRFDashboardScreen = () => {
 
       <ShiftCheckInCard />
 
+      <TourTarget id="qrf.queue">
       <DashboardSection title="QRF Escalation Queue">
         {queueLoading ? (
           <ActivityIndicator color={theme.colors.primary} style={styles.loader} />
@@ -185,7 +187,9 @@ const QRFDashboardScreen = () => {
           <Text style={styles.emptyText}>No escalated incidents waiting</Text>
         )}
       </DashboardSection>
+      </TourTarget>
 
+      <TourTarget id="qrf.assignments">
       <DashboardSection
         title="Critical Assignments"
         actionText="View All"
@@ -232,6 +236,7 @@ const QRFDashboardScreen = () => {
           <Text style={styles.emptyText}>No assigned incidents</Text>
         )}
       </DashboardSection>
+      </TourTarget>
 
       <DashboardSection title="Tactical Map">
         <View style={styles.mapContainer}>
@@ -262,8 +267,8 @@ const QRFDashboardScreen = () => {
           { icon: "notifications", iconColor: theme.colors.warning, title: "Broadcasts", subtitle: "Alerts Feed", href: "/(app)/notifications" },
           { icon: "settings", iconColor: theme.colors.textSecondary, title: "Config", subtitle: "App settings", href: "/(app)/settings" },
           { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership", tourId: "team.my_team" },
-          { icon: "map", iconColor: "#8B5CF6", title: "Central Map", subtitle: "Live operations map", href: "/(app)/centralMap" }, // #8B5CF6 (violet) has no matching theme token and isn't a status color - left as a deliberate decorative accent
-          { icon: "time", iconColor: theme.colors.error, title: "Incident History", subtitle: "Past Incidents", href: "/(app)/qrfIncidentHistory" },
+          { icon: "map", iconColor: "#8B5CF6", title: "Central Map", subtitle: "Live operations map", href: "/(app)/centralMap", tourId: "qrf.map_tile" }, // #8B5CF6 (violet) has no matching theme token and isn't a status color - left as a deliberate decorative accent
+          { icon: "time", iconColor: theme.colors.error, title: "Incident History", subtitle: "Past Incidents", href: "/(app)/qrfIncidentHistory", tourId: "qrf.history_tile" },
         ]} />
       </DashboardSection>
 

@@ -186,8 +186,7 @@ func CheckIn(actor userModel.Users, req model.CheckRequest) (model.View, error) 
 		return model.View{}, errors.New("you have already checked in for this operation")
 	}
 
-	device, gerr := guardCheck(db, actor, opID, "in", req)
-	if gerr != nil {
+	if gerr := guardCheck(db, actor, opID, "in", req); gerr != nil {
 		return model.View{}, gerr
 	}
 
@@ -200,10 +199,6 @@ func CheckIn(actor userModel.Users, req model.CheckRequest) (model.View, error) 
 		InLongitude:  req.Longitude,
 		InAddress:    trim(req.Address, 255),
 		MockLocation: req.MockLocation,
-		DeviceId:     device,
-	}
-	if device != "" {
-		rec.UnlockMethod = req.UnlockMethod
 	}
 	if meters, outside, ok := venueDistance(db, opID, req.Latitude, req.Longitude); ok {
 		rec.InDistanceM = &meters
@@ -255,7 +250,7 @@ func CheckOut(actor userModel.Users, req model.CheckRequest) (model.View, error)
 	}
 	opID := rec.OperationId
 
-	if _, gerr := guardCheck(db, actor, opID, "out", req); gerr != nil {
+	if gerr := guardCheck(db, actor, opID, "out", req); gerr != nil {
 		return model.View{}, gerr
 	}
 

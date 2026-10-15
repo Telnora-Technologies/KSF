@@ -308,11 +308,12 @@ const RoutesManagement: React.FC = () => {
       )}
 
       {/* Routes Overview */}
-      <div className="space-y-3">
+      <div data-tour="trn.routes_list" className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-[17px] font-bold text-gray-800">Routes Overview</h2>
           <button
             onClick={openCreateModal}
+            data-tour="trn.add_route_button"
             className="flex items-center gap-1 px-2.5 py-1.5 bg-primary-500 text-white rounded-lg text-xs font-bold hover:bg-primary-600"
           >
             <Plus className="w-4 h-4" />
@@ -412,6 +413,7 @@ const RoutesManagement: React.FC = () => {
         </button>
         <button
           onClick={goBroadcast}
+          data-tour="trn.routes_broadcast"
           className="flex-1 py-3 bg-gray-800 text-white rounded-xl text-xs font-bold hover:bg-gray-900"
         >
           Broadcast to Routes

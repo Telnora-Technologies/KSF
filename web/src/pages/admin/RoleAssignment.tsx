@@ -130,6 +130,7 @@ const RoleAssignment: React.FC = () => {
           {users.map(u => (
             <button
               key={u.id}
+              data-tour={users[0]?.id === u.id ? 'role.user_row' : undefined}
               onClick={() => openModal(u)}
               className="w-full text-left bg-white border border-gray-200 rounded-lg p-4 hover:bg-gray-50 flex items-center justify-between gap-3"
             >
@@ -159,7 +160,7 @@ const RoleAssignment: React.FC = () => {
               Admin, Monitoring/M&amp;E, Finance, Secretariat, Inventory and the four Transport roles are granted here.
               Every other role comes from an operation&apos;s roster instead.
             </p>
-            <div ref={rolesBox} onScroll={checkRolesEnd} className="space-y-2 mb-2 overflow-y-auto min-h-0 pr-1">
+            <div data-tour="role.list" ref={rolesBox} onScroll={checkRolesEnd} className="space-y-2 mb-2 overflow-y-auto min-h-0 pr-1">
               {assignableRoles.length > 0 ? assignableRoles.map(role => (
                 <label key={role.id} className="flex items-center justify-between p-3 border border-gray-200 rounded-md cursor-pointer hover:bg-gray-50">
                   <span className="text-sm text-gray-900">{grantableLabel(role.name)}</span>
@@ -177,7 +178,7 @@ const RoleAssignment: React.FC = () => {
             )}
             <div className="mb-4" />
             <div className="flex gap-3">
-              <Button onClick={handleSave} disabled={isSaving} className="flex-1 bg-gray-900 hover:bg-gray-800 text-white">
+              <Button data-tour="role.save" onClick={handleSave} disabled={isSaving} className="flex-1 bg-gray-900 hover:bg-gray-800 text-white">
                 {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                 Save
               </Button>

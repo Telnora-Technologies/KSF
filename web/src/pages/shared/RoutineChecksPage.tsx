@@ -389,7 +389,7 @@ const RoutineChecksPage: React.FC = () => {
 
       <h2 className="text-xs font-extrabold uppercase tracking-wide text-gray-500 pt-2">Routine checks · {!day || day === todayWat ? 'Today' : day}</h2>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-tour="me.routine_filters" className="flex flex-wrap items-center gap-2">
         <input type="date" value={day || todayWat} max={todayWat}
           onChange={(e) => { setDay(e.target.value === todayWat ? '' : e.target.value); setOpFilter(0); }}
           className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm font-bold text-gray-900" />

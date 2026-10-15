@@ -21,6 +21,7 @@ import { ScreenContainer } from '../../shared/components/ScreenContainer';
 import { AppHeader } from '../../shared/components/AppHeader';
 import { DashboardSection } from '../../shared/components/DashboardSection';
 import { StatusBadge } from '../../shared/components/StatusBadge';
+import { TourTarget } from '../../tutor/TourTarget';
 
 const IncidentHistoryCard = ({ incident, theme, styles }: { incident: Incident, theme: any, styles: any }) => {
     const isResolved = (incident.status || '').toLowerCase() === 'closed';
@@ -98,7 +99,7 @@ const IncidentHistoryScreen = () => {
         >
             <AppHeader title="Incident History" subtitle={subtitle} icon="warning" showBackButton />
 
-            <View style={styles.searchSection}>
+            <TourTarget id="me.incident_search"><View style={styles.searchSection}>
                 <View style={styles.searchBar}>
                     <Ionicons name="search" size={20} color={theme.colors.textSecondary} />
                     <TextInput
@@ -109,9 +110,9 @@ const IncidentHistoryScreen = () => {
                         onChangeText={setSearchQuery}
                     />
                 </View>
-            </View>
+            </View></TourTarget>
 
-            <View style={styles.filterSection}>
+            <TourTarget id="me.incident_severity"><View style={styles.filterSection}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll} keyboardShouldPersistTaps="handled">
                     <TouchableOpacity
                         style={[styles.filterChip, !filterSeverity && styles.filterChipActive]}
@@ -135,7 +136,7 @@ const IncidentHistoryScreen = () => {
                         </TouchableOpacity>
                     ))}
                 </ScrollView>
-            </View>
+            </View></TourTarget>
 
             <DashboardSection title={`Incidents (${filteredIncidents.length})`}>
                 {isLoading ? (

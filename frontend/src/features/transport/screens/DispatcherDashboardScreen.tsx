@@ -42,6 +42,7 @@ import { AppHeader } from '../../shared/components/AppHeader'
 import { DashboardSection } from '../../shared/components/DashboardSection'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
 import { StatusBadge } from '../../shared/components/StatusBadge'
+import { TourTarget } from '../../tutor/TourTarget'
 import { EmergencyAlertButton } from '../../shared/components/EmergencyAlertButton'
 import { SecretariatForYouCard } from '../../shared/components/SecretariatForYouCard'
 
@@ -522,7 +523,7 @@ const DispatcherDashboardScreen = () => {
         userAvatar={user?.avatar}
       />
 
-      <EmergencyAlertButton />
+      <TourTarget id="trn.emergency_button"><EmergencyAlertButton /></TourTarget>
       <SecretariatForYouCard />
 
       {/* G5: the "Vehicle Assignment" tile used to sit here, but directly
@@ -537,11 +538,11 @@ const DispatcherDashboardScreen = () => {
           same dashboard. */}
       <DashboardSection title="Quick Links">
         <ActionGrid items={[
-          { icon: "list", iconColor: theme.colors.info, title: "Operations Log", subtitle: "Activity log", href: "/(app)/transportOperationsLog" },
+          { icon: "list", iconColor: theme.colors.info, title: "Operations Log", subtitle: "Activity log", href: "/(app)/transportOperationsLog", tourId: "trn.ops_log_tile" },
         ]} />
       </DashboardSection>
 
-      <DashboardSection
+      <TourTarget id="trn.action_queue"><DashboardSection
         title={`Action Queue (${queueItems.length})`}
         actionText="View All"
         onActionPress={() => router.push('/(app)/transportAlertsTasks')}
@@ -576,9 +577,9 @@ const DispatcherDashboardScreen = () => {
             <Text style={styles.emptyStateText}>No pending tasks or unread route messages.</Text>
           </View>
         )}
-      </DashboardSection>
+      </DashboardSection></TourTarget>
 
-      <DashboardSection
+      <TourTarget id="trn.vehicle_requests"><DashboardSection
         title={`Vehicle Requests (${pendingVehicleRequests.length})`}
         actionText="Fleet"
         onActionPress={() => router.push('/(app)/transportFleet')}
@@ -597,7 +598,7 @@ const DispatcherDashboardScreen = () => {
               </Text>
               <View style={styles.broadcastFooter}>
                 <Text style={styles.broadcastMeta}>{formatRelativeTime(request.created_at)}</Text>
-                <TouchableOpacity
+                <TourTarget id="trn.fulfill_button"><TouchableOpacity
                   style={styles.acknowledgeButton}
                   disabled={isFulfilling}
                   onPress={() => handleFulfillRequest(request.id, request.requested_count)}
@@ -605,7 +606,7 @@ const DispatcherDashboardScreen = () => {
                   accessibilityRole="button"
                 >
                   <Text style={styles.acknowledgeButtonText}>Fulfill</Text>
-                </TouchableOpacity>
+                </TouchableOpacity></TourTarget>
               </View>
             </View>
           ))
@@ -615,7 +616,7 @@ const DispatcherDashboardScreen = () => {
             <Text style={styles.emptyStateText}>No pending vehicle requests.</Text>
           </View>
         )}
-      </DashboardSection>
+      </DashboardSection></TourTarget>
 
       <DashboardSection
         title={`Broadcasts${visibleBroadcasts.length ? ' (Limited)' : ''}`}
@@ -660,7 +661,7 @@ const DispatcherDashboardScreen = () => {
         )}
       </DashboardSection>
 
-      <DashboardSection
+      <TourTarget id="trn.active_routes"><DashboardSection
         title="Active Routes Monitor"
         actionText="Central Map"
         onActionPress={() => router.push('/(app)/centralMap')}
@@ -763,7 +764,7 @@ const DispatcherDashboardScreen = () => {
             <Text style={styles.emptyStateText}>No active routes for the current program.</Text>
           </View>
         )}
-      </DashboardSection>
+      </DashboardSection></TourTarget>
     </ScreenContainer>
   )
 }

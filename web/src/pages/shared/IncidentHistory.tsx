@@ -69,7 +69,7 @@ const IncidentHistory: React.FC<IncidentHistoryProps> = ({ reportType, subtitle 
             <p className="text-sm text-gray-600">{subtitle}</p>
           </div>
         </div>
-        <div className="relative w-full sm:w-72">
+        <div data-tour="me.incident_search" className="relative w-full sm:w-72">
           <Search className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" />
           <input
             type="text"
@@ -81,7 +81,7 @@ const IncidentHistory: React.FC<IncidentHistoryProps> = ({ reportType, subtitle 
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div data-tour="me.incident_severity" className="flex flex-wrap gap-2">
         {[null, 'critical', 'moderate', 'minor'].map(sev => (
           <button
             key={sev || 'all'}

@@ -30,6 +30,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import { ResolutionType } from '../../../types';
 
 import { ScreenContainer } from '../../shared/components/ScreenContainer';
+import { TourTarget } from '../../tutor/TourTarget';
 import { StatusBadge } from '../../shared/components/StatusBadge';
 
 const QRFIncidentDetailScreen = () => {
@@ -456,6 +457,7 @@ const QRFIncidentDetailScreen = () => {
               </View>
             )}
 
+            <TourTarget id="qrf.workflow">
             <View style={styles.workflowSection}>
               <Text style={styles.sectionTitle}>Workflow Actions</Text>
               <View style={styles.buttonGrid}>
@@ -521,6 +523,7 @@ const QRFIncidentDetailScreen = () => {
                 )}
               </View>
             </View>
+            </TourTarget>
 
             {/* G4: found alongside the Attach Evidence fix - Add Note shares
                 the exact same server-side rule (only the assigned responder
