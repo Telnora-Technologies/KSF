@@ -14,7 +14,7 @@ import (
 )
 
 // programScopeMiddleware keeps every program- or route-scoped transport call to
-// the programs the caller actually works on (Admin and M&E: all). A coordinator
+// the programs the caller actually works on (Admin: all). A coordinator
 // or conductor assigned to a route may still open that route.
 func programScopeMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

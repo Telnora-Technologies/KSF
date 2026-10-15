@@ -10,6 +10,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/ksf-service/pkg/transport/repository"
+	"github.com/ksf-service/pkg/transport/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 	req "github.com/ksf-service/utils/http"
@@ -21,7 +22,9 @@ func Router(router *mux.Router) {
 
 	// All transport routes require authentication
 	baseRoute.Use(req.AuthMiddleware)
-	// Program/route-scoped calls only for people on that program (Admin/M&E: all).
+	// Owner decision 2026-10-15: M&E has no business with transport at all.
+	baseRoute.Use(refuseMonitoringMiddleware)
+	// Program/route-scoped calls only for people on that program (Admin: all).
 	baseRoute.Use(programScopeMiddleware)
 
 	// ==================== DASHBOARD ROUTES ====================
@@ -37,7 +40,7 @@ func Router(router *mux.Router) {
 	programsRoute.HandleFunc("/creatable-operations", GetProgramCreatableOperationsHandler).Methods("GET")
 	// Create program - requires transport lead role
 	programsRoute.HandleFunc("", AuthMiddlewareTransportLead(CreateProgramHandler)).Methods("POST")
-	// Get all programs - transport staff (Lead/Dispatcher/Coordinator) + M&E only.
+	// Get all programs - transport staff (Lead/Dispatcher/Coordinator) only.
 	// G5: previously had no role check at all beyond being signed in.
 	programsRoute.HandleFunc("", AuthMiddlewareTransportViewer(GetAllProgramsHandler)).Methods("GET")
 	// Get program by ID - same scope as above.
@@ -200,6 +203,20 @@ func Router(router *mux.Router) {
 	returnRoute.HandleFunc("/assign-vehicle", AuthMiddlewareTransportLead(AssignReturnVehicleHandler)).Methods("POST")
 	// Update return vehicle status - requires transport lead or ops
 	returnRoute.HandleFunc("/assignments/{id:[0-9]+}/status", AuthMiddlewareTransportLeadOrOps(UpdateReturnVehicleStatusHandler)).Methods("PUT")
+}
+
+// refuseMonitoringMiddleware shuts M&E out of every transport route, including
+// the ones that carry no role check of their own (fleet, alerts, dashboard,
+// return transport, eligible lists). A person who is M&E AND also holds a
+// transport role or Admin is not refused: the other role decides.
+func refuseMonitoringMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if usecase.IsMonitoringOnly(req.GetLoggedInUser(r)) {
+			req.SendSuccessResponse(w, false, nil, "Unauthorized - Transport staff access required", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // AuthMiddlewareTransportLead wraps a handler with transport lead authorization check
@@ -454,7 +471,7 @@ func AuthMiddlewareTransportLeadOrDispatcher(handler http.HandlerFunc) http.Hand
 
 // AuthMiddlewareTransportStaff wraps a handler for an action any of the 3
 // working transport roles (Lead, Dispatcher, Coordinator) may take — not
-// Conductor, not M&E, and not every other signed-in account. G5: used for
+// Conductor, and not every other signed-in account. G5: used for
 // raising a transport alert, which previously had no role check at all.
 func AuthMiddlewareTransportStaff(handler http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -471,8 +488,8 @@ func AuthMiddlewareTransportStaff(handler http.HandlerFunc) http.HandlerFunc {
 
 // AuthMiddlewareTransportViewer wraps a handler for read-only transport
 // program/route data meant for anyone actually working transport (Lead,
-// Dispatcher, Coordinator) plus M&E, who reviews transport activity without
-// holding a transport role themselves. G5: these program/route-list
+// Dispatcher, Coordinator). M&E is not let in (owner decision 2026-10-15).
+// G5: these program/route-list
 // endpoints previously had no role check at all beyond being signed in, so
 // any authenticated account of any role — not just transport staff —
 // could read every transport route and program in the organisation.
@@ -481,8 +498,7 @@ func AuthMiddlewareTransportViewer(handler http.HandlerFunc) http.HandlerFunc {
 		user := req.GetLoggedInUser(r)
 		if isTransportLead(user) ||
 			userUsecase.CallerHasRole(user, userModel.ROLE_TRANSPORT_DISPATCHER) ||
-			userUsecase.CallerHasRole(user, userModel.ROLE_TRANSPORT_COORDINATOR) ||
-			userUsecase.CallerHasRole(user, userModel.ROLE_MONITORING) {
+			userUsecase.CallerHasRole(user, userModel.ROLE_TRANSPORT_COORDINATOR) {
 			handler(w, r)
 			return
 		}

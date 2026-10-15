@@ -2,7 +2,7 @@ package test
 
 // Proves the transport program access rule against the real local MySQL
 // database: a program is visible to its creator and to people on its staff
-// list, and to nobody else (Admin/M&E aside, which need role rows).
+// list, and to nobody else (Admin aside, which needs a role row; M&E is refused, see the usecase test).
 
 import (
 	"fmt"

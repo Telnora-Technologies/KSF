@@ -45,8 +45,8 @@ func init() {
 		"routine check issues", "issues only", "routine issues", "see routine checks", "routin check issues"}
 	tutorAliases["me-incident-history"] = []string{"incident history", "past incidents", "old incidents", "search incidents", "incident search", "incident logs",
 		"read incident history", "incidnt history", "incident histroy"}
-	tutorAliases["me-reports"] = []string{"transport reports", "vip report", "vip reports", "transport and vip reports", "the vip report", "vip visits",
-		"on site now", "read the reports", "vip repot", "transport repots"}
+	tutorAliases["me-reports"] = []string{"vip report", "vip reports", "the vip report", "vip visits",
+		"on site now", "read the reports", "vip repot"}
 
 	// Words that more than one role would say: the lesson named is the person's own, else its sibling that they have.
 	for id, alts := range map[string][]string{

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { MapPin, Bus, CheckCircle, RefreshCw, Users as UsersIcon } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import ForYouCard from '../../components/shared/ForYouCard';
+import { GuideCard } from '../../components/shared/AttendanceCard';
 import { transportApi } from '../../services/api';
 import { ConductorRoute, ConductorVehicleAssignment, VehicleAssignmentStatus } from '../../types';
 
@@ -138,6 +139,8 @@ const ConductorDashboard: React.FC = () => {
         <h1 className="text-2xl font-bold text-gray-900">My Vehicle</h1>
         <p className="text-sm text-gray-500 mt-1">Your route, vehicle assignments, and trip reporting.</p>
       </div>
+
+      <GuideCard />
 
       <ForYouCard />
 

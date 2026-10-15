@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Users, AlertTriangle, CheckCircle, LogOut, RefreshCw, MessageCircle, Bell as BellIcon, Settings as SettingsIcon, AlertCircle, Paperclip, Send, Image as ImageIcon, XCircle } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ForYouCard from '../../components/shared/ForYouCard';
+import { GuideCard } from '../../components/shared/AttendanceCard';
 import { useAuth } from '../../hooks/useAuth';
 import { transportApi } from '../../services/api';
 import { CoordinatorMyRouteResponse, TransportAlert } from '../../types';
@@ -308,7 +309,7 @@ const CoordinatorDashboard: React.FC = () => {
         </main>
       ) : (
       <main className="p-6 max-w-6xl mx-auto">
-        <div className="mb-6 max-w-3xl"><ForYouCard /></div>
+        <div className="mb-6 max-w-3xl space-y-4"><GuideCard /><ForYouCard /></div>
         {/* Current Task + Route Overview - the phone's Field Mission layout */}
         {assignedRoute && (
           <div className="mb-6 space-y-2">

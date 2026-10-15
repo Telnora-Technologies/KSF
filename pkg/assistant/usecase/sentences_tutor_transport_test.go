@@ -90,7 +90,7 @@ func TestSentencesTutorME(t *testing.T) {
 		{"teach me about routine checks", "me-routine-issues"}, {"walk me through the issues i am alerted about", "me-routine-issues"},
 		{"teach me incident history", "me-incident-history"}, {"show me how to search incidents", "me-incident-history"},
 		{"walk me through past incidents", "me-incident-history"}, {"teach me incidnt history", "me-incident-history"},
-		{"teach me the vip report", "me-reports"}, {"show me how to read the transport reports", "me-reports"}, {"walk me through transport and vip reports", "me-reports"},
+		{"teach me the vip report", "me-reports"}, {"show me how to read the vip reports", "me-reports"}, {"walk me through the vip report", "me-reports"},
 		{"teach me analytics", "me-analytics"},
 	}
 	for _, r := range rows {
@@ -136,7 +136,7 @@ func TestSentencesTutorTransportNotForOthers(t *testing.T) {
 	}
 	// the M&E lessons are for M&E alone
 	meTexts := []string{"teach me my m and e home", "teach me the team overview", "teach me incident history", "teach me the vip report", "teach me issues only",
-		"walk me through transport and vip reports", "teach me about routine checks"}
+		"walk me through the vip report", "teach me about routine checks"}
 	for _, who := range []string{"admin", "member", "lead", "secretary", "guardian", "gideon", "traffic", "tlead", "tdisp", "tcoord", "tcond"} {
 		for _, text := range meTexts {
 			clearTutor(t, w)

@@ -13,7 +13,6 @@ import OperationReports from '../admin/OperationReports';
 import IncidentHistory from '../shared/IncidentHistory';
 import MyLeadership from './MyLeadership';
 import VipReport from './VipReport';
-import TransportReports from './TransportReports';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -59,8 +58,6 @@ const MonitoringEvaluationLayout: React.FC = () => {
         return <MyLeadership readOnly showOversight />;
       case 'vip-report':
         return <VipReport />;
-      case 'transport-reports':
-        return <TransportReports />;
       case 'blacklist':
         return <MEBlacklist />;
       case 'triggers':

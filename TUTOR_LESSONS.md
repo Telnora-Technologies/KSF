@@ -138,10 +138,10 @@ Files: `pkg/tutor/model/catalog_transport.go`, `catalog_me.go`, `targets_transpo
 | See every team (My Team overview) (`me-my-team`) | monitoring_evaluation | 5 | 2 | 3 |
 | Routine checks and issues you are alerted about (`me-routine-issues`) | monitoring_evaluation | 5 | 2 | 4 |
 | Incident History (`me-incident-history`) | monitoring_evaluation | 5 | 2 | 3 |
-| Transport and VIP reports (`me-reports`) | monitoring_evaluation | 7 | 2 | 4 |
+| The VIP report (`me-reports`) | monitoring_evaluation | 5 | 2 | 3 |
 
 14 lessons (9 Transport + 5 M&E). M&E also keeps `who-checked-in` and `me-analytics` from the field set.
 
-New website pages the tutor can open for the transport roles: programs, routes, fleet, alerts, operations (added to `LAYOUT_PAGES` in `GuidePanel.tsx`), and for M&E: incident-history, vip-report, transport-reports. The Coordinator website page has no `?page=` screens beyond Home, so its lesson uses Home targets only.
+New website pages the tutor can open for the transport roles: programs, routes, fleet, alerts, operations (added to `LAYOUT_PAGES` in `GuidePanel.tsx`), and for M&E: incident-history, vip-report (M&E has no transport pages since 2026-10-15). The Coordinator website page has no `?page=` screens beyond Home, so its lesson uses Home targets only.
 
 Assistant: "teach me how to assign a vehicle" starts `trn-lead-vehicles` for the Lead and `trn-disp-queue` for the Dispatcher (words that two roles would say are listed in `tutorLessonVariants`). "teach me my team" and "teach me about routine checks" start the M&E version for M&E. Tests: `sentences_tutor_transport_test.go` (about 60 sentences and guard rows that the Admin, field roles and the other transport roles are never given these lessons) and `pkg/tutor/usecase/tutor_transport_test.go`.

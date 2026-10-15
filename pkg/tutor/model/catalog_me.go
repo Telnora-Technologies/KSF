@@ -1,7 +1,7 @@
 package model
 
 // M&E lessons (Monitoring and Evaluation, a permanent role): the home screen, the My Team overview, routine checks and the issues
-// M&E is alerted about, Incident History, and the Transport and VIP reports. M&E only reads on these screens, so no step here points at
+// M&E is alerted about, Incident History, and the VIP report. M&E only reads on these screens, so no step here points at
 // a button that sends or changes anything. Same rules as catalog.go: real words from the real screens and the single verb "tap".
 // The existing M&E lessons (who-checked-in, me-analytics) stay in catalog_field.go.
 
@@ -107,16 +107,12 @@ var meLessons = []Lesson{
 		},
 	},
 	{
-		ID: "me-reports", Title: "Transport and VIP reports", Category: catMERole,
-		Summary: "Open the Transport Reports feed and the VIP Report, and read their counts.",
-		Minutes: 4, Audience: []string{guideModel.AudienceME},
+		ID: "me-reports", Title: "The VIP report", Category: catMERole,
+		Summary: "Open the VIP Report and read its counts.",
+		Minutes: 3, Audience: []string{guideModel.AudienceME},
 		Steps: []Step{
-			{ID: "ttile", Kind: KindTap, Target: "me.transport_reports_row", Screen: "dashboard",
-				Text: "Tap “Transport Reports” under Quick Actions.", Hint: "It is in the Quick Actions list further down the home screen."},
-			{ID: "there", Kind: KindScreen, Screen: "me-transport",
-				Text: "This is Transport Reports, the transport activity feed (programs, routes, vehicles and alerts). It is for reading only. If it says you may not see something, that is the rule, not a fault."},
 			{ID: "vtile", Kind: KindTap, Target: "me.vip_report_row", Screen: "dashboard",
-				Text: "Go back Home and tap “VIP Report” under Quick Actions.", Hint: "It is in the Quick Actions list, below Incident History."},
+				Text: "Tap “VIP Report” under Quick Actions.", Hint: "It is in the Quick Actions list, below Incident History."},
 			{ID: "vhere", Kind: KindScreen, Screen: "me-vip",
 				Text: "This is the VIP Report: how often each VIP visits and who is on site now."},
 			{ID: "stats", Kind: KindLook, Target: "me.vip_stats", Screen: "me-vip",
@@ -129,8 +125,8 @@ var meLessons = []Lesson{
 		Quiz: []Question{
 			{Text: "What does On Site Now count?", Choices: []string{"VIPs who are at the venue at this moment", "All VIPs ever recorded", "Vehicles in the fleet"}, Correct: 0,
 				Explanation: "On Site Now counts VIPs who have arrived and not yet left."},
-			{Text: "Can you change anything in these reports?", Choices: []string{"No, they are for reading", "Yes, edit any line", "Only the search box"}, Correct: 0,
-				Explanation: "Both reports are read-only for M&E."},
+			{Text: "Can you change anything in the VIP report?", Choices: []string{"No, it is for reading", "Yes, edit any line", "Only the search box"}, Correct: 0,
+				Explanation: "The VIP report is read-only for M&E."},
 		},
 	},
 }

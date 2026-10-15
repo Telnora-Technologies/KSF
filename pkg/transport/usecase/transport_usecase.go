@@ -1321,7 +1321,7 @@ func LogOperation(userID uint, action, entityType string, entityID uint, entityN
 }
 
 // GetOperationsLogs retrieves operation logs
-// GetOperationsLogs lists the log for actor: Admin and M&E see everything,
+// GetOperationsLogs lists the log for actor: Admin sees everything,
 // everyone else only entries about programs they are on (plus their own
 // entries and fleet entries).
 func GetOperationsLogs(entityType string, entityID uint, page, limit int, actor userModel.Users) ([]model.TransportOperationsLog, int64, error) {

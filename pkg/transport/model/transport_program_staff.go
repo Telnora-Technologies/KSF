@@ -3,8 +3,8 @@ package model
 import "time"
 
 // TransportProgramStaff says who works a transport program and in which
-// transport role. It is the source of truth for program access: Admin and M&E
-// see every program, a Lead sees the programs they created or are staffed on,
+// transport role. It is the source of truth for program access: Admin
+// sees every program, a Lead sees the programs they created or are staffed on,
 // and Dispatchers / Coordinators / Conductors see the programs they are
 // staffed on. One person can be staffed on several programs, and can hold more than one transport role on the same program.
 type TransportProgramStaff struct {

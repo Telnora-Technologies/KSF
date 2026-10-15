@@ -25,7 +25,7 @@ const ITEMS: RoleNavItem[] = [
 ];
 const PARENTS: Record<string, string> = {
   operations: 'dashboard', 'operation-history': 'dashboard', 'operation-summaries': 'dashboard', 'incident-history': 'dashboard', 'vip-report': 'dashboard',
-  'transport-reports': 'dashboard', notifications: 'dashboard',
+  notifications: 'dashboard',
 };
 
 const MESidebar: React.FC<MESidebarProps> = (props) => (

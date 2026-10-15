@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { XCircle, Zap, ShieldCheck, BarChart3, Layers, Star, List, Download, Car, Clock, LineChart } from 'lucide-react';
+import { XCircle, Zap, ShieldCheck, BarChart3, Layers, Star, List, Download, Clock, LineChart } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader, StatBox, StatRow, Section, TileGrid, RowList, COLORS, STAT } from '../../components/dashboard/DashboardParts';
 import { GuideCard } from '../../components/shared/AttendanceCard';
@@ -77,7 +77,6 @@ const MEDashboard: React.FC = () => {
         <RowList items={[
           { Icon: List, color: COLORS.warning, title: 'View Trigger Logs', subtitle: 'Full history of fired rules', onClick: go('triggers') },
           { Icon: Download, color: COLORS.success, title: 'Export Compliance', subtitle: 'Download audit reports', onClick: go('compliance') },
-          { Icon: Car, color: COLORS.info, title: 'Transport Reports', subtitle: 'Routes, vehicles & alert activity log', tour: 'me.transport_reports_row', onClick: go('transport-reports') },
           { Icon: Clock, color: COLORS.error, title: 'Incident History', subtitle: 'Past Incidents', tour: 'me.incident_history_row', onClick: go('incident-history') },
           { Icon: Star, color: COLORS.warning, title: 'VIP Report', subtitle: 'Visit frequency & attendance', tour: 'me.vip_report_row', onClick: go('vip-report') },
         ]} />

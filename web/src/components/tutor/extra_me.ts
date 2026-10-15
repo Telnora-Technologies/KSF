@@ -5,7 +5,6 @@ export const EXTRA_TARGETS_ME = [
   'me.recent_events',
   'me.quick_actions',
   'me.routine_tile',
-  'me.transport_reports_row',
   'me.incident_history_row',
   'me.vip_report_row',
   'me.team_card',
@@ -18,6 +17,5 @@ export const EXTRA_TARGETS_ME = [
 ] as const;
 export const EXTRA_SCREENS_ME: Record<string, string[]> = {
   'me-incidents': ['incident-history'],
-  'me-transport': ['transport-reports'],
   'me-vip': ['vip-report'],
 };

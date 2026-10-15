@@ -2016,7 +2016,7 @@ This document provides a comprehensive list of all API endpoints available in th
 
 ## Transport program staff (`/api/v1/transport`) - added 2026-10-06
 
-A transport program is its own event (its `operation_id` is optional) with a staff list. Admin and M&E see every program; anyone else sees only programs they created or are staffed on (or, for older programs tied to an operation, are rostered on in a transport role). Every program-scoped or route-scoped call under `/api/v1/transport` (including by-id alert, vehicle-assignment and vehicle-request calls) returns 403 for people not on that program.
+A transport program is its own event (its `operation_id` is optional) with a staff list. Only Admin sees every program (M&E has no transport access at all since 2026-10-15: every `/api/v1/transport` route returns 403 "Unauthorized - Transport staff access required" for an M&E-only account); anyone else sees only programs they created or are staffed on (or, for older programs tied to an operation, are rostered on in a transport role). Every program-scoped or route-scoped call under `/api/v1/transport` (including by-id alert, vehicle-assignment and vehicle-request calls) returns 403 for people not on that program.
 
 #### `GET /api/v1/transport/programs/{id}/staff`
 Staff rows of the program: `user_id`, `name`, `username`, `role`, `program_id`. Anyone on the program.

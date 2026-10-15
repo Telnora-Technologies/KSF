@@ -10,21 +10,39 @@ import (
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
 )
 
-// Program access. Admin and M&E see every transport program. Everyone else
+// Program access. Only Admin sees every transport program (M&E has no
+// transport access at all, owner decision 2026-10-15). Everyone else
 // sees a program when they created it or are on its staff list. The linked
 // operation's roster does not count (the migration copied those people into
 // the staff lists). Nothing else opens a program, so a person only ever sees the programs
 // they actually work on.
 
-// sees every program: Admin and M&E.
+// sees every program: Admin only.
 func seesAllPrograms(actor userModel.Users) bool {
-	return userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_MONITORING)
+	return userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN)
+}
+
+// IsMonitoringOnly reports whether actor is M&E with no Admin or transport
+// role to fall back on. Such a person is refused everywhere in transport.
+func IsMonitoringOnly(actor userModel.Users) bool {
+	if !userUsecase.CallerHasRole(actor, userModel.ROLE_MONITORING) || userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
+		return false
+	}
+	for _, r := range userModel.TransportRoles {
+		if userUsecase.CallerHasRole(actor, r) {
+			return false
+		}
+	}
+	return true
 }
 
 // CanAccessProgram reports whether actor may see and work with the program.
 func CanAccessProgram(actor userModel.Users, programId uint) (bool, error) {
 	if seesAllPrograms(actor) {
 		return true, nil
+	}
+	if IsMonitoringOnly(actor) {
+		return false, nil
 	}
 	program, err := repository.GetProgramByID(programId)
 	if err != nil {
@@ -194,11 +212,14 @@ func visibleProgramScope(actor userModel.Users) *repository.ProgramScope {
 }
 
 // visibleProgramIDs returns the ids of programs actor may see; all=true means
-// no filter (Admin/M&E).
+// no filter (Admin). M&E gets an empty list.
 func visibleProgramIDs(actor userModel.Users) (ids []uint, all bool, err error) {
 	scope := visibleProgramScope(actor)
 	if scope == nil {
 		return nil, true, nil
+	}
+	if IsMonitoringOnly(actor) {
+		return []uint{}, false, nil
 	}
 	q := database.GetDB().Model(&model.TransportProgram{}).Select("id").
 		Where("creator_id = ? OR id IN (SELECT program_id FROM transport_program_staff WHERE user_id = ?)", scope.UserID, scope.UserID)

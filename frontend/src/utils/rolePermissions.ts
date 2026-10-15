@@ -369,7 +369,6 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
       'blacklist/edit', 'blacklist/items', 'blacklist/bulk', 'rule_engine/index', 'rule_engine/logs',
       'compliance/index', 'notifications', 'settings',
       'incidentHistory',
-      'transportReports',
       'operationHistory', 'operationRoster', 'eventSummary', 'myLeadership', 'vipReport',
       // C13c: reviewing a report to link it to a blacklist entry - the same
       // blacklist authority Admin already has (C13b). Renders the read-only,
