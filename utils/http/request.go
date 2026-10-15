@@ -40,6 +40,29 @@ func GetLoggedInUser(r *http.Request) userModel.Users {
 	return user
 }
 
+// ActingRoleMiddleware puts the person's "hat" on for the routes behind it (the Assistant, the Guide and the
+// Tutor; every other route ignores the header and keeps working on all of the person's roles). It reads the
+// X-Acting-Role header: missing or empty means no hat (today's behaviour, all roles together); a role the person
+// does not hold (case-insensitive, roster roles count) is refused with a plain 403; otherwise the logged-in user
+// of this request keeps ONLY that role. Use it after an AuthMiddleware.
+func ActingRoleMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw := strings.TrimSpace(r.Header.Get(userModel.ActingRoleHeader))
+		if raw == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		user := GetLoggedInUser(r)
+		role := userModel.ParseActingRole(raw)
+		if !user.HoldsRole(role) && !(role == userModel.ROLE_GIDEON && user.IsGideonOfAnOperation()) {
+			SendSuccessResponse(w, false, nil, "That role is not yours.", http.StatusForbidden)
+			return
+		}
+		user.NarrowToActingRole(role)
+		next.ServeHTTP(w, withLoggedInUser(r, user))
+	})
+}
+
 // WithLoggedInUserForTest attaches user to r's context exactly as an
 // AuthMiddleware* would after a successful JWT/Redis check. Exported so
 // handler-level tests elsewhere in the codebase can call a handler function

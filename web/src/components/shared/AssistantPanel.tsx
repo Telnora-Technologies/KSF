@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Bot, X, Send, Loader2, Check, KeyRound, Mic, Square } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
 import { useVoiceInput } from '../../utils/voiceInput';
 import { ChartView } from '../charts/ChartView';
 import { assistantApi, ApiAssistantRequest, ApiAssistantResponse, ApiAssistantOption, ApiInsightsChart } from '../../services/api';
@@ -13,6 +14,7 @@ type Bubble = { from: 'bot' | 'me'; text: string; charts?: ApiInsightsChart[] };
 const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : 'Something went wrong. Please try again.');
 
 export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const { user } = useAuth();
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [state, setState] = useState<ApiAssistantResponse | null>(null);
   const [text, setText] = useState('');
@@ -46,13 +48,17 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
     }
   };
 
-  const started = useRef(false);
+  // Each hat has its own conversation: the opening line is asked once for the role being acted as, and
+  // switching role clears the old hat's talk and starts a fresh one.
+  const actingRole = user?.selectedRole ?? '';
+  const startedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (started.current) return; // dev mode runs effects twice; ask for the menu once
-    started.current = true;
+    if (startedFor.current === actingRole) return; // dev mode runs effects twice; ask for the menu once per hat
+    if (startedFor.current !== null) { setBubbles([]); setState(null); setSecret(null); setText(''); }
+    startedFor.current = actingRole;
     send({ flow: '', fields: {} });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [actingRole]);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [bubbles, state]);
 
   // A finished action or look-up is over: the next thing typed starts something new, it is not

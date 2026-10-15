@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useSelector } from 'react-redux'
+import type { RootState } from '../../../state/store'
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform, Keyboard } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useSendAssistantMessageMutation } from '../../../state/features/apiSlice'
@@ -53,13 +55,17 @@ const AssistantScreen = () => {
     }
   }
 
-  const started = useRef(false)
+  // Each hat has its own conversation: the opening line is asked once for the role being acted as, and
+  // switching role clears the old hat's talk and starts a fresh one.
+  const actingRole = useSelector((s: RootState) => s.auth.selectedRole) ?? ''
+  const startedFor = useRef<string | null>(null)
   useEffect(() => {
-    if (started.current) return
-    started.current = true
+    if (startedFor.current === actingRole) return
+    if (startedFor.current !== null) { setBubbles([]); setState(null); setSecret(null); setText('') }
+    startedFor.current = actingRole
     send({ flow: '', fields: {} })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [actingRole])
 
   // A finished action or look-up is over: the next thing typed starts something new (it must not be
   // sent as another answer to the one that just finished - found on the emulator).

@@ -15,6 +15,7 @@ import {
   useGetGuideMeQuery,
 } from '../../../state/features/apiSlice';
 import { RootState } from '../../../state/store';
+import { roleDetails } from '../../auth/roleDetails';
 import type { AttendanceCheckPayload, AttendanceRecord } from '../../../types';
 import { venueDistanceText } from '../../../utils/distance';
 import { splitMyRequests, waitingDetail, waitingTitle } from '../../../utils/routineRequests';
@@ -350,6 +351,9 @@ export const GuideCard: React.FC<{ withAssistant?: boolean }> = ({ withAssistant
   const theme = useAppTheme();
   const styles = createStyles(theme);
   const { data: me } = useGetGuideMeQuery();
+  const { selectedRole: actingRole, user: signedInUser } = useSelector((state: RootState) => state.auth);
+  // Only people with several roles need to be told which hat they are wearing.
+  const actingAs = actingRole && (signedInUser?.roles?.length ?? 0) > 1 ? roleDetails[actingRole]?.title : undefined;
   const hello = me ? [me.greeting, me.lines[0]].filter(Boolean).join(' ') : 'Ask me how to do things.';
 
   return (
@@ -361,6 +365,7 @@ export const GuideCard: React.FC<{ withAssistant?: boolean }> = ({ withAssistant
         <View style={{ flex: 1 }}>
           <Text style={styles.bigTitle}>KSF Guide</Text>
           <Text style={styles.bigSub} numberOfLines={3}>{hello}</Text>
+          {actingAs ? <Text style={[styles.bigSub, { fontWeight: '700', color: theme.colors.primary }]}>You are acting as {actingAs}.</Text> : null}
         </View>
       </View>
       <TourTarget id="nav.guide" inset={{ top: 4 }}>

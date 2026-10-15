@@ -9,6 +9,7 @@ import { apiSlice } from './features/apiSlice';
 import { logout, sessionExpired } from './features/authSlice';
 import { PERSISTED_KEYS, dropSavedApiCache } from './persistRules';
 import { createLogoutResetMiddleware } from './logoutReset';
+import { setActingRole } from '../api';
 
 // Combine all your reducers
 const rootReducer = combineReducers({
@@ -70,6 +71,20 @@ export const store = configureStore({
       // Every logout empties the API data cache (all logout paths, one rule).
       .concat(createLogoutResetMiddleware(isAnyOf(logout, sessionExpired), apiSlice.util.resetApiState)),
 });
+
+// The acting role (hat): every request carries the selected role (X-Acting-Role) and the answers that
+// depend on it (Guide, lessons) are fetched again as soon as the person switches role.
+let lastActingRole: string | null | undefined = undefined;
+const followActingRole = () => {
+  const role = store.getState().auth?.selectedRole ?? null;
+  if (role === lastActingRole) return;
+  const first = lastActingRole === undefined;
+  lastActingRole = role;
+  setActingRole(role);
+  if (!first) store.dispatch(apiSlice.util.invalidateTags(['Tutor', 'Guide']));
+};
+store.subscribe(followActingRole);
+followActingRole();
 
 // Create the persistor object
 export const persistor = persistStore(store);

@@ -64,11 +64,15 @@ func auditFlow(flowID string, actor userModel.Users, action, details string) {
 // lists of choices). The Finance role is read from the database again, never taken on trust.
 func finActor(db *gorm.DB, f fields) userModel.Users {
 	id, _ := num(f["actor_id"])
-	u := userModel.Users{ID: id}
+	u := actorOf(f)
 	if id == 0 {
 		return u
 	}
 	db.Where("id = ?", id).Limit(1).Find(&u)
+	u.ActingRole = userModel.Role(f["acting_role"])
+	if u.ActingRole != "" && u.ActingRole != userModel.ROLE_FINANCE {
+		return u // under any other hat the Finance role does not count
+	}
 	var n int64
 	db.Table("user_roles").Joins("JOIN roles ON roles.id = user_roles.role_id").
 		Where("user_roles.user_id = ? AND roles.name = ?", id, string(userModel.ROLE_FINANCE)).Count(&n)

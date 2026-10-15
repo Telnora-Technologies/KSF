@@ -5,6 +5,33 @@ This document provides a comprehensive list of all API endpoints available in th
 
 ---
 
+## Acting role (hat)
+
+A person who holds several roles picks, in the role selector, the role they are **acting as** (the "hat"). The phone and the website send it on every API call:
+
+```
+X-Acting-Role: <role name>      e.g. admin, finance, secretariat, inventory, monitoring_evaluation,
+                                transport_lead, gideon, quick_response, access_control, ...
+```
+
+The value is the exact role name from the roles table (case and surrounding spaces are ignored). **Only these routes follow it**, because they are the ones that show role-specific content:
+
+| Family | Routes |
+|---|---|
+| Assistant | `POST /api/v1/assistant/message` (opening, sentences, steps, Yes) |
+| Guide | everything under `/api/v1/guide` that uses normal sign-in (`/me`, `/topics/{id}`, `/ask`, `POST /questions`); the Admin list `GET /guide/questions` ignores the header |
+| Tutor | everything under `/api/v1/tutor` (lessons, start, active, progress, history, next, summary) |
+
+What happens:
+- **Header missing or empty:** exactly as before. All of the person's roles count together (old apps, the scheduler and tests send none).
+- **Header names a role the person holds** (permanent role, or a field role held through a running operation, or Gideon): the server treats the person as holding **only that role** for this request. The Assistant offers, answers and checks (every flow's "who", the opening, the briefing, the buttons, the look-ups) only for that role; the Guide shows only that role's topics and its "You are signed in as ..." line; the Tutor lists and opens only that role's lessons (plus the lessons for everyone). Finance lessons still need the Finance role **and** the Finance hat.
+- **Header names a role the person does not hold** (or is not a role at all): `403` with the message `That role is not yours.` on the Assistant, Guide and Tutor routes only.
+- **Every other route ignores the header**, even a wrong one, and keeps using all of the person's roles. No existing server check was removed or loosened.
+
+Place on an operation (the roster, team lead, Gideon): in a **field-role hat** (access_control, surveillance, crowd_control, quick_response, traffic_unit) only the person's own place in that role counts (their team-lead standing in that role, their roster row); in the **Gideon hat** only the operations they command count. In every other hat (admin, finance, inventory, secretariat, monitoring_evaluation, transport_*) no place on an operation counts for the Assistant, Guide or Tutor, so an Inventory hat never opens with "You lead the QRF team".
+
+A "Yes" in the Assistant is tied to the hat it was shown in: the hat is part of the answers the one-time ticket is made from (the server writes it into `fields.acting_role`, overwriting anything the app sends), so a Yes shown under one hat cannot be carried out under another. Changing hat also starts a fresh conversation.
+
 ## 1. Authentication & User Management (`/api/v1/auth`, `/api/v1/user`, `/api/v1/admin`)
 
 ### Public Authentication Routes (No Auth Required)

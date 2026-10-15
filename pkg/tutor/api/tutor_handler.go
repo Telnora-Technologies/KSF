@@ -167,6 +167,6 @@ func registerRoutes(base *mux.Router) {
 // is re-checked for Admin inside the usecase.
 func Router(router *mux.Router) {
 	base := router.PathPrefix("/api/v1/tutor").Subrouter()
-	base.Use(req.AuthMiddleware)
+	base.Use(req.AuthMiddleware, req.ActingRoleMiddleware)
 	registerRoutes(base)
 }

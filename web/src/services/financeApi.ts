@@ -3,6 +3,7 @@
 // money must never be logged. This file logs nothing. Amounts are sent as plain naira text ("15000.50") that
 // comes from whole kobo (see pages/finance/money.ts), never as a floating point number.
 import { API_BASE_URL } from './api';
+import { actingRoleHeaders } from '../utils/actingRole';
 
 export type FinAccountType = 'cash' | 'bank' | 'petty' | 'fund';
 export type FinMethod = 'cash' | 'transfer' | 'other';
@@ -196,7 +197,7 @@ async function call<T>(method: string, path: string, body?: unknown, base = '/fi
   try {
     res = await fetch(`${API_BASE_URL}${base}${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}) },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}), ...actingRoleHeaders() },
       body: body === undefined ? undefined : JSON.stringify(body),
       mode: 'cors',
       credentials: 'omit',
@@ -219,7 +220,7 @@ async function fileBlob(path: string): Promise<Blob> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE_URL}${path}`, {
-      headers: { ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}) }, mode: 'cors', credentials: 'omit',
+      headers: { ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}), ...actingRoleHeaders() }, mode: 'cors', credentials: 'omit',
     });
   } catch { throw new Error('Cannot reach the server. Please check the internet and try again.'); }
   if (!res.ok) {
@@ -270,7 +271,7 @@ export const financeApi = {
     let res: Response;
     try {
       res = await fetch(`${API_BASE_URL}/finance/reports/audit-pack${qs({ from, to, format: 'csv' })}`, {
-        headers: { ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}) }, mode: 'cors', credentials: 'omit',
+        headers: { ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}), ...actingRoleHeaders() }, mode: 'cors', credentials: 'omit',
       });
     } catch { throw new Error('Cannot reach the server. Please check the internet and try again.'); }
     if (!res.ok) {
@@ -317,7 +318,7 @@ export const financeApi = {
     let res: Response;
     try {
       res = await fetch(`${API_BASE_URL}/finance/reports/church${churchQs(period)}&format=${format}`, {
-        headers: { ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}) }, mode: 'cors', credentials: 'omit',
+        headers: { ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}), ...actingRoleHeaders() }, mode: 'cors', credentials: 'omit',
       });
     } catch { throw new Error('Cannot reach the server. Please check the internet and try again.'); }
     if (!res.ok) {

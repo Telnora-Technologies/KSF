@@ -57,6 +57,17 @@ func myPlaces(db *gorm.DB, actor userModel.Users) []myPlace {
 		p.Gideon = true
 		rows = append(rows, p)
 	}
+	// Under a hat only the places that belong to that hat count: a field role's own roster rows, or the Gideon's
+	// operations. In the Finance, Inventory, Secretariat, Admin, M&E and Transport hats there are none.
+	if actor.ActingRole != "" {
+		kept := rows[:0]
+		for _, p := range rows {
+			if (p.Gideon && actor.GideonApplies()) || (!p.Gideon && actor.RosterAppliesToRole(p.Role)) {
+				kept = append(kept, p)
+			}
+		}
+		rows = kept
+	}
 	return rows
 }
 

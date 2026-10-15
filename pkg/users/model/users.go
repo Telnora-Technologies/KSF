@@ -95,6 +95,9 @@ type Users struct {
 	// already restricts the real values written here.
 	Status            string                   `gorm:"type:varchar(20);default:'active'" bson:"status" json:"status"`
 	Roles             []UserRoles              `gorm:"-" json:"roles,omitempty"`
+	// ActingRole is the "hat": the one role the person is acting as on this request (the X-Acting-Role header).
+	// Never stored and never sent. Empty means no hat (all roles count). See acting_role.go.
+	ActingRole Role `gorm:"-" json:"-"`
 	LastLogin         *time.Time               `json:"last_login" bson:"last_login"`
 	// Soft delete: without this, db.Delete(&user) hard-deletes the row, which
 	// fails with a foreign key violation for any user referenced by shifts,
@@ -428,6 +431,7 @@ func (u *Users) GetRoles() error {
 		return exception.HandleDBError(roles.Error)
 	}
 	u.addRosterRoles()
+	u.narrowRoles() // a person wearing a hat keeps only that role, however often the roles are reloaded
 	return nil
 }
 

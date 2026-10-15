@@ -766,8 +766,8 @@ func bullets(lines []string) []string {
 }
 
 // askEquipmentOps are the operations the person may ask for equipment for (the same rule the server applies).
-func askEquipmentOps(db *gorm.DB, id uint) []invUsecase.AskOperation {
-	u := userModel.Users{ID: id}
+func askEquipmentOps(db *gorm.DB, who userModel.Users) []invUsecase.AskOperation {
+	u := userModel.Users{ID: who.ID, ActingRole: who.ActingRole}
 	if err := u.GetRoles(); err != nil {
 		return nil
 	}
@@ -777,12 +777,12 @@ func askEquipmentOps(db *gorm.DB, id uint) []invUsecase.AskOperation {
 // canAskEquipment: the Admin, or anyone on a running or coming-up operation as Gideon, team lead or field officer.
 // M&E, the Secretary and the Guardian do not ask, so the Assistant does not offer it to them.
 func canAskEquipment(db *gorm.DB, actor userModel.Users) bool {
-	return len(askEquipmentOps(db, actor.ID)) > 0
+	return len(askEquipmentOps(db, actor)) > 0
 }
 
 func askEquipmentOptions(db *gorm.DB, f fields) []model.Option {
 	opts := []model.Option{}
-	for _, o := range askEquipmentOps(db, actorOf(f).ID) {
+	for _, o := range askEquipmentOps(db, actorOf(f)) {
 		opts = append(opts, model.Option{Value: idText(o.ID), Label: o.Name})
 	}
 	return opts

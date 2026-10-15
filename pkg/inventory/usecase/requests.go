@@ -55,13 +55,23 @@ func canAskFor(db *gorm.DB, actor userModel.Users, opID uint) bool {
 	if userUsecase.CallerHasRole(actor, userModel.ROLE_INVENTORY) {
 		return false
 	}
-	var n int64
-	db.Table("operations").Where("id = ? AND gideon_id = ?", opID, actor.ID).Count(&n)
-	if n > 0 {
-		return true
+	// Wearing a hat (Assistant, Guide, Tutor): only the Gideon hat and the field-role hats can ask, each for its own place.
+	if !actor.RosterApplies() {
+		return false
 	}
-	db.Table("special_role_assignments").Where("operation_id = ? AND user_id = ? AND (is_lead = ? OR role IN ?)", opID, actor.ID, true, askingRosterRoles).
-		Where("role <> ?", string(userModel.ROLE_MONITORING)).Count(&n)
+	var n int64
+	if actor.GideonApplies() {
+		db.Table("operations").Where("id = ? AND gideon_id = ?", opID, actor.ID).Count(&n)
+		if n > 0 {
+			return true
+		}
+	}
+	q := db.Table("special_role_assignments").Where("operation_id = ? AND user_id = ? AND (is_lead = ? OR role IN ?)", opID, actor.ID, true, askingRosterRoles).
+		Where("role <> ?", string(userModel.ROLE_MONITORING))
+	if actor.ActingRole != "" {
+		q = q.Where("role = ?", string(actor.ActingRole))
+	}
+	q.Count(&n)
 	return n > 0
 }
 

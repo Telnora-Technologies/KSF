@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LoginResponse } from '../types';
 import { extractRenewedToken } from '../utils/sessionRenewal';
 import { FALLBACK_AVATAR_URL } from '../utils/userAvatar';
+import { ACTING_ROLE_HEADER, toServerRoleName } from '../utils/actingRole';
 
 // Release builds stay quiet: these lines (token events, every request URL) only help
 // while developing, and cost time and logcat noise on a low-end phone.
@@ -38,6 +39,9 @@ export default apiClient;
 // plaintext on disk.
 const TOKEN_KEY = 'authToken';
 let cachedToken: string | undefined = undefined;
+// The role being acted as, kept here so every request can carry it. Set from the store (state/store.ts).
+let actingRole: string | undefined = undefined;
+export const setActingRole = (role: string | null | undefined) => { actingRole = toServerRoleName(role); };
 // Whether the current sign-in was made with "Remember me". A renewed token is saved the same way.
 let rememberToken = true;
 
@@ -99,6 +103,11 @@ apiClient.interceptors.request.use(async (config) => {
         const token = cachedToken || await SecureStore.getItemAsync(TOKEN_KEY) || undefined;
 
         devLog('📡 API Request:', config.method?.toUpperCase(), config.url);
+
+        // The role the person is acting as (their hat); an old server ignores this header.
+        if (actingRole) {
+            (config.headers as any)[ACTING_ROLE_HEADER] = actingRole;
+        }
 
         if (token) {
             cachedToken = token;

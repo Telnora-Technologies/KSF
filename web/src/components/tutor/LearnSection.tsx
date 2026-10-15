@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { GraduationCap, Check, Loader2 } from 'lucide-react';
 import { tutorApi, TutorHistoryItem, TutorLessonSummary, TutorNext } from '../../services/tutorApi';
+import { useAuth } from '../../hooks/useAuth';
 
 // "Learn step by step": the entry point to the interactive tutor, shown at the top of the Guide.
 // It only lists lessons and starts one; the overlay (TutorOverlay) then takes over the real screens.
@@ -37,6 +38,7 @@ const historyLine = (h: TutorHistoryItem): string => {
 };
 
 const LearnSection: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const role = useAuth().user?.selectedRole;
   const [next, setNext] = useState<TutorNext | null>(null);
   const [lessons, setLessons] = useState<TutorLessonSummary[]>([]);
   const [history, setHistory] = useState<TutorHistoryItem[]>([]);
@@ -49,7 +51,7 @@ const LearnSection: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     Promise.all([tutorApi.next(), tutorApi.lessons(), tutorApi.history()])
       .then(([n, l, h]) => { setNext(n); setLessons(l); setHistory(h); setState('ready'); })
       .catch(() => setState('failed'));
-  }, []);
+  }, [role]); // the lessons follow the role being acted as
   useEffect(load, [load]);
 
   // Starting a lesson: tell the overlay to look again, then get the Guide out of the way.

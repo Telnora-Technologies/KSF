@@ -188,7 +188,7 @@ const TutorInner: React.FC = () => {
     let live = true;
     tutorApi.next().then((n) => { if (live) setNext(n.suggested); }).catch(() => { if (live) setNext(null); });
     return () => { live = false; };
-  }, [finishedNow]);
+  }, [finishedNow, user?.selectedRole]);
 
   // Keep the card from covering the thing it points at.
   useEffect(() => {

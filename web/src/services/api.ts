@@ -9,6 +9,7 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
     ? 'https://api.koinoniaspecialforces.com/api/v1'
     : '/api/v1');
 
+import { actingRoleHeaders } from '../utils/actingRole';
 import { 
   TransportProgram, 
   TransportRoute, 
@@ -1369,6 +1370,7 @@ class ApiClient {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       ...(this.token && { Authorization: `Bearer ${this.token}` }),
+      ...actingRoleHeaders(),
       ...(options.headers as Record<string, string>),
     };
 
@@ -4625,7 +4627,7 @@ export const secretariatApi = {
         try {
             res = await fetch(`${API_BASE_URL}/secretariat/meetings/${id}`, {
                 method: 'PATCH', mode: 'cors', credentials: 'omit', body: JSON.stringify(b),
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...actingRoleHeaders() },
             });
         } catch { throw new Error('Cannot reach the server. Please check the connection and try again.'); }
         const text = await res.text();

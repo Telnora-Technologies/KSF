@@ -807,6 +807,7 @@ export const apiSlice = createApi({
     'Chat',
     'SpecialRole',
     'Tutor',
+    'Guide',
   ],
   endpoints: (builder) => ({
         getDashboardStats: builder.query<{ total_users: number; total_other_users: number; total_audits: number; audits_last_7_days: number; users_by_role: Record<string, number> }, void>({
@@ -2760,14 +2761,17 @@ export const apiSlice = createApi({
     getGuideMe: builder.query<GuideMe, void>({
         query: () => 'guide/me',
         transformResponse: (response: { data: GuideMe }) => response.data,
+        providesTags: ['Guide'],
     }),
     getGuideTopic: builder.query<GuideTopic, string>({
         query: (id) => `guide/topics/${encodeURIComponent(id)}`,
         transformResponse: (response: { data: GuideTopic }) => response.data,
+        providesTags: ['Guide'],
     }),
     askGuide: builder.query<GuideAskResult, string>({
         query: (q) => `guide/ask?q=${encodeURIComponent(q)}`,
         transformResponse: (response: { data: GuideAskResult }) => response.data,
+        providesTags: ['Guide'],
     }),
     saveGuideQuestion: builder.mutation<{ id: number; sent_to_people: number; message?: string }, { text: string; send_to?: 'team_lead' | 'admin' }>({
         query: (body) => ({ url: 'guide/questions', method: 'POST', body }),

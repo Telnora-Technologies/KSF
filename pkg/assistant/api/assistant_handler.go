@@ -29,6 +29,6 @@ func Router(router *mux.Router) {
 	base := router.PathPrefix("/api/v1/assistant").Subrouter()
 	// Anyone signed in may open the Assistant; what they are offered, and what the server lets them do,
 	// is decided per role inside the usecase (flowDef.Who).
-	base.Use(req.AuthMiddleware)
+	base.Use(req.AuthMiddleware, req.ActingRoleMiddleware)
 	base.HandleFunc("/message", Message).Methods("POST")
 }

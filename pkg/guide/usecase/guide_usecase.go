@@ -52,6 +52,22 @@ func roleLabel(role string) string {
 	return strings.Title(strings.ReplaceAll(role, "_", " ")) //nolint:staticcheck // plain ASCII role names
 }
 
+// hatLabels are the plain words for the role a person is acting as (the "hat"), used in "You are signed in as ...".
+var hatLabels = map[string]string{
+	"admin":                 "Admin",
+	"finance":               "Finance (the Faithful Steward)",
+	"inventory":             "Inventory (the Guardian)",
+	"secretariat":           "Secretariat (the Secretary)",
+	"monitoring_evaluation": "M&E",
+}
+
+func hatLabel(role string) string {
+	if l, ok := hatLabels[role]; ok {
+		return l
+	}
+	return roleLabel(role)
+}
+
 // rosterRow is one line of a person's roster on a running operation.
 type rosterRow struct {
 	OperationID uint
@@ -74,6 +90,7 @@ type personContext struct {
 	isAdmin  bool
 	isME     bool
 	audience map[string]bool
+	hat      string // the role the person is acting as (X-Acting-Role), or empty
 }
 
 func loadContext(db *gorm.DB, actor userModel.Users) (personContext, error) {
@@ -87,6 +104,21 @@ func loadContext(db *gorm.DB, actor userModel.Users) (personContext, error) {
 	if err := db.Raw(`SELECT id AS operation_id, name FROM operations WHERE gideon_id = ? AND status = ? ORDER BY id`,
 		actor.ID, operationActive).Scan(&c.gideon).Error; err != nil {
 		return c, exception.HandleDBError(err)
+	}
+	c.hat = string(actor.ActingRole)
+	if c.hat != "" {
+		// Wearing a hat: only the places that belong to that hat count (a field role's own roster rows, or the
+		// Gideon's operations). In any other hat the person has no place on an operation as far as the Guide goes.
+		kept := c.roster[:0]
+		for _, r := range c.roster {
+			if actor.RosterAppliesToRole(r.Role) {
+				kept = append(kept, r)
+			}
+		}
+		c.roster = kept
+		if !actor.GideonApplies() {
+			c.gideon = nil
+		}
 	}
 	for _, r := range actor.Roles {
 		if r.Role != nil && r.Role.Name != "" {
@@ -304,6 +336,8 @@ func greeting(first string, facts []model.OperationFact, c personContext, runnin
 		return g, []string{"You are signed in as Admin.", fmt.Sprintf("%d operation(s) are running.", runningOps)}
 	case c.isME:
 		return g, []string{"You are signed in as M&E.", fmt.Sprintf("%d operation(s) are running.", runningOps)}
+	case c.hat != "" && c.hat != "gideon" && !userModel.IsFieldRole(userModel.Role(c.hat)):
+		return g, []string{"You are signed in as " + hatLabel(c.hat) + "."}
 	}
 	return g, []string{"You are not on a running operation right now. Ask your team lead or Admin to add you."}
 }
@@ -740,6 +774,9 @@ func ListQuestions(limit int) ([]model.QuestionView, error) {
 // upcomingLines tells the person about scheduled operations they are on (or command): they have
 // not started, so they are not "running" yet, but the person should know when they do.
 func upcomingLines(db *gorm.DB, actor userModel.Users) []string {
+	if !actor.RosterApplies() { // in the Finance, Inventory, Secretariat, Admin, M&E and Transport hats no operation is "theirs"
+		return nil
+	}
 	var rows []struct {
 		Name      string
 		EventDate string

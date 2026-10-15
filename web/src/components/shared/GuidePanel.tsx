@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { HelpCircle, Search, X, ChevronLeft, ChevronRight, Lightbulb, Navigation, Loader2 } from 'lucide-react';
+import { useAuth } from '../../hooks/useAuth';
 import LearnSection from '../tutor/LearnSection';
 import { guideApi, ApiGuideMe, ApiGuideTopic, ApiGuideAskResult, ApiGuideTopicSummary } from '../../services/api';
 
@@ -143,6 +144,7 @@ interface GuidePanelProps {
 const GuidePanel: React.FC<GuidePanelProps> = ({ onClose }) => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
   const [me, setMe] = useState<ApiGuideMe | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [text, setText] = useState('');
@@ -158,7 +160,8 @@ const GuidePanel: React.FC<GuidePanelProps> = ({ onClose }) => {
     setLoadFailed(false);
     guideApi.me().then((res) => { if (res.success) setMe(res.data); else setLoadFailed(true); }).catch(() => setLoadFailed(true));
   };
-  useEffect(load, []);
+  // The hat decides what the Guide says, so ask again when the person switches role.
+  useEffect(load, [user?.selectedRole]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = useMemo(() => {
     const map = new Map<string, ApiGuideTopicSummary[]>();

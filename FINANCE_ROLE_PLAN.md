@@ -179,3 +179,6 @@ The owner said: remove the button called "My advances" from all roles, no one ne
 - The advance slip is issued by the Steward from the Documents page; it has a signature line for the person.
 - The Assistant no longer answers "what do I owe Finance" or "my advance" for anyone; a person outside Finance gets the normal money refusal.
 - Advances that were still waiting for confirmation are opened once at server start, so none is stuck.
+
+## Acting role (hat), 2026-10-15
+A person who holds Finance and another role (for example Admin) gets the Finance Assistant, Guide and lessons only while the Finance hat is on (the app sends `X-Acting-Role: finance`). In the Admin hat the same person gets the one money refusal ("Money matters are only for the Finance role.") and no Finance chips, briefing or lessons; in the Finance hat they get Finance only. No header means today's behaviour. Detail: ALL_ENDPOINTS.md, "Acting role (hat)".

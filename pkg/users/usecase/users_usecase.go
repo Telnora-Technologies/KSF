@@ -1082,6 +1082,10 @@ func InvalidateUserToken(token string) error {
 
 // CallerHasRole reports whether caller currently holds the named role.
 func CallerHasRole(caller userModel.Users, name userModel.Role) bool {
+	// A person wearing a hat (the X-Acting-Role header, Assistant/Guide/Tutor only) has that one role.
+	if caller.ActingRole != "" && name != caller.ActingRole {
+		return false
+	}
 	for _, ur := range caller.Roles {
 		if ur.Role != nil && ur.Role.Name == name {
 			return true

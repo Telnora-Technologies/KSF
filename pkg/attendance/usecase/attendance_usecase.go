@@ -433,11 +433,25 @@ func CanSeeCheckInList(actor userModel.Users) bool {
 	if seesEveryone(actor) {
 		return true
 	}
+	// Wearing a hat (Assistant, Guide, Tutor): command of an operation counts only in the Gideon hat, and a team
+	// lead standing only in the hat of the role that is led. Nothing counts in any other hat.
+	if !actor.RosterApplies() {
+		return false
+	}
 	var n int64
-	database.GetDB().Raw(`SELECT
-		(SELECT COUNT(*) FROM operations WHERE status = ? AND gideon_id = ?)
-		+ (SELECT COUNT(*) FROM special_role_assignments a JOIN operations o ON o.id = a.operation_id AND o.status = ?
-			WHERE a.user_id = ? AND a.is_lead = true)`, operationActive, actor.ID, operationActive, actor.ID).Scan(&n)
+	if actor.GideonApplies() {
+		database.GetDB().Raw(`SELECT COUNT(*) FROM operations WHERE status = ? AND gideon_id = ?`, operationActive, actor.ID).Scan(&n)
+		if n > 0 {
+			return true
+		}
+	}
+	lead := database.GetDB().Table("special_role_assignments AS a").
+		Joins("JOIN operations o ON o.id = a.operation_id AND o.status = ?", operationActive).
+		Where("a.user_id = ? AND a.is_lead = ?", actor.ID, true)
+	if actor.ActingRole != "" {
+		lead = lead.Where("a.role = ?", string(actor.ActingRole))
+	}
+	lead.Count(&n)
 	return n > 0
 }
 

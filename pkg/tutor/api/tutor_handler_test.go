@@ -223,3 +223,56 @@ func TestTutorApiHistory(t *testing.T) {
 	require.True(t, env.Success)
 	require.Contains(t, string(env.Data), "\"lesson_id\":\"first-day\"")
 }
+
+// callHat is call with the acting-role middleware in front, as the real router has it.
+func callHat(t *testing.T, user userModel.Users, hat, method, path string) (int, envelope) {
+	t.Helper()
+	router := mux.NewRouter()
+	sub := router.PathPrefix("/api/v1/tutor").Subrouter()
+	sub.Use(req.ActingRoleMiddleware)
+	registerRoutes(sub)
+	r := httptest.NewRequest(method, path, nil)
+	if hat != "" {
+		r.Header.Set(userModel.ActingRoleHeader, hat)
+	}
+	r = req.WithLoggedInUserForTest(r, user)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, r)
+	var env envelope
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &env))
+	return w.Code, env
+}
+
+func TestTutorApiFollowsTheActingRoleHeader(t *testing.T) {
+	db := apiDB(t)
+	both := apiUser(t, db, "Both", userModel.ROLE_ADMIN, userModel.ROLE_FINANCE)
+	ids := func(hat string) map[string]bool {
+		code, env := callHat(t, both, hat, "GET", "/api/v1/tutor/lessons")
+		require.Equal(t, http.StatusOK, code, hat)
+		var list []map[string]interface{}
+		require.NoError(t, json.Unmarshal(env.Data, &list))
+		out := map[string]bool{}
+		for _, l := range list {
+			out[l["id"].(string)] = true
+		}
+		return out
+	}
+	financeIDs := func(m map[string]bool) int {
+		n := 0
+		for _, l := range model.Lessons {
+			if model.IsFinanceLesson(l) && m[l.ID] {
+				n++
+			}
+		}
+		return n
+	}
+	require.Greater(t, financeIDs(ids("")), 0, "no header: the holder sees Finance lessons")
+	require.Zero(t, financeIDs(ids("admin")), "Admin hat: none")
+	require.Greater(t, financeIDs(ids("Finance")), 0)
+
+	code, env := callHat(t, both, "inventory", "GET", "/api/v1/tutor/lessons")
+	require.Equal(t, http.StatusForbidden, code)
+	require.Equal(t, "That role is not yours.", env.Message)
+	code, _ = callHat(t, both, "secretariat", "POST", "/api/v1/tutor/lessons/first-day/start")
+	require.Equal(t, http.StatusForbidden, code)
+}

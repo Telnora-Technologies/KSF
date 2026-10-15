@@ -77,7 +77,7 @@ func ListQuestions(w http.ResponseWriter, r *http.Request) {
 // shows is decided inside the usecase from who they are. Only Admin reads the saved questions.
 func Router(router *mux.Router) {
 	base := router.PathPrefix("/api/v1/guide").Subrouter()
-	base.Use(req.AuthMiddleware)
+	base.Use(req.AuthMiddleware, req.ActingRoleMiddleware)
 	base.HandleFunc("/me", GetMe).Methods("GET")
 	base.HandleFunc("/topics/{topic_id}", GetTopic).Methods("GET")
 	base.HandleFunc("/ask", Ask).Methods("GET")

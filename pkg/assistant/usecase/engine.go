@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 
@@ -138,6 +139,10 @@ func Message(actor userModel.Users, in model.Request) (model.Response, error) {
 	}
 	f := cleanFields(in.Fields)
 	withActor(f, actor)
+	// A person who changes hat starts a fresh conversation: nothing remembered under one hat is used under another.
+	if hatChanged(actor) {
+		forget(actor.ID)
+	}
 	// Spoken or hurried words are tidied first (fillers, "comma", number words), so typing and speech behave alike.
 	in.Answer = cleanSpoken(db, in.Flow, in.Answer)
 	if in.Flow == "" {
@@ -161,13 +166,42 @@ func Message(actor userModel.Users, in model.Request) (model.Response, error) {
 // withActor stamps who is asking into the answers on every message (overwriting anything the app sent),
 // so a question's list of choices can be limited to that person's own operations. The server
 // re-checks the person again when it carries an action out.
+//
+// The hat (the role the person is acting as) is stamped in the same way, and always overwritten, so it cannot be
+// changed by the app's answers. It is part of the answers the one-time Yes ticket is made from, so a Yes shown
+// under one hat can never be used under another. With no hat the key is absent and everything is as before.
 func withActor(f fields, actor userModel.Users) {
 	f["actor_id"] = strconv.FormatUint(uint64(actor.ID), 10)
+	if actor.ActingRole != "" {
+		f["acting_role"] = string(actor.ActingRole)
+	} else {
+		delete(f, "acting_role")
+	}
 }
 
+// actorOf rebuilds the asker from the stamped answers: who, and in which hat. Roles are NOT loaded here; the
+// places that need them load them with GetRoles, which keeps only the hat's role.
 func actorOf(f fields) userModel.Users {
 	id, _ := num(f["actor_id"])
-	return userModel.Users{ID: id}
+	return userModel.Users{ID: id, ActingRole: userModel.Role(f["acting_role"])}
+}
+
+var hatStore = struct {
+	sync.Mutex
+	last map[uint]string
+}{last: map[uint]string{}}
+
+// hatChanged says whether this person used the Assistant under a different hat last time (and notes this one).
+func hatChanged(actor userModel.Users) bool {
+	hatStore.Lock()
+	defer hatStore.Unlock()
+	prev, seen := hatStore.last[actor.ID]
+	cur := string(actor.ActingRole)
+	if len(hatStore.last) > 5000 {
+		hatStore.last = map[uint]string{}
+	}
+	hatStore.last[actor.ID] = cur
+	return seen && prev != cur
 }
 
 var fieldKey = regexp.MustCompile(`^[a-z_]{1,30}$`)

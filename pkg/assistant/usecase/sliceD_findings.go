@@ -41,6 +41,7 @@ func adminActor(db *gorm.DB, f fields) userModel.Users {
 	if err := db.First(&u, id).Error; err != nil {
 		return userModel.Users{ID: id}
 	}
+	u.ActingRole = userModel.Role(f["acting_role"])
 	u.GetRoles()
 	return u
 }

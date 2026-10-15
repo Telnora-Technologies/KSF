@@ -2,6 +2,7 @@
 // Kept in its own file on purpose: the shared API client writes every answer into the browser console, and these
 // answers hold where people were. This file logs nothing. Only ids and filters ever travel in a web address.
 import { API_BASE_URL } from './api';
+import { actingRoleHeaders } from '../utils/actingRole';
 
 export type RecCategory = 'timeline' | 'incidents' | 'routine_checks' | 'attendance' | 'activity';
 export type RecExportCategory = 'all' | RecCategory | 'gps';
@@ -41,7 +42,7 @@ export interface RecPickOp {
 }
 
 const tokenNow = (): string | null => localStorage.getItem('ksf_auth_token') || sessionStorage.getItem('ksf_auth_token');
-const authHeader = (): Record<string, string> => (tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {});
+const authHeader = (): Record<string, string> => ({ ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}), ...actingRoleHeaders() });
 const NET = 'Cannot reach the server. Please check the internet and try again.';
 
 const qs = (params: Record<string, string | number | undefined | null>): string => {

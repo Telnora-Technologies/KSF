@@ -11,6 +11,7 @@ import RequestEquipment from './RequestEquipment';
 import ForYouCard from './ForYouCard';
 import { setGuideOpen, useGuideOpen } from './guideOpenState';
 import { useAuth } from '../../hooks/useAuth';
+import { roleDetails } from '../../constants/roleDetails';
 import { tooFarFromVenue, tooFarMessage } from '../../utils/venueCheck';
 
 // Twin of the phone's AttendanceCard: the morning Check In / evening Check Out
@@ -294,11 +295,15 @@ export const GuideCard: React.FC<{ withAssistant?: boolean }> = ({ withAssistant
   const [hello, setHello] = useState('Ask me how to do things.');
   const [assistantOpen, setAssistantOpen] = useState(false);
   const open = useGuideOpen();
+  const { user } = useAuth();
+  const role = user?.selectedRole;
+  const actingAs = role && (user?.roles?.length ?? 0) > 1 ? roleDetails[role]?.title : undefined;
   useEffect(() => {
+    // the greeting follows the role being acted as, so ask again when the person switches role
     guideApi.me().then((res) => {
       if (res.success) setHello([res.data.greeting, res.data.lines[0]].filter(Boolean).join(' '));
     }).catch(() => undefined);
-  }, []);
+  }, [role]);
   return (
     <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3 shadow-sm">
       <div className="flex items-center gap-4">
@@ -306,6 +311,7 @@ export const GuideCard: React.FC<{ withAssistant?: boolean }> = ({ withAssistant
         <div className="min-w-0">
           <h3 className="text-2xl font-black text-gray-900">KSF Guide</h3>
           <p className="text-sm text-gray-500">{hello}</p>
+          {actingAs && <p className="text-xs font-bold text-indigo-700">You are acting as {actingAs}.</p>}
         </div>
       </div>
       <button onClick={() => setGuideOpen(true)} data-tour="nav.guide" className="w-full h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-lg font-extrabold flex items-center justify-center gap-2">
