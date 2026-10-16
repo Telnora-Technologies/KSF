@@ -3066,7 +3066,8 @@ export const apiSlice = createApi({
         providesTags: ['Inventory'],
     }),
     // Request equipment: any field officer on an operation asks the Guardian; the server decides who may.
-    getEquipmentRequestOptions: builder.query<EquipmentRequestOptions, void>({
+    // The argument is only a cache key (who is signed in and which role they act as): the answer depends on both.
+    getEquipmentRequestOptions: builder.query<EquipmentRequestOptions, string | void>({
         query: () => 'inventory/request-options',
         transformResponse: (response: { data: EquipmentRequestOptions }) => response.data || { operations: [], items: [] },
         providesTags: ['Inventory'],

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, TextInput } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
+import { useSelector } from 'react-redux'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { TourTarget } from '../../tutor/TourTarget'
 import {
@@ -9,6 +10,7 @@ import {
   useAskForEquipmentMutation,
   useMarkEquipmentReceivedMutation,
 } from '../../../state/features/apiSlice'
+import { RootState } from '../../../state/store'
 
 // "Request equipment": anyone on an operation (Gideon, team lead or field officer) can ask the Guardian for
 // what the team needs. The server decides who may ask, so the card is hidden when the person has no operation
@@ -42,7 +44,9 @@ const statusOf = (status: string, handedToRequester?: boolean, receivedAt?: stri
 export const RequestEquipmentCard: React.FC = () => {
   const theme = useAppTheme()
   const styles = createStyles(theme)
-  const { data: options } = useGetEquipmentRequestOptionsQuery(undefined, { refetchOnFocus: true })
+  // Who is signed in and which role they act as: the list of operations they may ask for depends on both, so a change of either asks again.
+  const { user: signedIn, selectedRole } = useSelector((state: RootState) => state.auth)
+  const { data: options } = useGetEquipmentRequestOptionsQuery(`${signedIn?.id ?? 0}:${selectedRole ?? ''}`, { refetchOnFocus: true })
   const { data: mine = [] } = useGetMyEquipmentRequestsQuery(undefined, { pollingInterval: 60000, skipPollingIfUnfocused: true })
   const [ask, { isLoading }] = useAskForEquipmentMutation()
   const [markReceived, { isLoading: saving }] = useMarkEquipmentReceivedMutation()

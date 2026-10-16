@@ -633,10 +633,10 @@ const RouteDetailScreen = () => {
                           ? setSelectedCoordinatorId(Number(staff.id))
                           : setSelectedConductorId(Number(staff.id))
                       }
-                      accessibilityLabel={`${staff.firstname} ${staff.lastname} (${staff.role})`}
+                      accessibilityLabel={`${staff.firstname} ${staff.lastname}${staff.role ? ` (${staff.role})` : ''}`}
                       accessibilityRole="button"
                     >
-                      <Text style={{ color: theme.colors.text }}>{staff.firstname} {staff.lastname} ({staff.role})</Text>
+                      <Text style={{ color: theme.colors.text }}>{staff.firstname} {staff.lastname}{staff.role ? ` (${staff.role})` : ''}</Text>
                     </TouchableOpacity>
                     </React.Fragment>
                   ))}
