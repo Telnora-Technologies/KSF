@@ -335,19 +335,19 @@ func TestRefusedAttemptsAreListed(t *testing.T) {
 		require.NoError(t, w.db.Create(&attendanceModel.CheckAttempt{UserId: w.u1.ID, OperationId: w.opA.ID, Kind: "in", Reason: "outside_venue", Message: "far", DistanceM: &d}).Error)
 	}
 	require.NoError(t, w.db.Create(&attendanceModel.CheckAttempt{UserId: w.u2.ID, OperationId: w.opA.ID, Kind: "in", Reason: "weak_signal", Message: "weak"}).Error)
-	// a row from the old phone rule is not listed any more
+	// a row from the one-device rule is listed too (and a retired fingerprint row is not)
+	require.NoError(t, w.db.Create(&attendanceModel.CheckAttempt{UserId: w.u2.ID, OperationId: w.opA.ID, Kind: "in", Reason: "not_verified", Message: "old"}).Error)
 	require.NoError(t, w.db.Create(&attendanceModel.CheckAttempt{UserId: w.u2.ID, OperationId: w.opA.ID, Kind: "in", Reason: "wrong_phone", Message: "other phone"}).Error)
 	o, err := Overview(w.admin, model.Request{Period: "today"})
 	require.NoError(t, err)
-	require.Equal(t, 4, o.Refused.Total)
+	require.Equal(t, 5, o.Refused.Total)
 	require.Equal(t, 2, o.Refused.People)
-	require.Len(t, o.Refused.List, 4)
+	require.Len(t, o.Refused.List, 5)
 	said := false
 	for _, i := range o.Insights {
 		if strings.Contains(i.Text, "were turned away") {
 			said = true
-			require.Contains(t, i.Text, "outside the venue, with a weak GPS signal or a fake location")
-			require.NotContains(t, i.Text, "another phone")
+			require.Contains(t, i.Text, "outside the venue, with a weak GPS signal, a fake location or not on their registered phone")
 			require.NotContains(t, i.Text, "not verified")
 		}
 	}

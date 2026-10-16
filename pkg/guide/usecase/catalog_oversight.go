@@ -164,9 +164,10 @@ var oversightGuides = []guideTopic{
 			"On your home screen, open “Check-ins” (Who checked in, and where) to see who has arrived.",
 			"Open “Daily Analytics” for attendance, late check-ins, incidents and routine checks, by day, week or month, with what stands out.",
 			"Tap “EXPORT REPORT” to save the summary.",
-			"“Daily Analytics” also lists check-ins that were turned away because the person was not at the venue: who, how far away, and when.",
+			"“Daily Analytics” also lists check-ins that were turned away (not at the venue, or not on the person's registered phone): who, how far away, and when.",
+			"If someone got a new phone and is turned away at check-in, open Users, tap Edit on that person and use “Reset phone” under Check-in phone (or “Reset phone” in the Check-ins turned away list). They can then check in from the new phone, which becomes their only phone.",
 		},
-		Tip:   "The summary appears once there is a running operation with a roster.",
+		Tip:   "The summary appears once there is a running operation with a roster. Each person checks in from one phone (or one computer). Only the Admin can reset a phone, and it is recorded.",
 		Route: "/(app)/attendance", RouteLabel: "Open Check-ins",
 	}},
 	{Topic: model.Topic{

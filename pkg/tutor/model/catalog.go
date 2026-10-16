@@ -84,13 +84,13 @@ var Lessons = []Lesson{
 			{ID: "checkout", Kind: KindUnderstand, Target: "dashboard.checkout_button", Screen: "dashboard",
 				Text: "When your shift ends, you tap “Check Out” on the same card. It shows the hours you worked. Do it from the venue."},
 			{ID: "refused", Kind: KindLook,
-				Text: "If you are away from the venue, KSF tells you how far you are and does not check you in. Go to the venue and tap again. Also check that the operation is running. Still stuck? Ask your team lead or Admin."},
+				Text: "Away from the venue? KSF tells you how far you are: go there and tap again. Check the operation is running. You can check in from ONE phone only; for a new phone your Admin must reset it. Still stuck? Ask your team lead."},
 		},
 		Quiz: []Question{
 			{Text: "Where do you check in?", Choices: []string{"On the Attendance card on your home screen", "In Notifications", "In the Guide"}, Correct: 0,
 				Explanation: "The Check In button is on the Attendance card on your home screen."},
 			{Text: "KSF will not let you check in. What is the most likely reason?", Choices: []string{"The operation is not running or you are outside the venue", "Your battery is full", "You are not signed out"}, Correct: 0,
-				Explanation: "Check-in works only on a running operation, when you are at the venue. If you are away, KSF tells you how far you are."},
+				Explanation: "Check-in works only on a running operation, when you are at the venue, from your one registered phone. If you are away, KSF tells you how far you are. A new phone needs the Admin to reset it."},
 		},
 	},
 	{

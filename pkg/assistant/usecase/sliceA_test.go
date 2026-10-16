@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ksf-service/pkg/assistant/model"
+	attendanceModel "github.com/ksf-service/pkg/attendance/model"
 	opModel "github.com/ksf-service/pkg/operations/model"
 	shiftModel "github.com/ksf-service/pkg/shifts/model"
 	srModel "github.com/ksf-service/pkg/special_roles/model"
@@ -17,7 +18,7 @@ import (
 func admWorld(t *testing.T) lookupWorld {
 	t.Helper()
 	w := newLookupWorld(t)
-	require.NoError(t, w.db.AutoMigrate(&shiftModel.Shift{}))
+	require.NoError(t, w.db.AutoMigrate(&shiftModel.Shift{}, &attendanceModel.UserDevice{}))
 	return w
 }
 
@@ -38,7 +39,7 @@ func auditHas(t *testing.T, w lookupWorld, action, contains string) bool {
 }
 
 var admFlowIDs = []string{"adm-edit-operation", "adm-remove-roster", "adm-team-lead", "adm-edit-user", "adm-user-roles",
-	"adm-shift-create", "adm-shift-reassign", "adm-shift-complete", "adm-who-is-on-roster"}
+	"adm-reset-checkin-phone", "adm-shift-create", "adm-shift-reassign", "adm-shift-complete", "adm-who-is-on-roster"}
 
 // ---------------------------------------------------------------- Admin only, hidden from the short menu
 
@@ -89,6 +90,7 @@ func TestSliceASentencesReachTheRightFlowWithoutStealingOldOnes(t *testing.T) {
 		"suspend user tobi two":                           "adm-edit-user",
 		"change phone number of kemi":                     "adm-edit-user",
 		"give role to tobi":                               "adm-user-roles",
+		"reset the check in phone of kemi":                "adm-reset-checkin-phone",
 		"create a shift for kemi tomorrow":                "adm-shift-create",
 		"reassign shift to sarah":                         "adm-shift-reassign",
 		"mark the shift complete":                         "adm-shift-complete",
@@ -392,16 +394,23 @@ func TestGiveAndTakeAwayAPermanentRoleKeepsTheOthers(t *testing.T) {
 	require.True(t, admHasRole(w.db, boss.ID, userModel.ROLE_ADMIN))
 }
 
-// ---------------------------------------------------------------- check-in phone (gone 2026-10-15)
+// ---------------------------------------------------------------- check-in phone
 
-// Check-in no longer uses a registered phone, so a sentence about resetting one gets the normal "I did not understand" answer.
-func TestResetCheckInPhoneIsGone(t *testing.T) {
+func TestResetCheckInPhone(t *testing.T) {
 	w := admWorld(t)
-	for _, text := range []string{"reset the check in phone of kemi", "kemi has a new phone", "reset mia phone"} {
-		r := send(t, w.admin, model.Response{}, text, "", false)
-		require.NotEqual(t, "adm-reset-checkin-phone", r.Flow, text)
-		require.False(t, r.NeedsConfirm, text)
-	}
+	require.NoError(t, w.db.Create(&attendanceModel.UserDevice{UserId: w.kemi.ID, DeviceId: "abc", RegisteredAt: time.Now()}).Error)
+	r := send(t, w.admin, model.Response{}, "reset the check in phone of kemi", "", false)
+	require.Equal(t, "adm-reset-checkin-phone", r.Flow, said(r))
+	require.True(t, r.NeedsConfirm, said(r))
+	require.Contains(t, summaryText(r), "Their next check-in registers a new phone")
+	r = send(t, w.admin, r, "", "", true)
+	require.Contains(t, said(r), "Checked: Kemi One (k.one) has no registered check-in phone now.")
+	require.EqualValues(t, 0, admRegisteredPhones(w.db, w.kemi.ID))
+	require.True(t, auditHas(t, w, "attendance", "reset the registered phone of Kemi"))
+
+	// nothing registered: warned
+	r = send(t, w.admin, model.Response{Flow: "adm-reset-checkin-phone", Fields: map[string]string{"person": numStr(w.kemi.ID)}}, "", "", false)
+	require.Contains(t, summaryText(r), "has no check-in phone registered")
 }
 
 // ---------------------------------------------------------------- shifts

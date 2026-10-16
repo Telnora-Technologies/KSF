@@ -764,9 +764,9 @@ func Overview(actor userModel.Users, in model.Request) (model.Overview, error) {
 		if out.Refused.People == 1 {
 			who = "1 person"
 		}
-		txt := fmt.Sprintf("%d check-in attempts were turned away (%s) because they were outside the venue, with a weak GPS signal or a fake location.", out.Refused.Total, who)
+		txt := fmt.Sprintf("%d check-in attempts were turned away (%s) because they were outside the venue, with a weak GPS signal, a fake location or not on their registered phone.", out.Refused.Total, who)
 		if out.Refused.Total == 1 {
-			txt = "1 check-in attempt was turned away because it was outside the venue, with a weak GPS signal or a fake location."
+			txt = "1 check-in attempt was turned away because it was outside the venue, with a weak GPS signal, a fake location or not on the registered phone."
 		}
 		for _, p := range out.Refused.List {
 			n := 0
@@ -787,7 +787,7 @@ func Overview(actor userModel.Users, in model.Request) (model.Overview, error) {
 }
 
 var refusedReasonLabel = map[string]string{
-	"outside_venue": "outside the venue", "weak_signal": "weak GPS signal", "mock_location": "fake location",
+	"outside_venue": "outside the venue", "weak_signal": "weak GPS signal", "mock_location": "fake location", "wrong_phone": "not their registered phone",
 	"no_venue": "no venue set for the operation",
 }
 
@@ -807,8 +807,8 @@ func refusedAttempts(db *gorm.DB, from, to string, f filters) model.Refused {
 		Joins("JOIN users ON users.id = check_attempts.user_id").
 		Joins("LEFT JOIN operations ON operations.id = check_attempts.operation_id").
 		Where("check_attempts.created_at >= ? AND check_attempts.created_at < ?", start, end).
-		// Check-in is location-only since 2026-10-15: rows turned away by the old phone/fingerprint rules are not listed.
-		Where("check_attempts.reason NOT IN ?", []string{"wrong_phone", "not_verified"})
+		// Rows turned away by the retired fingerprint rule (not_verified) are not listed; wrong_phone (the one-device rule) is.
+		Where("check_attempts.reason NOT IN ?", []string{"not_verified"})
 	if f.opID != 0 {
 		q = q.Where("check_attempts.operation_id = ?", f.opID)
 	}

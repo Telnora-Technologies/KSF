@@ -2,7 +2,7 @@
 
 Generated from the catalog (pkg/tutor/model/catalog*.go). Every step uses the real words on the real screens. A step that sends or changes something is explain-only: the person is never asked to press it. Each lesson ends with a short, kind quiz.
 
-The check-in lesson (`check-in`) was reworded on 2026-10-15: check-in is location-only (open the operation, be at the venue, tap Check In; if you are away KSF tells you how far you are). No fingerprint or registered phone is mentioned. Step and question counts are unchanged.
+The check-in lesson (`check-in`) was reworded on 2026-10-15 (be at the venue, tap Check In; if you are away KSF tells you how far you are) and again on 2026-10-16: you can check in from ONE phone (or one computer) only, and a new phone needs the Admin to reset it. No fingerprint is mentioned. Step and question counts are unchanged.
 
 | Lesson | Who it is for | Steps | Questions | Minutes |
 |---|---|---|---|---|

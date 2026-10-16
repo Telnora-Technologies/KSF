@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"encoding/json"
 	"sync"
 	"testing"
 	"time"
@@ -72,17 +73,18 @@ func at(dLat float64) model.CheckRequest {
 	return model.CheckRequest{Latitude: venueLat + dLat, Longitude: venueLng, AccuracyM: f(10)}
 }
 
-func TestInsideVenueCheckInWorksAndRegistersNoPhone(t *testing.T) {
+func TestFirstCheckInRegistersTheDevice(t *testing.T) {
 	db, _, p := gWorld(t, "una")
-	// An old app still sends device and unlock details: they are ignored, nothing is registered.
+	// An old app also sends an unlock value: it is never read or stored.
 	r := at(0.0002) // ~22 m
 	r.DeviceId, r.UnlockMethod = "dev-a", "biometric"
 	v, err := CheckIn(p[0], r)
 	require.NoError(t, err)
 	require.Equal(t, "", v.UnlockMethod)
-	var n int64
-	db.Model(&model.UserDevice{}).Count(&n)
-	require.EqualValues(t, 0, n)
+	var d model.UserDevice
+	require.NoError(t, db.Where("user_id = ?", p[0].ID).First(&d).Error)
+	require.Equal(t, "dev-a", d.DeviceId)
+	require.False(t, d.RegisteredAt.IsZero())
 }
 
 func TestOutsideVenueIsRefusedAndLogged(t *testing.T) {
@@ -133,18 +135,143 @@ func TestWeakSignalAndFakeLocationAreRefusedButNoUnlockIsNeeded(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestAnotherPhoneIsNeverRefused(t *testing.T) {
+func TestSameDeviceIsFine(t *testing.T) {
+	_, _, p := gWorld(t, "una")
+	r := at(0)
+	r.DeviceId = "phone-1"
+	_, err := CheckIn(p[0], r)
+	require.NoError(t, err)
+	_, err = CheckOut(p[0], r)
+	require.NoError(t, err)
+}
+
+func TestAnotherPhoneIsRefusedLoggedAndAdminResetAllowsANewOne(t *testing.T) {
+	db, admin, p := gWorld(t, "una")
+	r := at(0)
+	r.DeviceId = "phone-1"
+	_, err := CheckIn(p[0], r)
+	require.NoError(t, err)
+
+	// check-out from another device is refused too, and logged as wrong_phone
+	r.DeviceId = "someone-elses"
+	_, err = CheckOut(p[0], r)
+	require.ErrorContains(t, err, "not the phone you registered")
+	require.ErrorContains(t, err, "Ask your Admin to reset your phone.")
+	var a model.CheckAttempt
+	require.NoError(t, db.Where("user_id = ? AND reason = ?", p[0].ID, model.ReasonWrongPhone).First(&a).Error)
+	require.Equal(t, "out", a.Kind)
+
+	require.Error(t, ResetDevice(p[0], p[0].ID)) // not Admin
+	require.NoError(t, ResetDevice(admin, p[0].ID))
+	r.DeviceId = "new-phone"
+	_, err = CheckOut(p[0], r)
+	require.NoError(t, err)
+	var d model.UserDevice
+	require.NoError(t, db.Where("user_id = ?", p[0].ID).First(&d).Error)
+	require.Equal(t, "new-phone", d.DeviceId)
+}
+
+func TestSecondCheckInFromAnotherDeviceIsRefused(t *testing.T) {
+	db, _, p := gWorld(t, "una", "uche")
+	r := at(0)
+	r.DeviceId = "phone-1"
+	_, err := CheckIn(p[0], r)
+	require.NoError(t, err)
+	// the browser shares the one slot: a different id, even on a second operation attempt, is refused
+	r.DeviceId = "browser-xyz"
+	_, err = CheckIn(p[0], r)
+	require.Error(t, err)
+	// another person can use that other id: each person has their own slot
+	_, err = CheckIn(p[1], r)
+	require.NoError(t, err)
+	var n int64
+	db.Model(&model.UserDevice{}).Count(&n)
+	require.EqualValues(t, 2, n)
+}
+
+func TestMissingDeviceIdIsNotBlockedAndDoesNotRegister(t *testing.T) {
 	db, _, p := gWorld(t, "una")
 	r := at(0)
 	r.DeviceId = "phone-1"
 	_, err := CheckIn(p[0], r)
 	require.NoError(t, err)
-	r.DeviceId = "someone-elses"
-	_, err = CheckOut(p[0], r)
+	r.DeviceId = ""
+	_, err = CheckOut(p[0], r) // a client that never sends an id is let through (location still applies)
 	require.NoError(t, err)
+	var d model.UserDevice
+	require.NoError(t, db.Where("user_id = ?", p[0].ID).First(&d).Error)
+	require.Equal(t, "phone-1", d.DeviceId, "an empty id never replaces the registered one")
+}
+
+func TestExemptRolesAreNotHeldToTheDevice(t *testing.T) {
+	db, admin, _ := gWorld(t)
+	me := gUser(t, db, "me1", userModel.ROLE_MONITORING)
+	for _, who := range []userModel.Users{admin, me} {
+		r := at(0)
+		r.DeviceId = "any-" + who.UserName
+		_, _ = CheckIn(who, r)
+	}
 	var n int64
 	db.Model(&model.UserDevice{}).Count(&n)
-	require.EqualValues(t, 0, n)
+	require.EqualValues(t, 0, n, "Admin and M&E never register a device")
+}
+
+func TestDeviceStatusIsAdminOnlyAndNeverLeaksTheDeviceId(t *testing.T) {
+	db, admin, p := gWorld(t, "mia")
+
+	_, err := GetDeviceStatus(p[0], p[0].ID)
+	require.True(t, IsNotAdmin(err), "a non-Admin must be refused")
+
+	st, err := GetDeviceStatus(admin, p[0].ID)
+	require.NoError(t, err)
+	require.False(t, st.Registered)
+	require.Nil(t, st.RegisteredAt)
+
+	r := at(0)
+	r.DeviceId = "dev-a"
+	_, err = CheckIn(p[0], r) // registers "dev-a"
+	require.NoError(t, err)
+	st, err = GetDeviceStatus(admin, p[0].ID)
+	require.NoError(t, err)
+	require.True(t, st.Registered)
+	require.NotNil(t, st.RegisteredAt)
+	raw, _ := json.Marshal(st)
+	require.NotContains(t, string(raw), "dev-a")
+	require.NotContains(t, string(raw), "device")
+
+	_, err = GetDeviceStatus(admin, 99999)
+	require.True(t, IsNotFound(err))
+	require.NoError(t, db.Model(&userModel.Users{}).Where("id = ?", p[0].ID).Update("status", userModel.USER_STATUS_INACTIVE).Error)
+	_, err = GetDeviceStatus(admin, p[0].ID)
+	require.True(t, IsNotFound(err), "an inactive account is not found")
+}
+
+func TestResetDeviceSaysWhenThereWasNothingToReset(t *testing.T) {
+	db, admin, p := gWorld(t, "mia")
+	msg, err := ResetDeviceWithMessage(admin, p[0].ID)
+	require.NoError(t, err)
+	require.Equal(t, "mia has no registered phone, nothing to reset.", msg)
+	var audits int64
+	db.Model(&userModel.Audit{}).Where("details LIKE ?", "%reset the registered phone%").Count(&audits)
+
+	r := at(0)
+	r.DeviceId = "dev-a"
+	_, err = CheckIn(p[0], r)
+	require.NoError(t, err)
+	msg, err = ResetDeviceWithMessage(admin, p[0].ID)
+	require.NoError(t, err)
+	require.Contains(t, msg, "Phone reset")
+	st, _ := GetDeviceStatus(admin, p[0].ID)
+	require.False(t, st.Registered)
+	// the audit line is written in the background
+	require.Eventually(t, func() bool {
+		var after int64
+		db.Model(&userModel.Audit{}).Where("details LIKE ?", "%reset the registered phone%").Count(&after)
+		return after > audits
+	}, 2*time.Second, 20*time.Millisecond, "a real reset is written to the audit log")
+
+	_, err = ResetDeviceWithMessage(p[0], p[0].ID)
+	require.True(t, IsNotAdmin(err))
 }
 
 func TestCheckOutAwayFromVenueIsRefused(t *testing.T) {
@@ -337,6 +464,7 @@ func TestFirstCheckInMayBeOnDayTwo(t *testing.T) {
 func TestFarAttemptIsLoggedAsOutsideAndRegistersNothing(t *testing.T) {
 	db, _, p := gWorld(t, "una")
 	req := at(0.003) // ~333 m
+	req.DeviceId = "dev-far"
 	_, err := CheckIn(p[0], req)
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "from the venue")

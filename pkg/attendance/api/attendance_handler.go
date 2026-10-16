@@ -63,10 +63,44 @@ func List(w http.ResponseWriter, r *http.Request) {
 	req.SendSuccessResponse(w, true, views, "Attendance retrieved", http.StatusOK)
 }
 
-// phoneGone answers the old "registered check-in phone" routes. Check-in no longer uses a registered phone
-// (2026-10-15); the routes stay only so an older Admin app or web page gets a plain answer, not a crash.
-func phoneGone(w http.ResponseWriter, r *http.Request) {
-	req.SendSuccessResponse(w, false, nil, "Check-in no longer uses a registered phone.", http.StatusGone)
+// ResetDevice clears a person's registered phone (Admin only), e.g. after they get a new phone.
+func ResetDevice(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseUint(mux.Vars(r)["id"], 10, 64)
+	if err != nil || id == 0 {
+		req.SendSuccessResponse(w, false, nil, "Invalid user id", http.StatusBadRequest)
+		return
+	}
+	msg, err := usecase.ResetDeviceWithMessage(req.GetLoggedInUser(r), uint(id))
+	switch {
+	case usecase.IsNotAdmin(err):
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+	case usecase.IsNotFound(err):
+		req.SendSuccessResponse(w, false, nil, "Not found", http.StatusNotFound)
+	case err != nil:
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+	default:
+		req.SendSuccessResponse(w, true, nil, msg, http.StatusOK)
+	}
+}
+
+// GetDevice tells the Admin whether a person has a registered check-in phone (Admin only).
+func GetDevice(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseUint(mux.Vars(r)["id"], 10, 64)
+	if err != nil || id == 0 {
+		req.SendSuccessResponse(w, false, nil, "Invalid user id", http.StatusBadRequest)
+		return
+	}
+	st, err := usecase.GetDeviceStatus(req.GetLoggedInUser(r), uint(id))
+	switch {
+	case usecase.IsNotAdmin(err):
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusForbidden)
+	case usecase.IsNotFound(err):
+		req.SendSuccessResponse(w, false, nil, "Not found", http.StatusNotFound)
+	case err != nil:
+		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
+	default:
+		req.SendSuccessResponse(w, true, st, "Check-in phone status retrieved", http.StatusOK)
+	}
 }
 
 // Router registers the attendance endpoints. Every route needs sign-in; what a
@@ -77,7 +111,7 @@ func Router(router *mux.Router) {
 	base.HandleFunc("/check-in", CheckIn).Methods("POST")
 	base.HandleFunc("/check-out", CheckOut).Methods("POST")
 	base.HandleFunc("/me", GetMyStatus).Methods("GET")
-	base.HandleFunc("/devices/{id}/reset", phoneGone).Methods("POST")
-	base.HandleFunc("/devices/{id}", phoneGone).Methods("GET")
+	base.HandleFunc("/devices/{id}/reset", ResetDevice).Methods("POST")
+	base.HandleFunc("/devices/{id}", GetDevice).Methods("GET")
 	base.HandleFunc("", List).Methods("GET")
 }

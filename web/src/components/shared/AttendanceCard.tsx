@@ -12,6 +12,7 @@ import ForYouCard from './ForYouCard';
 import { setGuideOpen, useGuideOpen } from './guideOpenState';
 import { useAuth } from '../../hooks/useAuth';
 import { roleDetails } from '../../constants/roleDetails';
+import { getDeviceId } from '../../utils/secureCheckIn';
 import { geolocationErrorMessage, refusalMessage, tooFarFromVenue, tooFarMessage, withComputerHint } from '../../utils/venueCheck';
 
 // Twin of the phone's AttendanceCard: the morning Check In / evening Check Out
@@ -99,7 +100,9 @@ const AttendanceMain: React.FC = () => {
         const far = tooFarFromVenue(operations.find((o) => o.id === opId), where);
         if (far) tooFarSentence = tooFarMessage(far.meters, far.radius, kind);
       }
-      const payload = { ...where, operation_id: opId };
+      // Admin and M&E are exempt on the server, so they send no device id. Everyone else sends this browser's id: the server
+      // allows only the ONE device registered to the person (shared with the phone app); no fingerprint is asked.
+      const payload = { ...where, operation_id: opId, device_id: exempt ? undefined : getDeviceId() };
       const res = kind === 'in' ? await attendanceApi.checkIn(payload) : await attendanceApi.checkOut(payload);
       if (!res.success) throw new Error(res.message || 'Please try again.');
       const dist = kind === 'in'

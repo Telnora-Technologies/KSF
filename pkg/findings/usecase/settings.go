@@ -90,7 +90,7 @@ var catalog = []CheckInfo{
 		Description: "Watches equipment that people or operations still hold after the day it was due back.",
 		Params:      []ParamInfo{}},
 	{Kind: KindCheckinRefusals, Title: "Repeated refused check-ins",
-		Description: "Watches people whose check-in was refused again and again in a day (outside the venue, a weak GPS signal, or a fake location).",
+		Description: "Watches people whose check-in was refused again and again in a day (outside the venue, a weak GPS signal, a fake location, or a phone that is not the registered one).",
 		Params: []ParamInfo{
 			{"warn_count", "Warn after this many refused check-ins in 24 hours", "count", 3, 1, 50},
 			{"critical_count", "Raise it as urgent after this many", "count", 6, 1, 100}}},

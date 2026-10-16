@@ -278,8 +278,7 @@ func TestVipOnSiteAndAdminReports(t *testing.T) {
 	require.NoError(t, w.db.Create(&attendanceModel.CheckAttempt{UserId: w.member.ID, OperationId: w.op.ID, Kind: "in", Reason: "wrong_phone", Message: "m"}).Error)
 	r := said(ask(t, w.admin, "who was refused"))
 	require.Contains(t, r, "Mia Member")
-	require.NotContains(t, r, "phone reset")
-	require.Contains(t, r, "older phone rule")
+	require.Contains(t, r, "phone reset")
 	// the admin look-ups are Admin only
 	require.Contains(t, said(ask(t, w.member, "who was refused")), "cannot do that one for your role")
 	require.Contains(t, said(ask(t, w.lead, "what did people ask")), "cannot do that one for your role")
@@ -315,7 +314,7 @@ func TestEverydaySentencesFindTheRightThing(t *testing.T) {
 		{w.other, "which zones have room", "zone-status"},
 		{w.other, "is the zone full", "zone-status"},
 		{w.admin, "what are people asking", "what-people-asked"},
-		{w.admin, "who was turned away", "refused-checkins"},
+		{w.admin, "who needs a phone reset", "refused-checkins"},
 	}
 	for _, c := range cases {
 		got := matchFlow(w.db, c.who, c.text)

@@ -2,7 +2,7 @@ package usecase
 
 // More look-ups: who is on the premises (Access Control, Gideon, M&E), and two for the Admin: what
 // people asked the Guide and the Assistant that they could not answer, and which check-ins were
-// turned away. Read-only.
+// turned away (with who needs a phone reset). Read-only.
 
 import (
 	"fmt"
@@ -30,7 +30,7 @@ func init() {
 		},
 		flowDef{
 			ID: "refused-checkins", Title: "Which check-ins were turned away?",
-			Keywords: []string{"refused check ins", "turned away", "who was refused", "check in problems", "refused attempts", "blocked check ins"},
+			Keywords: []string{"refused check ins", "turned away", "who was refused", "check in problems", "who needs a phone reset", "refused attempts", "blocked check ins"},
 			Lookup:   lookupRefusedCheckIns,
 		},
 	)
@@ -120,7 +120,7 @@ func lookupRefusedCheckIns(db *gorm.DB, actor userModel.Users, _ fields) (result
 	db.Table("check_attempts").
 		Select("users.firstname AS firstname, users.lastname AS lastname, check_attempts.reason AS reason, COUNT(*) AS n").
 		Joins("JOIN users ON users.id = check_attempts.user_id").
-		Where("check_attempts.created_at >= ?", time.Now().AddDate(0, 0, -3)).
+		Where("check_attempts.created_at >= ? AND check_attempts.reason <> ?", time.Now().AddDate(0, 0, -3), "not_verified").
 		Group("users.firstname, users.lastname, check_attempts.reason").Order("n DESC").Limit(15).Scan(&rows)
 	if len(rows) == 0 {
 		return result{Messages: []string{"No check-ins were turned away in the last 3 days."}}, nil
@@ -132,6 +132,9 @@ func lookupRefusedCheckIns(db *gorm.DB, actor userModel.Users, _ fields) (result
 			label = r.Reason
 		}
 		line := fmt.Sprintf("• %s %s: %d time(s), %s", r.Firstname, r.Lastname, r.N, label)
+		if r.Reason == "wrong_phone" {
+			line += " (a phone reset on the website's Daily Analytics fixes it)"
+		}
 		msgs = append(msgs, line)
 	}
 	return result{Messages: msgs}, nil
@@ -139,5 +142,5 @@ func lookupRefusedCheckIns(db *gorm.DB, actor userModel.Users, _ fields) (result
 
 var refusedReasonText = map[string]string{
 	"outside_venue": "outside the venue", "weak_signal": "weak GPS signal", "mock_location": "fake location",
-	"wrong_phone": "an older phone rule (no longer used)", "not_verified": "an older fingerprint rule (no longer used)",
+	"wrong_phone": "not their registered phone", "not_verified": "an older fingerprint rule (no longer used)",
 }

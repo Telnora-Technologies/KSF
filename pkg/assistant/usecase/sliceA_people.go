@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/ksf-service/pkg/assistant/model"
+	attendanceModel "github.com/ksf-service/pkg/attendance/model"
+	attendanceUsecase "github.com/ksf-service/pkg/attendance/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	userrepo "github.com/ksf-service/pkg/users/repository"
 	userUsecase "github.com/ksf-service/pkg/users/usecase"
@@ -480,6 +482,66 @@ func init() {
 				return []string{"Problem: " + name + " does not show the " + label + " role."}
 			}
 			return []string{name + " holds the " + label + " role."}
+		},
+	})
+}
+
+// ---------------------------------------------------------------- reset a person's check-in phone
+
+func admRegisteredPhones(db *gorm.DB, userID uint) int64 {
+	if !db.Migrator().HasTable(&attendanceModel.UserDevice{}) {
+		return 0
+	}
+	var n int64
+	db.Model(&attendanceModel.UserDevice{}).Where("user_id = ?", userID).Count(&n)
+	return n
+}
+
+func init() {
+	admRegister("adm-reset-checkin-phone", func(db *gorm.DB, f fields) []string {
+		uid, ok := num(f["person"])
+		if !ok {
+			return nil
+		}
+		if admRegisteredPhones(db, uid) == 0 {
+			return []string{personName(db, f["person"]) + " has no check-in phone registered, so there is nothing to reset."}
+		}
+		return nil
+	})
+	flows = append(flows, flowDef{
+		ID: "adm-reset-checkin-phone", Title: "Reset a person's registered check-in phone",
+		Keywords: []string{"reset phone", "reset their phone", "reset check in phone", "reset the check in phone", "reset device", "reset checkin phone", "new phone", "lost phone", "lost their phone", "register new phone", "changed phone", "check in phone", "checkin phone", "device reset"},
+		Fields: []fieldDef{
+			{Key: "person", Kind: model.KindPerson, Prompt: "Whose check-in phone? Type a name to search.",
+				Why: "Check-in only works from the one phone a person registered. After a lost or new phone the old registration must be cleared."},
+		},
+		Summary: func(db *gorm.DB, f fields) []string {
+			return []string{"Clear the registered check-in phone of " + personName(db, f["person"]) + ".",
+				"Their next check-in registers a new phone: the one they use then. Ask them to do that check-in themselves, on the phone they will keep.",
+				"Until they do, the old phone no longer works for check-in."}
+		},
+		Explain: func(db *gorm.DB, f fields) []string {
+			return []string{"Each person has one registered phone (or computer) for check-in. Clearing it lets their next check-in register their new phone.", "It is the same action as Reset phone on the person's page and in the Check-ins turned away list and is written to the audit log."}
+		},
+		Execute: func(db *gorm.DB, actor userModel.Users, f fields) (result, error) {
+			if err := admOnly(actor); err != nil {
+				return result{}, err
+			}
+			uid, ok := num(f["person"])
+			if !ok {
+				return result{}, errors.New("I could not find that person")
+			}
+			if err := attendanceUsecase.ResetDevice(actor, uid); err != nil {
+				return result{}, err
+			}
+			return result{Messages: []string{"Done. The check-in phone of " + personName(db, f["person"]) + " was cleared. Their next check-in registers the phone they use then."}}, nil
+		},
+		Verify: func(db *gorm.DB, actor userModel.Users, f fields) []string {
+			uid, _ := num(f["person"])
+			if n := admRegisteredPhones(db, uid); n != 0 {
+				return []string{"Problem: " + personName(db, f["person"]) + " still has a registered check-in phone."}
+			}
+			return []string{personName(db, f["person"]) + " has no registered check-in phone now."}
 		},
 	})
 }

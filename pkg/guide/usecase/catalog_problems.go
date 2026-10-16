@@ -25,7 +25,7 @@ func init() {
 			Keywords: []string{"assistant", "what can you do", "agent", "do it for me", "edit operation", "roster", "suspend", "incident", "recall broadcast", "blacklist"},
 			Intro:    "Say what you want in your own words. The Assistant shows you what it will do, waits for your Yes, does it, then checks the saved record and tells you.",
 			Steps: []string{
-				"Operations and people: change an operation's name, date, venue or times; take someone off a roster; make or stop a team lead; edit or suspend a user; give or take away a permanent role; create or reassign a shift.",
+				"Operations and people: change an operation's name, date, venue or times; take someone off a roster; make or stop a team lead; edit or suspend a user; give or take away a permanent role; reset a check-in phone; create or reassign a shift.",
 				"Incidents: “which incidents are open”, details, add a note, reassign to a team, close a report.",
 				"Messages: recall a broadcast nobody has read, and see who has read one.",
 				"Records: look up the blacklist, add or lift an entry, switch a rule on or off, see parking zones, the audit trail and lost and found.",

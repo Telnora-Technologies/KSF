@@ -19,6 +19,7 @@ import { roleDetails } from '../../auth/roleDetails';
 import type { AttendanceCheckPayload, AttendanceRecord } from '../../../types';
 import { venueDistanceText } from '../../../utils/distance';
 import { splitMyRequests, waitingDetail, waitingTitle } from '../../../utils/routineRequests';
+import { getDeviceId } from '../../../utils/secureCheckIn';
 import { refusalMessage, tooFarFromVenue, tooFarMessage, withTimeout } from '../../../utils/venueCheck';
 import { PendingEquipmentCard } from './PendingEquipmentCard'
 import { RequestEquipmentCard } from './RequestEquipmentCard';
@@ -121,7 +122,10 @@ const AttendanceMain: React.FC = () => {
         const far = tooFarFromVenue(operations.find((o) => o.id === opId), where);
         if (far) tooFarSentence = tooFarMessage(far.meters, far.radius, kind);
       }
-      const payload: AttendanceCheckPayload = { ...where, operation_id: opId };
+      // One-device rule: everyone but Admin and M&E sends this phone's id. The server registers it on the first accepted
+      // check-in and refuses any other phone until the Admin resets it. No fingerprint or PIN is asked.
+      const device_id = exempt ? undefined : await getDeviceId();
+      const payload: AttendanceCheckPayload = { ...where, operation_id: opId, device_id };
       if (kind === 'in') {
         const done = await checkIn(payload).unwrap();
         const dist = venueDistanceText(done.in_distance_m, done.in_outside_venue);

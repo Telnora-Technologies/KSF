@@ -3,7 +3,7 @@ import {
   Activity, AlertOctagon, AlertTriangle, BarChart3, CheckCircle2, ClipboardCheck, Download, Gauge, Info, Layers,
   Loader2, Printer, RefreshCw, ShieldAlert, Timer, UserCheck, UserMinus, X, ChevronUp, ChevronDown,
 } from 'lucide-react';
-import { analyticsApi, ApiAnalyticsOverview, ApiAnalyticsParams, ApiAnalyticsPerson, ApiAnalyticsKPI } from '../../services/api';
+import { analyticsApi, checkInSecurityApi, ApiAnalyticsOverview, ApiAnalyticsParams, ApiAnalyticsPerson, ApiAnalyticsKPI } from '../../services/api';
 import {
   AttendanceTrend, ChartCard, CountBars, DeltaChip, formatValue, HourlyChart, IncidentTrend, Legend, Sparkline,
   SEVERITY_COLOR, TeamBars, BLUE, GRID,
@@ -92,6 +92,17 @@ const DailySummary: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [drill, setDrill] = useState<Drill>(null);
+  const [confirmReset, setConfirmReset] = useState(0);
+  const [phoneNote, setPhoneNote] = useState('');
+  const resetPhone = async (userId: number, name: string) => {
+    setConfirmReset(0);
+    try {
+      const res = await checkInSecurityApi.resetPhone(userId);
+      setPhoneNote(res.message || (res.success ? `${name}'s phone was reset. They can now check in from a new phone, which becomes their only phone.` : 'Could not reset the phone.'));
+    } catch {
+      setPhoneNote('Could not reset the phone. Please try again.');
+    }
+  };
   const [sortKey, setSortKey] = useState<'name' | 'rostered' | 'rate' | 'late' | 'incidents' | 'routine'>('rate');
   const [sortAsc, setSortAsc] = useState(true);
   const seq = useRef(0);
@@ -392,6 +403,7 @@ const DailySummary: React.FC = () => {
 
           {data.refused && data.refused.total > 0 && (
             <ChartCard title="Check-ins turned away" subtitle={`${data.refused.total} attempt${data.refused.total === 1 ? '' : 's'} by ${data.refused.people} ${data.refused.people === 1 ? 'person' : 'people'}: ${data.refused.by_reason.map((r) => `${r.label} ${r.count}`).join(', ')}`} className="mb-5">
+              {phoneNote && <div className="mb-2 text-sm font-semibold text-emerald-700">{phoneNote}</div>}
               <ul className="divide-y divide-gray-100">
                 {data.refused.list.map((r, n) => (
                   <li key={`${r.user_id}-${n}`} className="py-2.5 flex items-center gap-3">
@@ -399,6 +411,19 @@ const DailySummary: React.FC = () => {
                       <div className="text-sm font-semibold text-gray-900 truncate">{r.name} <span className="font-normal text-gray-500">· check-{r.kind} · {r.reason}</span></div>
                       <div className="text-xs text-gray-500 truncate">{r.operation || 'no operation'}{r.distance_m > 0 ? ` · ${Math.round(r.distance_m)} m from the venue` : ''} · {r.when}</div>
                     </div>
+                    {r.reason === 'not their registered phone' && (
+                      confirmReset === r.user_id ? (
+                        <div className="shrink-0 flex flex-col items-end gap-1 max-w-[16rem]">
+                          <div className="text-xs text-amber-900 text-right">Reset {r.name}'s phone? {r.name} can then check in from a new phone, which becomes their only phone. This is recorded.</div>
+                          <div className="flex gap-2">
+                            <button onClick={() => resetPhone(r.user_id, r.name)} className="text-xs font-bold px-3 py-1.5 rounded-lg bg-red-600 text-white">Yes, reset</button>
+                            <button onClick={() => setConfirmReset(0)} className="text-xs font-bold px-3 py-1.5 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">Cancel</button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button onClick={() => setConfirmReset(r.user_id)} className="shrink-0 text-xs font-bold px-3 py-1.5 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50">Reset phone</button>
+                      )
+                    )}
                   </li>
                 ))}
               </ul>

@@ -1,6 +1,6 @@
 # Secure check-in plan (draft for owner approval, 2026-10-11)
 
-> **Superseded 2026-10-15: check-in is location-only.** Owner decision: no fingerprint, no PIN prompt, no registered phone. Check-in and check-out only need the person to be inside the operation's venue circle (Part A below, plus the fake-location and weak-GPS refusals). Part B (registered phone, fingerprint/PIN) and the Admin "Reset phone" are removed: the server ignores `device_id` / `unlock_method` from older apps (1.0.6-1.0.10), never registers or compares phones, and `REQUIRE_SECURE_CHECKIN` is ignored. The `user_devices` table stays but is unused. The old reset routes answer 410. The "Confirm your equipment" fingerprint/PIN unlock is a different feature and is unchanged.
+> **Superseded 2026-10-15: check-in is location-only (the one-device part was restored 2026-10-16, see the note at the bottom).** Owner decision: no fingerprint, no PIN prompt, no registered phone. Check-in and check-out only need the person to be inside the operation's venue circle (Part A below, plus the fake-location and weak-GPS refusals). Part B (registered phone, fingerprint/PIN) and the Admin "Reset phone" are removed: the server ignores `device_id` / `unlock_method` from older apps (1.0.6-1.0.10), never registers or compares phones, and `REQUIRE_SECURE_CHECKIN` is ignored. The `user_devices` table stays but is unused. The old reset routes answer 410. The "Confirm your equipment" fingerprint/PIN unlock is a different feature and is unchanged.
 
 Nothing here is built yet.
 
@@ -53,3 +53,5 @@ Honest limit: a person can still physically hand over their own unlocked phone a
 2. Admin and M&E exempt (recommended)?
 3. Operations with no pin: allow with warning (recommended) or refuse?
 4. Fingerprint required for everyone (recommended), or only when the phone supports it and otherwise fall back to the PIN?
+
+> **One-device rule restored 2026-10-16 without fingerprint.** The owner asked for check-in to be configured to one device again. Check-in now needs (1) the person inside the venue circle (Part A, plus the fake-location and weak-GPS refusals) and (2) the ONE device registered to that person (the first accepted check-in registers it; the phone app and the website share the single slot). There is still NO fingerprint, NO PIN and NO WebAuthn prompt: `unlock_method` is never read and `REQUIRE_SECURE_CHECKIN` is ignored. The Admin "Reset phone" (Users page, Check-ins turned away list, Assistant) is back; the reset routes answer normally again. A check-in with no `device_id` at all (a client that never sends one) is not blocked by the device rule. Location is checked first, so a far-away first attempt does not register the phone.

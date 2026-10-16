@@ -310,30 +310,30 @@ func TestCheckinRefusals(t *testing.T) {
 		}
 	}
 	base := func() {
-		add(2, attModel.ReasonOutside)
+		add(1, attModel.ReasonOutside)
+		add(1, attModel.ReasonWrongPhone)
 		add(1, attModel.ReasonMockLocation)
 	}
 	base()
-	// an attempt refused by a retired rule (old rows), one for a missing venue, and an old one do not count
-	require.NoError(t, db.Create(&attModel.CheckAttempt{UserId: u.ID, Kind: "in", Reason: attModel.ReasonWrongPhone, CreatedAt: now.Add(-time.Hour)}).Error)
+	// an attempt refused by the retired fingerprint rule (old rows), one for a missing venue, and an old one do not count
 	require.NoError(t, db.Create(&attModel.CheckAttempt{UserId: u.ID, Kind: "in", Reason: attModel.ReasonNoUnlock, CreatedAt: now.Add(-time.Hour)}).Error)
 	require.NoError(t, db.Create(&attModel.CheckAttempt{UserId: u.ID, Kind: "in", Reason: attModel.ReasonNoVenue, CreatedAt: now.Add(-time.Hour)}).Error)
 	require.NoError(t, db.Create(&attModel.CheckAttempt{UserId: u.ID, Kind: "in", Reason: attModel.ReasonOutside, CreatedAt: now.Add(-40 * time.Hour)}).Error)
 	f := lifecycle(t, db, KindCheckinRefusals, now, "warning",
 		func() {
 			var n int64
-			db.Model(&attModel.CheckAttempt{}).Where("reason IN ?", []string{attModel.ReasonOutside, attModel.ReasonMockLocation}).Where("created_at > ?", now.Add(-30*time.Hour)).Count(&n)
+			db.Model(&attModel.CheckAttempt{}).Where("reason IN ?", []string{attModel.ReasonOutside, attModel.ReasonMockLocation, attModel.ReasonWrongPhone}).Where("created_at > ?", now.Add(-30*time.Hour)).Count(&n)
 			if n == 0 {
 				base()
 			}
 		},
 		func() {
-			db.Where("reason IN ? AND created_at > ?", []string{attModel.ReasonOutside, attModel.ReasonMockLocation}, now.Add(-30*time.Hour)).Delete(&attModel.CheckAttempt{})
+			db.Where("reason IN ? AND created_at > ?", []string{attModel.ReasonOutside, attModel.ReasonMockLocation, attModel.ReasonWrongPhone}, now.Add(-30*time.Hour)).Delete(&attModel.CheckAttempt{})
 		})
 	require.Contains(t, f.Why, "3 refused")
-	require.Contains(t, f.Why, "2 outside the venue")
+	require.Contains(t, f.Why, "1 outside the venue")
+	require.Contains(t, f.Why, "1 tried a different phone")
 	require.Contains(t, f.Why, "1 with a fake location")
-	require.NotContains(t, f.Why, "phone that is not theirs")
 	// six or more is critical
 	add(3, attModel.ReasonMockLocation)
 	round(t, db, KindCheckinRefusals, now.Add(time.Minute))
