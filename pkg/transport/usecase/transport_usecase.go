@@ -664,12 +664,12 @@ func AssignCoordinator(routeID, coordinatorID uint, assignedBy userModel.Users) 
 	if err := RequireProgramAccess(assignedBy, program.ID); err != nil {
 		return err
 	}
-	isCoordinator, err := isStaffOnProgram(coordinatorID, program, userModel.ROLE_TRANSPORT_COORDINATOR)
+	// A person who holds the Coordinator role but is not on the program team
+	// yet is added to it here, in the same step (Admin/Lead only).
+	added, err := ensureOnProgramTeam(program, coordinatorID, userModel.ROLE_TRANSPORT_COORDINATOR, assignedBy,
+		"selected user is not a coordinator on this transport program")
 	if err != nil {
 		return err
-	}
-	if !isCoordinator {
-		return fmt.Errorf("selected user is not a coordinator on this transport program")
 	}
 
 	assignment := &model.RouteCoordinator{
@@ -680,10 +680,18 @@ func AssignCoordinator(routeID, coordinatorID uint, assignedBy userModel.Users) 
 	}
 
 	if err := repository.AssignCoordinator(assignment); err != nil {
+		if added {
+			undoProgramTeamAdd(program.ID, coordinatorID, userModel.ROLE_TRANSPORT_COORDINATOR)
+		}
 		return err
 	}
 
 	// Log the operation
+	if added {
+		LogOperation(assignedBy.ID, "assign_coordinator", "route", routeID, route.Name,
+			fmt.Sprintf("Coordinator %s added to the program team and assigned to route %s by %s", coordinator.UserName, route.Name, assignedBy.UserName))
+		return nil
+	}
 	LogOperation(assignedBy.ID, "assign_coordinator", "route", routeID, route.Name,
 		fmt.Sprintf("Coordinator %s assigned by %s", coordinator.UserName, assignedBy.UserName))
 
@@ -1748,12 +1756,10 @@ func AssignConductorToRoute(routeID uint, req model.AssignRouteConductorRequest,
 	if err := RequireProgramAccess(assignedBy, program.ID); err != nil {
 		return err
 	}
-	hasConductorRole, err := isStaffOnProgram(req.ConductorID, program, userModel.ROLE_TRANSPORT_CONDUCTOR)
+	added, err := ensureOnProgramTeam(program, req.ConductorID, userModel.ROLE_TRANSPORT_CONDUCTOR, assignedBy,
+		"selected user is not a conductor on this transport program")
 	if err != nil {
 		return err
-	}
-	if !hasConductorRole {
-		return fmt.Errorf("selected user is not a conductor on this transport program")
 	}
 
 	if err := repository.AssignConductorToRoute(&model.RouteConductor{
@@ -1762,9 +1768,17 @@ func AssignConductorToRoute(routeID uint, req model.AssignRouteConductorRequest,
 		AssignedBy:  assignedBy.ID,
 		IsActive:    true,
 	}); err != nil {
+		if added {
+			undoProgramTeamAdd(program.ID, req.ConductorID, userModel.ROLE_TRANSPORT_CONDUCTOR)
+		}
 		return err
 	}
 
+	if added {
+		LogOperation(assignedBy.ID, "assign_route_conductor", "route", routeID, route.Name,
+			fmt.Sprintf("Conductor %s added to the program team and assigned to route %s by %s", conductor.UserName, route.Name, assignedBy.UserName))
+		return nil
+	}
 	LogOperation(assignedBy.ID, "assign_route_conductor", "route", routeID, route.Name,
 		fmt.Sprintf("Conductor %s rostered onto route by %s", conductor.UserName, assignedBy.UserName))
 

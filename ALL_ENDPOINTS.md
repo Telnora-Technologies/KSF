@@ -1558,7 +1558,7 @@ A "Yes" in the Assistant is tied to the hat it was shown in: the hat is part of 
 ### Coordinators
 
 #### `POST /api/v1/transport/routes/{route_id}/coordinators`
-- **Description**: Assign a coordinator to a route (Transport Lead)
+- **Description**: Assign a coordinator to a route (Transport Lead) Updated 2026-10-16: if the person holds the Coordinator role but is not on the program team yet, they are added to the team in the same step (Admin or Lead only; if the assignment fails the team row is taken back). Someone without the role is still refused. `POST /transport/routes/{route_id}/conductors` works the same way for Conductors.
 - **Request Body**:
 ```json
 {
@@ -2060,6 +2060,8 @@ Accounts holding that transport role (for the add picker). Admin or Transport Le
 
 #### `GET /api/v1/transport/programs/{id}/eligible-coordinators` and `.../eligible-conductors`
 People on the program's staff list (plus the linked operation's roster) in that role - what the route pickers use. Replaces the operation-based pickers for the apps.
+
+Updated 2026-10-16: each person now carries `"on_program": true` (already on the program team) or `false` (holds the role permanently but is not on the team yet). Program staff come first. Only an Admin or Transport Lead gets the `false` people; any other caller still gets only the program team. Old clients just see more people and can pick them.
 
 Changed: `POST /api/v1/transport/programs` no longer requires `operation_id`; allowed for Admin or anyone holding Transport Lead. `GET /api/v1/transport/my-team` now returns one group per program (`program_id`, `program_name`), plus older roster-only groups with `program_id` 0. Admin can grant the four transport roles permanently through `PATCH /api/v1/admin/users/{user_id}/roles`.
 

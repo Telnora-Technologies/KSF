@@ -109,7 +109,7 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
         const progRes = await transportApi.getTransportProgramById(routeRes.data.route.program_id);
         if (progRes.success && progRes.data) {
           setProgram(progRes.data);
-          // The route pickers list the people on this program's staff list.
+          // The route pickers list the program's team first, then (for a Lead/Admin) other people holding the role.
           const [coordsRes, conductsRes] = await Promise.all([
             transportApi.getEligibleCoordinators(progRes.data.id),
             transportApi.getEligibleConductors(progRes.data.id),
@@ -378,6 +378,8 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
     composerMode === 'assign_coordinator' ? eligibleCoordinators
       : composerMode === 'assign_route_conductor' ? availableConductors
         : [];
+  const onTeamPick = pickList.filter((p) => p.on_program !== false);
+  const notYetPick = pickList.filter((p) => p.on_program === false);
   const isPicker = composerMode === 'assign_coordinator' || composerMode === 'assign_route_conductor';
   const pickedId = composerMode === 'assign_coordinator' ? selectedCoordinatorId : selectedConductorId;
 
@@ -394,21 +396,33 @@ const RouteDetail: React.FC<RouteDetailProps> = ({ routeId, onBack }) => {
         <h2 className="text-lg font-bold text-gray-800">{composerTitle}</h2>
         {isPicker ? (
           <div className="max-h-[300px] overflow-y-auto border border-gray-100 rounded-lg">
-            {pickList.map((staff) => (
-              <button
-                key={staff.id}
-                type="button"
-                onClick={() =>
-                  composerMode === 'assign_coordinator'
-                    ? setSelectedCoordinatorId(Number(staff.id))
-                    : setSelectedConductorId(Number(staff.id))
-                }
-                className={`block w-full text-left p-3 border-b border-gray-100 text-gray-800 ${pickedId === Number(staff.id) ? 'bg-primary-50' : ''}`}
-              >
-                {staff.firstname} {staff.lastname}{staff.role ? ` (${staff.role})` : ''}
-              </button>
+            {[...onTeamPick, ...notYetPick].map((staff, i) => (
+              <div key={staff.id}>
+                {i === onTeamPick.length && notYetPick.length > 0 && (
+                  <p className="px-3 py-2 text-xs font-semibold text-gray-500 bg-gray-50 border-b border-gray-100">
+                    Not on this program yet (they will be added)
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    composerMode === 'assign_coordinator'
+                      ? setSelectedCoordinatorId(Number(staff.id))
+                      : setSelectedConductorId(Number(staff.id))
+                  }
+                  className={`block w-full text-left p-3 border-b border-gray-100 text-gray-800 ${pickedId === Number(staff.id) ? 'bg-primary-50' : ''}`}
+                >
+                  {staff.firstname} {staff.lastname}{staff.role ? ` (${staff.role})` : ''}
+                </button>
+              </div>
             ))}
-            {pickList.length === 0 && <p className="p-3 text-sm text-gray-500">No one available to add.</p>}
+            {pickList.length === 0 && (
+              <p className="p-3 text-sm text-gray-500">
+                {composerMode === 'assign_coordinator'
+                  ? 'No coordinators yet. Ask the Admin to give someone the Coordinator role, then pick them here.'
+                  : 'No conductors yet. Ask the Admin to give someone the Conductor role, then pick them here.'}
+              </p>
+            )}
           </div>
         ) : composerMode === 'request_vehicles' ? (
           <input

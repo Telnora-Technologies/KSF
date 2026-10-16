@@ -103,10 +103,10 @@ const RouteDetailScreen = () => {
   // The route pickers list the people on this program's staff list.
   const staffProgramId = routeProgram?.id
 
-  const { data: transportStaff = [] } = useGetEligibleCoordinatorsQuery(staffProgramId as number, {
+  const { data: transportStaff = [], refetch: refetchEligibleCoordinators } = useGetEligibleCoordinatorsQuery(staffProgramId as number, {
     skip: !staffProgramId,
   })
-  const { data: transportConductors = [] } = useGetEligibleConductorsQuery(staffProgramId as number, {
+  const { data: transportConductors = [], refetch: refetchEligibleConductors } = useGetEligibleConductorsQuery(staffProgramId as number, {
     skip: !staffProgramId,
   })
   const {
@@ -218,6 +218,11 @@ const RouteDetailScreen = () => {
         }).unwrap()
         closeComposer()
         refetchRoute()
+        // The person may have just been added to the program team: refresh the picker.
+        if (staffProgramId) {
+          refetchEligibleCoordinators()
+          refetchEligibleConductors()
+        }
       } catch (error) {
         console.error('Failed to assign coordinator:', error)
       }
@@ -250,6 +255,10 @@ const RouteDetailScreen = () => {
         }).unwrap()
         closeComposer()
         refetchRouteConductors()
+        if (staffProgramId) {
+          refetchEligibleCoordinators()
+          refetchEligibleConductors()
+        }
       } catch (error: any) {
         console.error('Failed to roster conductor onto route:', error)
         Alert.alert('Error', error?.data?.message || 'Failed to add conductor. Please try again.')
@@ -285,7 +294,7 @@ const RouteDetailScreen = () => {
     } catch (error) {
       console.error('Failed to send transport message:', error)
     }
-  }, [assignCoordinator, assignRouteConductor, closeComposer, composerMode, createVehicleRequest, messageText, parsedRouteId, pauseRoute, refetchMessages, refetchRoute, refetchRouteConductors, requestedVehicleCount, selectedConductorId, selectedCoordinatorId, submitTransportMessage])
+  }, [assignCoordinator, assignRouteConductor, closeComposer, refetchEligibleConductors, refetchEligibleCoordinators, staffProgramId, composerMode, createVehicleRequest, messageText, parsedRouteId, pauseRoute, refetchMessages, refetchRoute, refetchRouteConductors, requestedVehicleCount, selectedConductorId, selectedCoordinatorId, submitTransportMessage])
 
   const handleProceedAsPlanned = useCallback(async () => {
     try {
@@ -319,6 +328,17 @@ const RouteDetailScreen = () => {
       console.error('Failed to escalate transport alert:', error)
     }
   }, [escalateAlert, primaryAlert, refetchAlerts])
+
+  // Picker list: the program's team first, then people who hold the role but are not on the team yet.
+  const pickCandidates: ((typeof transportStaff)[number] & { on_program?: boolean })[] =
+    composerMode === 'assign_coordinator'
+      ? transportStaff
+      : transportConductors.filter((c) => !routeConductors.some((rc) => rc.conductor_id === Number(c.id)))
+  const pickList = [
+    ...pickCandidates.filter((p) => p.on_program !== false),
+    ...pickCandidates.filter((p) => p.on_program === false),
+  ]
+  const onTeamCount = pickCandidates.filter((p) => p.on_program !== false).length
 
   if (isLoadingRoute || !route) {
     return (
@@ -586,10 +606,20 @@ const RouteDetailScreen = () => {
               </Text>
               {composerMode === 'assign_coordinator' || composerMode === 'assign_route_conductor' ? (
                 <ScrollView style={{ maxHeight: 300 }} keyboardShouldPersistTaps="handled">
-                  {(composerMode === 'assign_coordinator'
-                    ? transportStaff
-                    : transportConductors.filter((c) => !routeConductors.some((rc) => rc.conductor_id === Number(c.id)))
-                  ).map((staff) => (
+                  {pickList.length === 0 && (
+                    <Text style={[styles.emptyText, { padding: 12 }]}>
+                      {composerMode === 'assign_coordinator'
+                        ? 'No coordinators yet. Ask the Admin to give someone the Coordinator role, then pick them here.'
+                        : 'No conductors yet. Ask the Admin to give someone the Conductor role, then pick them here.'}
+                    </Text>
+                  )}
+                  {pickList.map((staff, index) => (
+                    <React.Fragment key={staff.id}>
+                    {index === onTeamCount && index < pickList.length && (
+                      <Text style={[styles.emptyText, { paddingHorizontal: 12, paddingVertical: 8, fontWeight: '600' }]}>
+                        Not on this program yet (they will be added)
+                      </Text>
+                    )}
                     <TouchableOpacity
                       key={staff.id}
                       style={{
@@ -608,6 +638,7 @@ const RouteDetailScreen = () => {
                     >
                       <Text style={{ color: theme.colors.text }}>{staff.firstname} {staff.lastname} ({staff.role})</Text>
                     </TouchableOpacity>
+                    </React.Fragment>
                   ))}
                 </ScrollView>
               ) : (

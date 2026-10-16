@@ -193,7 +193,7 @@ func GetProgramEligibleCoordinatorsHandler(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	users, err := usecase.GetProgramEligibleCoordinators(id)
+	users, err := usecase.GetProgramEligibleCoordinators(id, req.GetLoggedInUser(r))
 	if err != nil {
 		log.Println("internal server error:", err)
 		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)
@@ -207,7 +207,7 @@ func GetProgramEligibleConductorsHandler(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	users, err := usecase.GetProgramEligibleConductors(id)
+	users, err := usecase.GetProgramEligibleConductors(id, req.GetLoggedInUser(r))
 	if err != nil {
 		log.Println("internal server error:", err)
 		req.SendSuccessResponse(w, false, nil, "something went wrong, please try again", http.StatusInternalServerError)

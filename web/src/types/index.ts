@@ -114,6 +114,8 @@ export interface TransportStaffMember {
   lastname: string;
   contact?: string;
   role?: string;
+  // Route pickers: false = holds the role but is not on the program team yet (assigning adds them).
+  on_program?: boolean;
 }
 
 export interface TransportMessage {

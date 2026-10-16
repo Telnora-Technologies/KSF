@@ -109,21 +109,98 @@ func programStaffUsers(program *model.TransportProgram, role userModel.Role) ([]
 	return users, nil
 }
 
-// GetProgramEligibleCoordinators / Conductors feed the route pickers.
-func GetProgramEligibleCoordinators(programId uint) ([]userModel.Users, error) {
-	program, err := repository.GetProgramByID(programId)
-	if err != nil {
-		return nil, err
-	}
-	return programStaffUsers(program, userModel.ROLE_TRANSPORT_COORDINATOR)
+// EligiblePerson is one line in a route's Assign picker. It is the same
+// user JSON as before plus on_program: true for people already on the
+// program's team, false for people who hold the role but are not on the team
+// yet (assigning them adds them to the team automatically).
+type EligiblePerson struct {
+	userModel.Users
+	OnProgram bool `json:"on_program"`
 }
 
-func GetProgramEligibleConductors(programId uint) ([]userModel.Users, error) {
+// canStaffPrograms: only an Admin or a Transport Lead may staff a program.
+func canStaffPrograms(actor userModel.Users) bool {
+	return userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) || userUsecase.CallerHasRole(actor, userModel.ROLE_TRANSPORT_LEAD)
+}
+
+// eligiblePeople lists program staff first, then (only for an Admin or Lead)
+// everyone else who holds the role permanently, is active and is not yet on
+// the program. Anyone else only ever sees the program's own team.
+func eligiblePeople(programId uint, role userModel.Role, actor userModel.Users) ([]EligiblePerson, error) {
 	program, err := repository.GetProgramByID(programId)
 	if err != nil {
 		return nil, err
 	}
-	return programStaffUsers(program, userModel.ROLE_TRANSPORT_CONDUCTOR)
+	staff, err := programStaffUsers(program, role)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]EligiblePerson, 0, len(staff))
+	onTeam := map[uint]bool{}
+	for _, u := range staff {
+		onTeam[u.ID] = true
+		out = append(out, EligiblePerson{Users: u, OnProgram: true})
+	}
+	if !canStaffPrograms(actor) {
+		return out, nil
+	}
+	pool, err := StaffPool(role)
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range pool {
+		if onTeam[u.ID] || !u.IsActive() {
+			continue
+		}
+		out = append(out, EligiblePerson{Users: u, OnProgram: false})
+	}
+	return out, nil
+}
+
+// GetProgramEligibleCoordinators / Conductors feed the route pickers.
+func GetProgramEligibleCoordinators(programId uint, actor userModel.Users) ([]EligiblePerson, error) {
+	return eligiblePeople(programId, userModel.ROLE_TRANSPORT_COORDINATOR, actor)
+}
+
+func GetProgramEligibleConductors(programId uint, actor userModel.Users) ([]EligiblePerson, error) {
+	return eligiblePeople(programId, userModel.ROLE_TRANSPORT_CONDUCTOR, actor)
+}
+
+// ensureOnProgramTeam makes sure personId is on the program's team in role.
+// A person already on the team is left alone (added=false). A person who
+// holds the role permanently but is not on the team yet is added by the
+// acting Admin/Lead (added=true). A person without the role is refused with
+// notHeldMsg. Only an Admin or a Transport Lead may add anyone.
+func ensureOnProgramTeam(program *model.TransportProgram, personId uint, role userModel.Role, actor userModel.Users, notHeldMsg string) (added bool, err error) {
+	on, err := isStaffOnProgram(personId, program, role)
+	if err != nil {
+		return false, err
+	}
+	if on {
+		return false, nil
+	}
+	var person userModel.Users
+	if e := database.GetDB().First(&person, personId).Error; e != nil {
+		return false, fmt.Errorf("%s", notHeldMsg)
+	}
+	person.GetRoles()
+	if !userUsecase.CallerHasRole(person, role) {
+		return false, fmt.Errorf("%s", notHeldMsg)
+	}
+	if !canStaffPrograms(actor) {
+		return false, fmt.Errorf("only an Admin or a Transport Lead can staff a program")
+	}
+	if err := AddProgramStaff(program.ID, model.AddProgramStaffRequest{UserID: personId, Role: string(role)}, actor); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// undoProgramTeamAdd takes back a team row ensureOnProgramTeam just created,
+// when the assignment that needed it failed.
+func undoProgramTeamAdd(programId, personId uint, role userModel.Role) {
+	database.GetDB().Where("program_id = ? AND user_id = ? AND role = ?", programId, personId, string(role)).
+		Delete(&model.TransportProgramStaff{})
 }
 
 // ListProgramStaff lists the program's staff rows with names.

@@ -113,7 +113,7 @@ var transportLessons = []Lesson{
 			{ID: "groups", Kind: KindLook, Target: "trn.team_groups", Screen: "trn-team",
 				Text: "You see one block per program. Only the people placed in a block can open that program (you, as the Lead who made it, always can)."},
 			{ID: "add", Kind: KindUnderstand, Target: "trn.team_add", Screen: "trn-team",
-				Text: "The + beside a group lists people who already hold that role, and picking one puts them on the program. Adding or removing changes who can open it, so do it with care."},
+				Text: "The + beside a group lists people who hold that role; picking one puts them on the program. Assigning someone from a route’s Assign button adds them for you. Changing a team changes who can open it."},
 			{ID: "talk", Kind: KindLook, Screen: "trn-team",
 				Text: "To talk to your team use Chats. “Message Dispatcher” on the home screen opens a chat with your Dispatcher. The Admin gives the roles themselves."},
 		},
