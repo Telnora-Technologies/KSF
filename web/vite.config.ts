@@ -1,6 +1,11 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+// The Maps key as typed into the host's settings can carry invisible characters (a byte-order mark came in with a paste).
+// Google accepts such a key but then draws no map tiles, so every map was a blank beige box. Strip anything that is not
+// part of a key, once, for every page that reads VITE_GOOGLE_MAPS_API_KEY.
+const mapsKey = (loadEnv(process.env.NODE_ENV === 'development' ? 'development' : 'production', process.cwd(), 'VITE_').VITE_GOOGLE_MAPS_API_KEY || '').replace(/[^A-Za-z0-9_-]/g, '');
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -71,6 +76,7 @@ export default defineConfig({
   },
   define: {
     global: 'globalThis',
+    'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': JSON.stringify(mapsKey),
   },
   optimizeDeps: {
     exclude: ['lucide-react'],
