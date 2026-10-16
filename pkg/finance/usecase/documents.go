@@ -208,6 +208,10 @@ type DocView struct {
 	SignatureLines   []string     `json:"signature_lines"`
 	FileName         string       `json:"file_name"`
 	PDFURL           string       `json:"pdf_url,omitempty"`
+	// PayeeConfirmation is where the latest confirm link of a voucher or advance slip stands (nil: never made).
+	PayeeConfirmation *PayeeConfirmation `json:"payee_confirmation"`
+	// answered is the link whose answer the PDF prints under the signatures (never sent as JSON).
+	answered *model.ConfirmLink
 }
 
 // ngnText writes "NGN 15,000.00" (always two decimals; the core PDF fonts have no naira sign).
@@ -356,7 +360,9 @@ func PreviewDocument(actor userModel.Users, kind string, id uint) (DocView, erro
 	if err != nil {
 		return DocView{}, err
 	}
-	return buildView(f, issuesOf(db, kind, id), nil, actor), nil
+	v := buildView(f, issuesOf(db, kind, id), nil, actor)
+	attachConfirmation(db, &v)
+	return v, nil
 }
 
 // recordIssue writes one issue (and the number, the first time) in its own transaction. issuedNote is kept on the row.
@@ -421,6 +427,7 @@ func IssueDocument(actor userModel.Users, kind string, id uint, note string) (Do
 		return DocView{}, err
 	}
 	v.PDFURL = fmt.Sprintf("/api/v1/finance/documents/%s/%d/pdf?issue_id=%d", kind, id, v.IssueID)
+	attachConfirmation(dbh(), &v)
 	return v, nil
 }
 
@@ -449,6 +456,9 @@ func DocumentPDF(actor userModel.Users, kind string, id uint, issueID uint) ([]b
 		return nil, "", err
 	}
 	v := buildView(f, issuesOf(db, kind, id), &is, actor)
+	// A PDF made after the payee answered by link prints that answer under the signatures. (The same issue gives
+	// the same bytes until an answer exists; an answer is the only thing that changes them.)
+	attachConfirmation(db, &v)
 	return renderPDFOrError(v, is.IssuedAt, false)
 }
 
@@ -486,6 +496,8 @@ type DocumentRow struct {
 	Cancelled     bool      `json:"cancelled"`
 	LastPDFURL    string    `json:"last_pdf_url"`
 	FirstIssuedBy string    `json:"first_issued_by"`
+	// PayeeConfirmation: where the latest confirm link stands (vouchers and advance slips; nil when none was made).
+	PayeeConfirmation *PayeeConfirmation `json:"payee_confirmation"`
 }
 
 type DocumentPage struct {
@@ -573,7 +585,11 @@ func ListDocuments(actor userModel.Users, f DocumentFilter) (DocumentPage, error
 		db.First(&last, g.LastID)
 		facts, err := loadFacts(db, g.DocKind, g.SubjectID, false)
 		cancelled := err == nil && facts.Reversed
-		out.Items = append(out.Items, DocumentRow{Kind: g.DocKind, SubjectID: g.SubjectID, Number: first.Number, PartyName: first.PartyName,
+		var pc *PayeeConfirmation
+		if l := latestLink(db, g.DocKind, g.SubjectID); l != nil {
+			pc = confirmationOf(*l)
+		}
+		out.Items = append(out.Items, DocumentRow{PayeeConfirmation: pc, Kind: g.DocKind, SubjectID: g.SubjectID, Number: first.Number, PartyName: first.PartyName,
 			AmountKobo: first.AmountKobo, Amount: Kobo(first.AmountKobo).Format(), Copies: g.Copies, IssuedAt: first.IssuedAt, LastIssuedAt: last.IssuedAt,
 			LastIssueID: last.ID, FirstIssueID: first.ID, Cancelled: cancelled, FirstIssuedBy: first.IssuedByName,
 			LastPDFURL: fmt.Sprintf("/api/v1/finance/documents/%s/%d/pdf?issue_id=%d", g.DocKind, g.SubjectID, last.ID)})

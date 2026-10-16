@@ -127,6 +127,18 @@ var financeGuides = []guideTopic{
 		Tip: "If the entry was reversed, the paper says CANCELLED with the reason. Numbers are never given twice and never changed.",
 	}},
 	{Topic: model.Topic{
+		ID: "fin-confirm-link", Title: "How do I let the person I paid confirm from their own phone?", Category: catFinance, Audience: forFinance,
+		Keywords: []string{"confirm link", "confirmation link", "confirm by link", "payee confirm", "did they confirm", "not confirmed", "unconfirmed", "link for the voucher", "send a link", "confirm online"},
+		Intro:    "A person you paid usually has no app. You can make a private link for a payment voucher or an advance slip and send it to them yourself. They open it on their own phone, read what was paid, type their name and tap Yes.",
+		Steps: []string{
+			"Open Finance, then Documents. Find the voucher or advance slip and tap “Get confirm link”.",
+			"Tap Copy link or Share, and send it yourself by WhatsApp, SMS or email. The app never sends it. It works for 14 days.",
+			"The person opens it, sees what was paid, types their full name and taps “Yes, I received it”. Or they tap “This is not right” and may write a note.",
+			"You are told here in the app, and the answer shows on the document and on the printed paper. To ask me: “did Musa confirm” or “which vouchers are not confirmed”.",
+		},
+		Tip: "The link cannot be shown again after you close it. Make a new one if it is lost; the old one then stops working. Only Finance can ever see the answers.",
+	}},
+	{Topic: model.Topic{
 		ID: "fin-seat", Title: "What is my Finance seat, and how do I keep it safe?", Category: catFinance, Audience: forFinance,
 		Keywords: []string{"seat", "seat code", "finance seat", "hand over my seat", "step down", "new phone", "registered phone", "approve a seat change", "remove the other holder", "protected seat", "who holds the seat"},
 		Intro:    "Only two people can hold the Finance seat. The Admin cannot give it, take it or use it. Changes need the holders' approval, and you confirm with your own seat code.",

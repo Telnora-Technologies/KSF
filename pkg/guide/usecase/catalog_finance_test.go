@@ -25,7 +25,7 @@ func TestFinanceGuidesAreOnlyForFinanceHolders(t *testing.T) {
 			require.True(t, strings.HasPrefix(g.ID, "fin-"), g.ID)
 		}
 	}
-	require.Len(t, financeIDs, 12)
+	require.Len(t, financeIDs, 13)
 
 	count := func(u userModel.Users) int {
 		me, err := GetMe(u)
@@ -38,8 +38,8 @@ func TestFinanceGuidesAreOnlyForFinanceHolders(t *testing.T) {
 		}
 		return n
 	}
-	require.Equal(t, 12, count(holder))
-	require.Equal(t, 12, count(adminAndHolder), "an Admin who holds the role is a holder")
+	require.Equal(t, 13, count(holder))
+	require.Equal(t, 13, count(adminAndHolder), "an Admin who holds the role is a holder")
 	require.Equal(t, 0, count(admin), "the Admin sees no Finance guide")
 	require.Equal(t, 0, count(inventory))
 	require.Equal(t, 0, count(plain))
@@ -50,7 +50,7 @@ func TestFinanceGuidesAreOnlyForFinanceHolders(t *testing.T) {
 		_, err = GetTopic(holder, id)
 		require.NoError(t, err, id)
 	}
-	for _, q := range []string{"how do I record a payment", "how do i give an advance", "close the month", "church report", "cash count", "reverse a payment", "print a receipt", "reprint a duplicate receipt"} {
+	for _, q := range []string{"how do I record a payment", "how do i give an advance", "close the month", "church report", "cash count", "reverse a payment", "print a receipt", "reprint a duplicate receipt", "make a confirm link", "did they confirm"} {
 		res, err := Ask(admin, q)
 		require.NoError(t, err)
 		for _, tp := range res.Topics {

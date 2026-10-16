@@ -52,7 +52,7 @@ const TutorInner: React.FC = () => {
   const lastLesson = useRef('');
   const viewRef = useRef<TutorActiveView | null>(null);
 
-  const enabled = !!user?.selectedRole && !NO_TUTOR_PATHS.includes(location.pathname);
+  const enabled = !!user?.selectedRole && !NO_TUTOR_PATHS.includes(location.pathname) && !location.pathname.startsWith('/confirm/');
 
   const applyView = useCallback((v: TutorActiveView | null) => {
     if (v && v.phase === 'finished' && dismissed.current.has(v.lesson_id)) v = null;

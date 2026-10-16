@@ -5,6 +5,7 @@ import * as Sharing from 'expo-sharing'
 import { financeApi, FinDocIssued, FinDocKind, FinDocPreview, FinDocStatus } from './financeApi'
 import { Async, Banner, Btn, Err, Muted, Pill, Sheet, errText, plainDay, useFin, useLoad, useOnce } from './ui'
 import { formatKobo } from './money'
+import { ConfirmLinkPanel, canConfirmKind } from './confirmLink'
 
 // Official documents as PDFs: the official receipt, the payment voucher and the advance slip.
 // Issuing one is recorded in Finance's private record. The first one is the ORIGINAL, later ones are marked DUPLICATE,
@@ -150,6 +151,7 @@ export const IssueDocumentSheet: React.FC<{ kind: FinDocKind; id: number; onClos
                 ? `Done. ${issued.number ? `${issued.number} - ` : ''}${issued.status === 'cancelled' ? 'CANCELLED' : issued.status === 'duplicate' ? `DUPLICATE (copy ${issued.copy_no})` : 'ORIGINAL'}. Use the share sheet to save, print or send the PDF.`
                   : 'The document is recorded, but the PDF did not come through yet.'} />
               {!got ? <Text style={s.hint}>{'Press "Try again". Nothing will be issued a second time.'}</Text> : null}
+              {got && canConfirmKind(kind) ? <ConfirmLinkPanel kind={kind} id={id} party={issued.party_name} cancelled={issued.status === 'cancelled'} /> : null}
             </>
           )}
           <Err text={error} />

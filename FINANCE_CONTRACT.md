@@ -446,3 +446,34 @@ Flows `fin-seat-who` ("who holds the seat"), `fin-seat-waiting` ("any seat chang
 
 ### New tables (additive, automatic migration)
 `fin_seat_codes`, `fin_devices`, `fin_seat_proposals`, `fin_seat_decisions`.
+
+## Payee confirms by link (2026-10-16, local only)
+
+The owner's plain-language description is `FINANCE_CONFIRM_LINKS.md`. This section is the exact API.
+
+### Steward routes (Finance holders only; same door as the other document routes)
+- `POST /api/v1/finance/documents/{kind}/{id}/confirm-link` (kind `voucher` or `advance`) -> **201** `{"url":"https://.../confirm/<43 letters>","expires_at":"...","status":"open","number":"PV-2026-0001","party_name":"Musa Fuel","days":14,"replaced":false}`. The only time the address exists outside the payee's message. `Cache-Control: private, no-store`. Refusals (400, plain): `A confirm link can only be made for a payment voucher or an advance slip.`, `Issue the document first, then make the link.`, `This document was cancelled, so it cannot be confirmed.`
+- `GET .../confirm-link` -> `{"status":"none|open|confirmed|disputed|withdrawn|expired","created_at","expires_at","responded_at","typed_name","dispute_note"}`. No address, no secret, ever.
+- `DELETE .../confirm-link` -> the new state; `There is no waiting link to take back.` when nothing waits.
+- `payee_confirmation` (same object, or `null`) is added to the DocView (preview and issue) and to every row of `GET /documents`.
+
+### Public routes (no sign-in)
+- `GET /api/v1/public/finance-confirm/{token}` -> `{"heading":"Koinonia Special Forces - a department of Koinonia Global","kind":"voucher","kind_title":"Payment voucher","number":"PV-2026-0001","date":"2026-10-13","party_label":"Paid to","paid_to":"Musa Fuel","purpose":"...","amount_ngn":"NGN 20,000.00","amount_words":"Twenty thousand naira only","from":"the Steward","status":"open"}`. Exactly these keys; never the account, a balance, another document or the Steward's name.
+- `POST` same address, body `{"action":"confirm"|"dispute","name":"Musa Ibrahim","note":""}` -> **201** `{"status":"confirmed|disputed","message":"..."}`. 400 plain sentence for a bad name or note (the link is not used up). Exactly one answer is ever recorded per link, even when two arrive together.
+- 404 `This link is not valid any more. Ask the Steward for a new one.` for unknown, wrong-shape, expired, taken-back and cancelled-document links (one answer for all). 409 already answered. 429 too many tries.
+- Headers: `Cache-Control: no-store`, `Referrer-Policy: no-referrer`. CORS: the global list only (the organisation's websites, plus `CORS_ALLOWED_ORIGINS`). If `FINANCE_CONFIRM_BASE_URL` is set to another website, that website must also be in `CORS_ALLOWED_ORIGINS`.
+
+### Rules
+The secret is 32 random bytes (base64url, 43 letters). Only its SHA-256 is stored in `fin_confirm_links.token_hash`. One open link per document; a new link withdraws the old one. A link works 14 days. Confirmed or disputed is final for that link; a dispute does not stop a fresh link. The answer stores the typed name (2 to 80), the dispute note (up to 255), a keyed hash of the address and a coarse browser summary ("Android / Chrome"). Audit lines in `fin_audit`: `confirm_link_made`, `confirm_link_withdrawn`, `payee_confirmed`, `payee_disputed`. The holders get an in-app notice with the payee, the amount and the number; it is never emailed and never reaches the Admin.
+
+### The PDF
+A PDF made after an answer exists prints one line under the signatures: `Confirmed online by <name> on 15 Oct 2026, 14:30 WAT` or `Disputed online on ...`. The bytes of an issue are the same as before until an answer exists; the answer is the only thing that changes them.
+
+### Private warning
+`confirm_not_answered` (info, on by default, switchable, limit `wait_days` 1 to 14, default 7): `Voucher PV-... to <name> was not confirmed after 7 days`. Cleared by an answer.
+
+### Assistant (holders only)
+`fin-confirm-who` ("did Musa confirm"), `fin-confirm-list` ("which vouchers are not confirmed") and `fin-confirm-make` ("make a confirm link for PV-2026-0001": points to Documents > Get confirm link; it never makes, shows or stores a link).
+
+### New table (additive, automatic migration)
+`fin_confirm_links`.

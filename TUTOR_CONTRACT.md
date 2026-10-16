@@ -214,4 +214,5 @@ Screen keys: `fin-money-in`, `fin-payments`, `fin-receipts`, `fin-advances`, `fi
 | fin.warning_understood | fin-warnings | YES |
 | fin.documents_list | fin-documents | no |
 | fin.issue_document | any | YES |
+| fin.confirm_link | fin-documents | YES |
 | fin.receipt_rules | fin-setup | no |

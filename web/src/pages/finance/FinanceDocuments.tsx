@@ -4,6 +4,7 @@ import { financeApi, FinDocRow } from '../../services/financeApi';
 import { Async, Badge, Btn, Empty, ErrorBox, Field, inputCls, Modal, Muted, Page, plainDate, Select, useLoad, watWhen } from './ui';
 import Pager from './Pager';
 import { DOC_KIND_WORDS, DocumentButton, docMoney, fileNameFor, PdfButtons, PreviewFields, rowStatus, statusBadge } from './documents';
+import { ConfirmLinkPanel, confirmChip } from './confirmLink';
 
 // Documents: every official receipt, payment voucher and advance slip that was issued, newest first.
 // "Print again" opens the same PDF as before (nothing new is issued). "Issue another copy" makes a new copy marked DUPLICATE.
@@ -28,6 +29,7 @@ const DocDetail: React.FC<{ row: FinDocRow; onClose: () => void; onChanged: () =
       {src && issue ? (
         <div className="space-y-3">
           <PdfButtons name={fileNameFor(row.number, row.kind)} openLabel="Print again" fetchPdf={() => financeApi.documentPdf(row.kind, src, issue)} />
+          <ConfirmLinkPanel kind={row.kind} id={src} party={row.party_name} cancelled={row.cancelled} onChanged={onChanged} />
           <div className="border-t border-gray-200 pt-3 space-y-1">
             <Muted>Need another one? A new copy is marked DUPLICATE and recorded in Finance's private record.</Muted>
             <DocumentButton kind={row.kind} id={src} label="Issue another copy" onIssued={onChanged} />
@@ -83,6 +85,7 @@ const FinanceDocuments: React.FC = () => {
                       <span className="font-extrabold text-base">{r.number}</span>
                       <Badge tone="blue">{DOC_KIND_WORDS[r.kind] || r.kind}</Badge>
                       {statusBadge(rowStatus(r), r.copies)}
+                      {confirmChip(r.payee_confirmation, r.party_name)}
                     </div>
                     <div className="text-sm text-gray-800">{r.party_name}</div>
                     <div className="text-xs text-gray-600">{plainDate(r.issued_at?.slice(0, 10))} &middot; {r.copies} cop{r.copies === 1 ? 'y' : 'ies'} issued</div>

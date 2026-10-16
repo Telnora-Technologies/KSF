@@ -155,18 +155,27 @@ export interface FinCanAfford { ok: boolean; balance_kobo?: number; balance_afte
 // ---- Documents: official receipt, payment voucher, advance slip (see FINANCE_CONTRACT.md "Documents")
 export type FinDocKind = 'receipt' | 'voucher' | 'advance'
 export type FinDocStatus = 'original' | 'duplicate' | 'cancelled'
+/** Where the latest confirm link of a voucher or advance slip stands. The link's address is never part of this. */
+export type FinConfirmStatus = 'none' | 'open' | 'confirmed' | 'disputed' | 'withdrawn' | 'expired'
+export interface FinPayeeConfirmation {
+  status: FinConfirmStatus; created_at?: string; expires_at?: string; responded_at?: string | null; typed_name?: string; dispute_note?: string
+}
+/** The answer to making a link. It is the ONLY time the address is shown; keep it in memory only while its sheet is open. */
+export interface FinConfirmLinkMade { url: string; expires_at: string; status: string; number: string; party_name: string; days: number; replaced: boolean }
 export interface FinDocPreview {
   kind: FinDocKind; number: string | null; status: FinDocStatus; copy_no: number; copies_issued?: number; subject_id?: number
   amount: string | number; amount_kobo?: number; amount_words?: string; date: string; party_name: string
   account_name?: string; category_name?: string; purpose?: string; method?: string; reference?: string; project_name?: string
   issued_by_names?: string[] | string; department_header?: string
   reversed: { reason: string; date: string } | null; signature_lines?: string[]
+  payee_confirmation?: FinPayeeConfirmation | null
 }
 export interface FinDocIssued extends FinDocPreview { issue_id: number; pdf_url?: string }
 // One row per DOCUMENT (not per copy): subject_id is the ledger line or advance it is about; first/last_issue_id are its copies.
 export interface FinDocRow {
   kind: FinDocKind; subject_id: number; number: string; party_name: string; amount: string | number; amount_kobo?: number; copies: number
   issued_at: string; last_issued_at?: string; first_issue_id: number; last_issue_id: number; cancelled: boolean; first_issued_by?: string
+  payee_confirmation?: FinPayeeConfirmation | null
 }
 export interface FinDocPage { items: FinDocRow[]; total: number; page: number; limit: number }
 
@@ -252,13 +261,13 @@ export interface AdminSeatItem { id: number; action: 'add' | 'remove'; person: s
 export interface AdminSeatWaiting { count: number; message: string; items: AdminSeatItem[] }
 
 /** Sends one request; resolves with the "data" of the answer, throws an Error carrying the server's own sentence. */
-async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown, params?: Record<string, string | number | undefined | null>, base = '/finance'): Promise<T> {
+async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown, params?: Record<string, string | number | undefined | null>, base = '/finance'): Promise<T> {
   const json = await callRaw(method, path, body, params, base)
   return (json && typeof json === 'object' && 'data' in json ? json.data : json) as T
 }
 
 /** Same as call, but resolves with the whole answer so the server's plain sentence (message) can be shown. */
-async function callRaw(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown, params?: Record<string, string | number | undefined | null>, base = '/finance'): Promise<any> {
+async function callRaw(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown, params?: Record<string, string | number | undefined | null>, base = '/finance'): Promise<any> {
   try {
     const res = await api.request({ url: `${base}${path}`, method, data: body, params: params ? clean(params) : undefined })
     const json = res.data
@@ -395,6 +404,9 @@ export const financeApi = {
   issueDocument: (kind: FinDocKind, id: number) => call<FinDocIssued>('POST', `/documents/${kind}/${id}/issue`, {}),
   /** Downloads the PDF of an issue that already exists (never creates an issue). Resolves with the file's path. */
   downloadDocumentPdf: (kind: FinDocKind, id: number, issueId: number, name: string) => downloadPdf(`/finance/documents/${kind}/${id}/pdf?issue_id=${issueId}`, name),
+  confirmLinkStatus: (kind: FinDocKind, id: number) => call<FinPayeeConfirmation>('GET', `/documents/${kind}/${id}/confirm-link`),
+  makeConfirmLink: (kind: FinDocKind, id: number) => call<FinConfirmLinkMade>('POST', `/documents/${kind}/${id}/confirm-link`, {}),
+  withdrawConfirmLink: (kind: FinDocKind, id: number) => call<FinPayeeConfirmation>('DELETE', `/documents/${kind}/${id}/confirm-link`),
   documents: (p: { kind?: string; q?: string; from?: string; to?: string; page?: number; limit?: number }) =>
     call<FinDocPage>('GET', '/documents', undefined, { kind: p.kind, q: p.q, from: p.from, to: p.to, page: p.page, limit: p.limit }),
 }

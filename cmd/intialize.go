@@ -93,7 +93,9 @@ func InitializeLogger() {
 
 // register middleare and default routing
 func RegisterMiddleware(router *mux.Router) http.Handler {
-	n := negroni.Classic()
+	// negroni.Classic() without its own logger: that one wrote the full address of every request, which would put
+	// the secret of a public link in the log. AccessLogger writes the same line with that part hidden.
+	n := negroni.New(negroni.NewRecovery(), middleware.NewAccessLogger(), negroni.NewStatic(http.Dir("public")))
 	n.Use(negroni.HandlerFunc(middleware.LimitRequestBody))
 	n.Use(sentrynegroni.New(sentrynegroni.Options{Repanic: true}))
 	n.Use(negroni.HandlerFunc(middleware.Secure().HandlerFuncWithNext))
@@ -103,7 +105,7 @@ func RegisterMiddleware(router *mux.Router) http.Handler {
 	otelWrappedRouter := otelhttp.NewHandler(router, "ksf service service", otelhttp.WithSpanNameFormatter(func(operation string, r *http.Request) string {
 		// This allows dynamic naming of the span based on the route.
 		// Adjust according to your needs.
-		return r.Method + " " + r.URL.Path
+		return r.Method + " " + middleware.ScrubPath(r.URL.Path)
 	}))
 	n.UseHandler(otelWrappedRouter)
 	router.HandleFunc("/", func(writer http.ResponseWriter, request *http.Request) {

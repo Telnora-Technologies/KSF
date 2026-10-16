@@ -284,6 +284,8 @@ func init() {
 					Text: "“Print again” opens the same document and issues nothing new. “Issue another copy” makes a new copy that is clearly marked DUPLICATE."},
 				{ID: "words", Kind: KindLook, Screen: "fin-documents",
 					Text: "Each document shows the amount in words as well as in figures. A document for a line that was later reversed is marked CANCELLED."},
+				{ID: "confirm", Kind: KindUnderstand, Target: "fin.confirm_link", Screen: "fin-documents",
+					Text: "“Get confirm link” makes a private link for a voucher or advance slip. You send it yourself and the person taps Yes on their own phone. We do not tap it in a lesson."},
 			},
 			Quiz: []Question{
 				{Text: "You need another copy of a receipt. What does KSF do?", Choices: []string{"Issues a new copy marked DUPLICATE", "Changes the first one", "Refuses"}, Correct: 0,

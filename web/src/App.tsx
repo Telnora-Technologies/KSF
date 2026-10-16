@@ -19,6 +19,7 @@ import SecretariatLayout from './pages/secretariat/SecretariatLayout';
 import FinanceLayout from './pages/finance/FinanceLayout';
 import ConductorLayout from './pages/conductor/ConductorLayout';
 import TutorOverlay from './components/tutor/TutorOverlay';
+import ConfirmPayment from './pages/public/ConfirmPayment';
 
 function App() {
   return (
@@ -26,6 +27,8 @@ function App() {
       <AuthProvider>
         <div className="min-h-screen bg-gray-900">
           <Routes>
+            {/* PUBLIC, no sign-in: the page a payee opens from the link the Steward sent (outside every protected route) */}
+            <Route path="/confirm/:token" element={<ConfirmPayment />} />
             <Route path="/login" element={<Login />} />
             <Route path="/role-selector" element={<RoleSelector />} />
             

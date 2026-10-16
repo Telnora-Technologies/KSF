@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestOriginAllowedRules(t *testing.T) {
@@ -111,5 +112,31 @@ func TestCorsAllowsTheActingRoleHeader(t *testing.T) {
 	// The Finance phone id (the protected Finance seat) is sent on every Finance call from the website.
 	if !strings.Contains(allowed, "x-device-id") {
 		t.Errorf("pre-flight did not allow X-Device-Id: Allow-Headers = %q", allowed)
+	}
+}
+
+func TestScrubPathHidesTheSecretPart(t *testing.T) {
+	cases := map[string]string{
+		"/api/v1/public/some-thing/AbC123secretTOKEN": "/api/v1/public/some-thing/[hidden]",
+		"/api/v1/public/some-thing/AbC/more":          "/api/v1/public/some-thing/[hidden]",
+		"/api/v1/public/some-thing":                   "/api/v1/public/some-thing",
+		"/api/v1/auth/login":                          "/api/v1/auth/login",
+		"/health":                                     "/health",
+	}
+	for in, want := range cases {
+		if got := ScrubPath(in); got != want {
+			t.Errorf("ScrubPath(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestAccessLoggerNeverWritesTheSecret(t *testing.T) {
+	l := NewAccessLogger()
+	line := l.line(time.Now(), 200, time.Millisecond, "example.org", "GET", "/api/v1/public/some-thing/SECRETSECRETSECRET")
+	if strings.Contains(line, "SECRET") {
+		t.Fatalf("the secret reached the log line: %s", line)
+	}
+	if !strings.Contains(line, "GET /api/v1/public/some-thing/[hidden]") {
+		t.Fatalf("unexpected line: %s", line)
 	}
 }

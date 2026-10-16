@@ -28,6 +28,7 @@ export const EXTRA_TARGETS_FINANCE = [
   'fin.afford_tool',
   'fin.documents_list',
   'fin.issue_document',
+  'fin.confirm_link',
   'fin.receipt_rules',
   'fin.seat_holders',
   'fin.seat_code',

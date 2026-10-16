@@ -560,3 +560,46 @@ func checkAccountLow(c *checkCtx) []hit {
 	}
 	return out
 }
+
+// ---------------------------------------------------------------- confirm_not_answered
+
+// checkConfirmNotAnswered: a confirm link was made for a voucher or advance slip, a few days passed and the payee
+// has not answered (the link is still waiting or ran out). An answer, a dispute, or a newer link that has not had its
+// days yet, clears it. A link the Steward took back is not flagged.
+func checkConfirmNotAnswered(c *checkCtx) []hit {
+	wait := int(c.p["wait_days"])
+	cut := c.t.UTC().AddDate(0, 0, -wait)
+	var links []model.ConfirmLink
+	c.db.Raw(`SELECT l.* FROM fin_confirm_links l
+		WHERE l.created_at <= ? AND l.id = (SELECT MAX(x.id) FROM fin_confirm_links x WHERE x.doc_kind = l.doc_kind AND x.subject_id = l.subject_id)
+		ORDER BY l.id`, cut).Scan(&links)
+	var out []hit
+	for _, l := range links {
+		if l.Status != model.ConfirmOpen && l.Status != model.ConfirmExpired {
+			continue
+		}
+		// An earlier link that was confirmed already settles the document.
+		if a := answeredLink(c.db, l.DocKind, l.SubjectID); a != nil && a.Status == model.ConfirmConfirmed {
+			continue
+		}
+		f, err := loadFacts(c.db, l.DocKind, l.SubjectID, false)
+		if err != nil || f.Reversed {
+			continue
+		}
+		var is model.DocumentIssue
+		if c.db.First(&is, l.IssueID).Error != nil {
+			continue
+		}
+		kindWord := "Voucher"
+		if l.DocKind == model.DocAdvance {
+			kindWord = "Advance slip"
+		}
+		days := int(c.t.UTC().Sub(l.CreatedAt).Hours() / 24)
+		why := fmt.Sprintf("The confirm link for %s %s (%s) was made %d %s ago and %s has not answered it.",
+			kindWord, is.Number, Kobo(f.AmountKobo).Format(), days, plural(days, "day", "days"), f.PartyName)
+		out = append(out, hit{Subject: fmt.Sprintf("cfm:%s:%d", l.DocKind, l.SubjectID), Severity: model.SevInfo,
+			Title: fmt.Sprintf("%s %s to %s was not confirmed after %d days", kindWord, is.Number, f.PartyName, wait), Why: why,
+			Data: map[string]interface{}{"doc_kind": l.DocKind, "subject_id": l.SubjectID, "number": is.Number, "days": days}})
+	}
+	return out
+}

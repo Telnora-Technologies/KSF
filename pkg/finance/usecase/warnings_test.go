@@ -548,7 +548,7 @@ func TestWarningSettingBounds(t *testing.T) {
 	w := newWorldAt(t, oct13)
 	list, err := ListWarningSettings(w.steward)
 	require.NoError(t, err)
-	require.Len(t, list, 15)
+	require.Len(t, list, 16)
 	by := map[string]WarningSettingView{}
 	for _, s := range list {
 		by[s.CheckKey] = s

@@ -509,7 +509,8 @@ func Router(router *mux.Router) {
 // (holders only, from any phone, so a holder on a new phone can enter the seat code).
 func RouterWith(router *mux.Router, auth mux.MiddlewareFunc, seatAuth mux.MiddlewareFunc) {
 	SeatRouterWith(router, seatAuth)
-	g := router.PathPrefix("/api/v1/finance").Subrouter()
+	PublicRouter(router) // the payee's confirm page: no sign-in, so it is outside the Finance door below
+	g :=router.PathPrefix("/api/v1/finance").Subrouter()
 	g.Use(auth)
 	g.HandleFunc("/me", Me).Methods("GET")
 	g.HandleFunc("/dashboard", GetDashboard).Methods("GET")
@@ -572,6 +573,9 @@ func RouterWith(router *mux.Router, auth mux.MiddlewareFunc, seatAuth mux.Middle
 	g.HandleFunc("/documents/{kind}/{id:[0-9]+}", PreviewDocument).Methods("GET")
 	g.HandleFunc("/documents/{kind}/{id:[0-9]+}/issue", IssueDocument).Methods("POST")
 	g.HandleFunc("/documents/{kind}/{id:[0-9]+}/pdf", DocumentPDF).Methods("GET")
+	g.HandleFunc("/documents/{kind}/{id:[0-9]+}/confirm-link", MakeConfirmLink).Methods("POST")
+	g.HandleFunc("/documents/{kind}/{id:[0-9]+}/confirm-link", GetConfirmLink).Methods("GET")
+	g.HandleFunc("/documents/{kind}/{id:[0-9]+}/confirm-link", WithdrawConfirmLink).Methods("DELETE")
 
 	// Owner decision 2026-10-15: there are no routes for people who are not Finance holders (the old
 	// /api/v1/finance-me/* routes for a person's own advances were removed).

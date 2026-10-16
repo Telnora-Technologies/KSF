@@ -60,6 +60,8 @@ var (
 		regexp.MustCompile(`\bwho (paid|was paid|got paid)\b`),
 		regexp.MustCompile(`\b(reverse|reversal|void|cancel|undo|revert)\b.*\b(payment|payments|expense|expenses)\b|\b(last|latest|recent|previous)( \d+)? payments?\b`),
 		regexp.MustCompile(`\bspending\b|\bspent\b.*\b(on|for)\b`),
+		// the confirm links for vouchers and advance slips are money matters too
+		regexp.MustCompile(`\bconfirm\w* links?\b|\blinks? (to|for) confirm\b|\b(unconfirmed|not confirmed) (vouchers?|payments?|slips?|advances?)\b|\b(vouchers?|payments?|slips?) (not|yet to be) confirmed\b`),
 		// the official papers (receipt, payment voucher, advance slip) are money matters too
 		regexp.MustCompile(`\b(payment vouchers?|vouchers?|advance slips?)\b|\b(ksf|pv) 20\d\d \d{1,5}\b|\bas 20\d\d 0\d{3}\b`),
 		regexp.MustCompile(`\b(print|reprint|re print|issue|reissue|download|duplicate|copy of|copies of|another copy of)\b.*\b(receipts?|slips?)\b|\b(give|get|send|need|want)( me| us)?( the| a| an| my| our)?( official| new| another)? receipts?\b|\b(last|latest|recent)\b.*\breceipts?\b|\breceipts? (for|from|of) \w+.*\d{3,}`),

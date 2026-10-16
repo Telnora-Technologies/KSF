@@ -2305,3 +2305,19 @@ Seat routes (Finance holders only, from any device, behind `AuthMiddlewareFinanc
 - `GET /api/v1/finance/seat` (status, holders, waiting requests), `POST /api/v1/finance/seat/code` (first seat code, registers the device), `PUT /api/v1/finance/seat/code` (change), `POST /api/v1/finance/device/register` (seat code, moves the Finance device), `POST /api/v1/finance/seat/handover`, `POST /api/v1/finance/seat/remove-other`, `POST /api/v1/finance/seat/proposals/{id}/approve`, `POST /api/v1/finance/seat/proposals/{id}/refuse`.
 Admin routes (Admin only, no Finance data): `POST /api/v1/admin/finance-seat/proposals`, `GET /api/v1/admin/finance-seat/proposals`, `POST /api/v1/admin/finance-seat/proposals/{id}/withdraw`.
 Changed existing calls: `PATCH /api/v1/admin/users/{id}/roles` (400) and `POST /api/v1/admin/register` / bulk import (per-row error) refuse an Admin+Finance account, a direct grant while someone holds the seat, and taking the role from a holder; `PATCH`/`DELETE /api/v1/admin/users/{id}` (403) refuse to suspend/deactivate/delete a holder. `POST /api/v1/admin/users/{id}/reset-password` still works for a holder but is alerted. The Admin's Assistant "give/take the Finance role" now sends a request to the holders.
+
+### Finance: payee confirms by link (2026-10-16, local only, not committed, not deployed)
+Plain-language rules: `FINANCE_CONFIRM_LINKS.md`. Exact JSON: `FINANCE_CONTRACT.md`, section "Payee confirms by link".
+
+Steward routes (under `/api/v1/finance`, Finance holders only, from their registered Finance phone; the Admin and everyone else get 403):
+- `POST /api/v1/finance/documents/{kind}/{id}/confirm-link` - kind = `voucher` or `advance` only. Makes a link (withdraws the older waiting one). **201** `{url, expires_at, status, number, party_name, days, replaced}`. `url` (with the secret) is returned this ONE time only.
+- `GET /api/v1/finance/documents/{kind}/{id}/confirm-link` - where the latest link stands (`none|open|confirmed|disputed|withdrawn|expired`, `created_at`, `expires_at`, `responded_at`, `typed_name`, `dispute_note`). NEVER returns the address or the secret.
+- `DELETE /api/v1/finance/documents/{kind}/{id}/confirm-link` - takes the waiting link back.
+- `GET /documents/{kind}/{id}` and `GET /documents` gain `payee_confirmation` (same object as above, or `null`).
+
+PUBLIC routes (NO sign-in, not behind the Finance door; rate limited; cross-origin only from the organisation's websites):
+- `GET /api/v1/public/finance-confirm/{token}` - the facts of one payment: `heading, kind, kind_title, number, date, party_label, paid_to, purpose, amount_ngn, amount_words, from ("the Steward"), status`. Nothing else.
+- `POST /api/v1/public/finance-confirm/{token}` body `{"action":"confirm"|"dispute","name":"","note":""}` -> **201** `{status, message}`. `name` 2 to 80 letters, required to confirm; `note` up to 255.
+- Every unknown, expired, taken-back or cancelled-document link: **404** `This link is not valid any more. Ask the Steward for a new one.` An already answered link: **409** `You have already answered this. Thank you.` Too many tries: **429** (20 requests a minute per address, 5 answers per link per 10 minutes).
+- Table `fin_confirm_links`. Assistant (holders only): `fin-confirm-who`, `fin-confirm-list`, `fin-confirm-make` (a pointer only). Guide topic `fin-confirm-link`. Tutor target `fin.confirm_link`. Private warning check `confirm_not_answered`.
+- Setting: `FINANCE_CONFIRM_BASE_URL` (default `https://koinoniaspecialforces.vercel.app`). The server's request log writes `/api/v1/public/<name>/[hidden]` instead of the secret.

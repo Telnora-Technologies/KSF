@@ -49,6 +49,7 @@ func init() {
 		// ---- Documents
 		Target{ID: "fin.documents_list", Label: "Documents", Screen: "fin-documents", Platforms: bothPlatforms, Where: "Documents screen, the list of receipts, vouchers and slips"},
 		Target{ID: "fin.issue_document", Label: "Issue a document", Screen: "", Platforms: bothPlatforms, Risky: true, Where: "Any Official receipt / Payment voucher / Advance slip button, and Issue another copy in Documents (issues the document and gives it its number)"},
+		Target{ID: "fin.confirm_link", Label: "Get confirm link", Screen: "fin-documents", Platforms: bothPlatforms, Risky: true, Where: "Documents, the Get confirm link button on a payment voucher or advance slip (makes a private link for the person paid and takes back the older one)"},
 		// ---- Seat (the protected Finance seat)
 		Target{ID: "fin.seat_holders", Label: "Who holds the seat", Screen: "fin-seat", Platforms: bothPlatforms, Where: "Seat screen, the card that shows who holds the Finance seat"},
 		Target{ID: "fin.seat_code", Label: "My seat code", Screen: "fin-seat", Platforms: bothPlatforms, Where: "Seat screen, the Change my seat code card"},

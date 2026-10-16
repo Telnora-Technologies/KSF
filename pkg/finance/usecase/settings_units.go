@@ -42,6 +42,7 @@ var limitInfo = map[string]limitMeta{
 	"warn_days":                    {UnitDays, "", "Warn when the cash would last fewer than this many days."},
 	"serious_days":                 {UnitDays, "", "Call it serious when the cash would last fewer than this many days."},
 	"days":                         {UnitDays, "", "A number of days."},
+	"wait_days":                    {UnitDays, "Days to wait before telling me", "A confirm link nobody answered for this many days is flagged."},
 	"percent":                      {UnitPercent, "", "How close two amounts must be to count as the same."},
 	"multiple":                     {UnitTimes, "", "A bigger number means only very unusual payments are flagged."},
 	"min_samples":                  {UnitCount, "", "The check stays quiet until there are this many earlier payments to compare with."},

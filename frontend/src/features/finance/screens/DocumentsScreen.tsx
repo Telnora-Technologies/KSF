@@ -5,6 +5,7 @@ import DateField from '../../../components/DateField'
 import { financeApi, FinDocRow } from '../financeApi'
 import { Async, Btn, Empty, Err, Field, FinPage, Muted, OptionPicker, Pager, Sheet, plainDay, useFin, useLoad, whenLabel } from '../ui'
 import { DOC_KIND_WORDS, DocumentButton, PreviewFields, SharePdfButton, StatusPill, docMoney, rowStatus } from '../documents'
+import { ConfirmLinkPanel, ConfirmPill } from '../confirmLink'
 
 // Documents: every official receipt, payment voucher and advance slip that was issued, newest first.
 // "Print again / Share PDF" gets the same PDF as before (nothing new is issued). "Issue another copy" makes a new copy marked DUPLICATE.
@@ -31,6 +32,7 @@ const Detail: React.FC<{ row: FinDocRow; onClose: () => void; onChanged: () => v
       {src && issue ? (
         <>
           <SharePdfButton title={row.number} fetchPdf={() => financeApi.downloadDocumentPdf(row.kind, src, issue, row.number)} />
+          <ConfirmLinkPanel kind={row.kind} id={src} party={row.party_name} cancelled={row.cancelled} onChanged={onChanged} />
           <Muted text="Need another one? A new copy is marked DUPLICATE and recorded in Finance's private record." />
           <DocumentButton kind={row.kind} id={src} label="Issue another copy" onIssued={onChanged} />
         </>
@@ -75,6 +77,7 @@ const DocumentsScreen = () => {
                   <Text style={s.cardTitle}>{r.number}</Text>
                   <View style={s.chipRow}>
                     <StatusPill status={rowStatus(r)} copyNo={r.copies} />
+                    <ConfirmPill c={r.payee_confirmation} party={r.party_name} />
                   </View>
                   <Text style={s.line}>{DOC_KIND_WORDS[r.kind] || r.kind} · {r.party_name}</Text>
                   <Text style={s.meta}>{plainDay(r.issued_at?.slice(0, 10))} · {r.copies} cop{r.copies === 1 ? 'y' : 'ies'} issued</Text>

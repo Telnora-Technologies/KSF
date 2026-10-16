@@ -49,7 +49,7 @@ The check-in lesson (`check-in`) was reworded on 2026-10-15 (be at the venue, ta
 | Count the cash and check the bank (`fin-count-and-bank`) | finance | 6 | 2 | 5 |
 | Close the month and the report for Koinonia Global (`fin-month-close`) | finance | 5 | 2 | 5 |
 | Warnings: what they mean and what to do (`fin-warnings`) | finance | 5 | 2 | 5 |
-| Receipts, vouchers and slips (documents) (`fin-documents`) | finance | 5 | 2 | 4 |
+| Receipts, vouchers and slips (documents) (`fin-documents`) | finance | 6 | 2 | 4 |
 | Use the Assistant for money (`fin-assistant`) | finance | 6 | 2 | 4 |
 | Hand things out from the Hand-out desk (`inv-handout-desk`) | inventory | 7 | 2 | 5 |
 | Mark things returned or lost (`inv-return-or-lost`) | inventory | 6 | 2 | 4 |

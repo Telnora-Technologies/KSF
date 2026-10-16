@@ -3,6 +3,7 @@ import { Download, ExternalLink, FileText } from 'lucide-react';
 import { financeApi, FinDocIssued, FinDocKind, FinDocPreview, FinDocStatus } from '../../services/financeApi';
 import { Badge, Btn, ErrorBox, errMsg, Good, Modal, Muted, plainDate, useLoad, useOnce, Warn } from './ui';
 import { formatKobo } from './money';
+import { ConfirmLinkPanel, canConfirmKind } from './confirmLink';
 
 // Official documents as PDFs: the official receipt, the payment voucher and the advance slip.
 // Issuing one is recorded in Finance's private record. The first one is the ORIGINAL, later ones are marked DUPLICATE,
@@ -181,6 +182,7 @@ export const IssueDocumentDialog: React.FC<{ kind: FinDocKind; id: number; onClo
           {done ? (
             <div className="space-y-3">
               <PdfButtons name={fileNameFor(issued!.number, kind)} fetchPdf={async () => pdf!} initial={pdf} />
+              {canConfirmKind(kind) && <ConfirmLinkPanel kind={kind} id={id} party={issued!.party_name} cancelled={issued!.status === 'cancelled'} />}
               <Btn kind="plain" full onClick={onClose}>Close</Btn>
             </div>
           ) : (

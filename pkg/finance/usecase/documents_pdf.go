@@ -294,6 +294,23 @@ func renderDocumentPDF(v DocView, issuedAt time.Time, hideAccount bool) (out []b
 		f.CellFormat(contenW, 5, "To be accounted for by "+pdfText(v.DueOn, 12), "", 0, "L", false, 0, "")
 	}
 
+	// The payee's answer by link, when there is one: one small line under the signatures.
+	if a := v.answered; a != nil && a.RespondedAt != nil && (v.Kind == model.DocVoucher || v.Kind == model.DocAdvance) {
+		when := a.RespondedAt.In(wat).Format("2 Jan 2006, 15:04") + " WAT"
+		text := ""
+		if a.Status == model.ConfirmConfirmed {
+			f.SetTextColor(20, 100, 40)
+			text = "Confirmed online by " + pdfText(a.TypedName, 40) + " on " + when
+		} else {
+			f.SetTextColor(190, 30, 30)
+			text = "Disputed online on " + when
+		}
+		f.SetFont("Helvetica", "B", 7.5)
+		f.SetXY(margin, 182.2)
+		f.CellFormat(contenW, 3.6, clipLines(f, text, contenW, 1), "", 0, "L", false, 0, "")
+		f.SetTextColor(0, 0, 0)
+	}
+
 	// Footer.
 	f.SetDrawColor(150, 150, 150)
 	f.SetLineWidth(0.2)
