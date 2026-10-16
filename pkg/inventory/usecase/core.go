@@ -161,6 +161,12 @@ type AddStockRequest struct {
 	Notes            string `json:"notes"`
 	Tags             string `json:"tags"`
 	ServiceEveryDays int    `json:"service_every_days"`
+	// Purchase details (all optional, reference only: not in Finance, no ledger entry). PriceNaira is the price of ONE
+	// item typed in naira ("1500" or "1500.50"); BoughtOn is YYYY-MM-DD (default today, never in the future).
+	PriceNaira string `json:"price_naira"`
+	Supplier   string `json:"supplier"`
+	Invoice    string `json:"invoice"`
+	BoughtOn   string `json:"bought_on"`
 }
 
 // AddStockResult says what happened, in plain words, and the items touched.
@@ -221,9 +227,21 @@ func AddStock(actor userModel.Users, req AddStockRequest) (AddStockResult, error
 	if req.Quantity < 1 || req.Quantity > 100000 {
 		return AddStockResult{}, errors.New("the quantity must be at least 1")
 	}
+	pur, err := checkPurchase(req)
+	if err != nil {
+		return AddStockResult{}, err
+	}
 	db := dbh()
 	var existing []model.Item
 	db.Where("LOWER(name) = ? AND active = ?", strings.ToLower(name), true).Order("id").Find(&existing)
+	if len(existing) == 0 && strings.ToLower(strings.TrimSpace(req.Kind)) != model.KindTracked {
+		// a counted item that was retired keeps its code: it must be brought back, not added again under the same name
+		var hidden int64
+		db.Model(&model.Item{}).Where("active = ? AND kind = ? AND LOWER(code) = ?", false, model.KindCounted, strings.ToLower(name)).Count(&hidden)
+		if hidden > 0 {
+			return AddStockResult{}, fmt.Errorf("%s was retired (hidden from the store). Bring it back first, then add stock", name)
+		}
+	}
 	kind := strings.ToLower(strings.TrimSpace(req.Kind))
 	if len(existing) > 0 {
 		kind = existing[0].Kind
@@ -267,6 +285,9 @@ func AddStock(actor userModel.Users, req AddStockRequest) (AddStockResult, error
 			if err := writeMove(tx, &m); err != nil {
 				return err
 			}
+			if err := savePurchase(tx, actor, pur, it.ID, m.ID, req.Quantity); err != nil {
+				return err
+			}
 			res.MoveIDs = append(res.MoveIDs, m.ID)
 			res.Items = append(res.Items, toViews(tx, []model.Item{it})...)
 			res.Message = fmt.Sprintf("Added %d %s. Now %d in the store.", req.Quantity, it.Name, res.Items[0].OnHand)
@@ -289,6 +310,9 @@ func AddStock(actor userModel.Users, req AddStockRequest) (AddStockResult, error
 			}
 			m := model.Move{ItemID: it.ID, Kind: model.MoveReceive, Quantity: 1, StoreDelta: 1, ActorID: actor.ID}
 			if err := writeMove(tx, &m); err != nil {
+				return err
+			}
+			if err := savePurchase(tx, actor, pur, it.ID, m.ID, 1); err != nil {
 				return err
 			}
 			res.MoveIDs = append(res.MoveIDs, m.ID)
@@ -1022,6 +1046,9 @@ func Undo(actor userModel.Users, moveID uint) (IssueResult, error) {
 	}
 	if orig.UndoneBy != nil {
 		return IssueResult{}, errors.New("that action was already undone")
+	}
+	if orig.Kind == model.MoveAdjust && (strings.HasPrefix(orig.Note, model.RetiredNotePrefix) || strings.HasPrefix(orig.Note, model.RestoredNotePrefix)) {
+		return IssueResult{}, errors.New("hiding or bringing back an item cannot be undone this way: use Bring back (or Retire) instead")
 	}
 	if time.Since(orig.CreatedAt) > model.UndoWindowMinutes*time.Minute {
 		return IssueResult{}, fmt.Errorf("it can only be undone in the first %d minutes", model.UndoWindowMinutes)

@@ -1,8 +1,8 @@
 package usecase
 
 // Guides for the Guardian (Inventory), for a Gideon or team lead asking for equipment, and for everyone who is
-// issued equipment. Written in the real words of the real screens, and of the Assistant's sentences. There is no
-// money anywhere in Inventory.
+// issued equipment. Written in the real words of the real screens, and of the Assistant's sentences. Stock moves carry
+// no money; since 2026-10-16 an Add stock may note what it cost (reference only, not in Finance).
 
 import "github.com/ksf-service/pkg/guide/model"
 
@@ -61,9 +61,35 @@ var inventoryGuides = []guideTopic{
 			"In the Assistant type, for example: “add 50 vests”.",
 			"For a new item it asks one thing: is it counted in numbers (like vests) or followed one by one (like radios, which are numbered Radio 1, Radio 2...).",
 			"Or open “Items & stock” and tap “Add stock” (the + button on the phone).",
+			"Under “Purchase details (optional)” you can note the price of one item (in naira), the supplier, the receipt number and the date bought. To see them later, tap the pencil on the item and then “Recent purchases”.",
 		},
-		Tip:   "You can tell the Assistant the minimum you want kept; it then warns you when stock runs low.",
+		Tip:   "The purchase details are only a note for your records. They are not sent to Finance and change no count. You can tell the Assistant the minimum you want kept; it then warns you when stock runs low.",
 		Route: "/(app)/inventoryItems", RouteLabel: "Open Items & stock",
+	}},
+	{Topic: model.Topic{
+		ID: "inv-fix-count", Title: "The number in the store is wrong. How do I fix the count?", Category: catInventory, Audience: forInventory,
+		Keywords: []string{"fix count", "fix the count", "wrong count", "wrong number", "update count", "change the count", "update vests", "set the count", "number of vests", "correct the count", "real number", "recount"},
+		Intro:    "Counted items, like vests, can be set to the real number you find on the shelf. You always say why.",
+		Steps: []string{
+			"Open “Items & stock” and tap the pencil on the item. Tap “Fix count”.",
+			"Type the real number in the store and a short reason, or tap one: “Counted again”, “Entered by mistake”, “Bought more”, “Damaged”. Then tap “Save count”.",
+			"Or tell the Assistant: “update vests to 20”, “set vest count to 20”, “there are 30 vests now” or “fix vest count 40”. It asks why if you did not say (for example: “because we counted again”), shows what will change, and waits for your Yes.",
+			"Things out with people are not part of this number. They are counted separately.",
+		},
+		Tip:   "A single numbered piece, like Radio 3, is either in the store or not, so it has no Fix count. Take it back, record it lost, or write it off instead. Fix count adds a line to the history, nothing is erased, and Undo works for 10 minutes.",
+		Route: "/(app)/inventoryItems", RouteLabel: "Open Items & stock",
+	}},
+	{Topic: model.Topic{
+		ID: "inv-retire", Title: "How do I delete an item I no longer use?", Category: catInventory, Audience: forInventory,
+		Keywords: []string{"delete item", "delete an item", "remove item", "remove an item", "retire", "retire item", "hide item", "no longer use", "bring back item", "restore item", "retired items", "delete radio"},
+		Intro:    "Nothing is ever erased from the records, so “delete” hides the item (it is retired). Its history stays for good, and you can bring it back.",
+		Steps: []string{
+			"Tell the Assistant: “delete radio 001” or “delete the vests”. You can add why: “because they are worn out”. It asks if you did not say.",
+			"If the store still has some, it asks once more: “This hides 40 Vest from the store (they stay in the history). Retire it?”. Then it shows a summary: “This takes it off the lists. Nothing is erased; the history stays.” Tap Yes.",
+			"It will not retire an item while someone still holds some of it (it tells you who, so you can take it back or record it lost), or while it is in an equipment request that is waiting.",
+			"To see what is retired, say “show retired items”. To bring one back, say “bring back radio 001”. It returns with the number it had when it was hidden.",
+		},
+		Tip: "Only the Guardian and the Admin can do this. Retiring is not a mistake you can Undo with the 10 minute button: say “bring back” instead.",
 	}},
 	{Topic: model.Topic{
 		ID: "inv-undo", Title: "I made a mistake. How do I undo it?", Category: catInventory, Audience: forInventory,

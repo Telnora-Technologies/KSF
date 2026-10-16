@@ -205,6 +205,9 @@ func deleteGuard(db *gorm.DB, actor userModel.Users, text string) (string, bool)
 	if !deleteVerbs.MatchString(n) {
 		return "", false
 	}
+	if retireSentence(db, actor, text) { // the Guardian's "delete radio 001" is a retire: the item is hidden, nothing is erased
+		return "", false
+	}
 	if msg, ok := financeDeleteAnswer(actor, n); ok { // nothing in the books is ever deleted: say how to put it right
 		return msg, true
 	}

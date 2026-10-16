@@ -1,18 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Search, Plus, Loader2, X, Undo2, Pencil } from 'lucide-react';
-import { apiClient, inventoryApi, chatApi, ApiInventoryItem, ApiChatParticipant } from '../../services/api';
+import { apiClient, inventoryApi, chatApi, ApiInventoryItem, ApiInventoryPurchase, ApiChatParticipant } from '../../services/api';
 import { itemParts, itemSentence } from '../../utils/inventoryLabel';
+import { formatKobo } from '../finance/money';
 
 // Items and stock: one list with a search box (type a name, or what you need it for: "something to light the
 // venue"), and big Issue / Take back buttons. The Assistant does the same by typing a sentence. Every action
-// can be undone for 10 minutes. There is no money anywhere.
+// can be undone for 10 minutes. The pencil opens "Edit": rename, Fix count (the real number in the store, with a reason)
+// and the recent purchases. Add stock can note what it cost (price, supplier, receipt, date): for reference only, it is
+// not in Finance and changes no count.
 
 type Dialog =
   | { kind: 'issue'; item: ApiInventoryItem }
   | { kind: 'return'; item: ApiInventoryItem }
   | { kind: 'add' }
   | { kind: 'rename'; item: ApiInventoryItem }
+  | { kind: 'count'; item: ApiInventoryItem }
   | null;
+
+// Short reasons to tap for Fix count.
+const COUNT_REASONS = ['Counted again', 'Entered by mistake', 'Bought more', 'Damaged'];
+const todayWat = () => new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+const prettyDay = (d: string) => {
+  const t = new Date(`${d}T12:00:00Z`);
+  return Number.isNaN(t.getTime()) ? d : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+};
 
 const InventoryItems: React.FC = () => {
   const [search, setSearch] = useState('');
@@ -130,7 +142,7 @@ const InventoryItems: React.FC = () => {
         )}
       </div>
 
-      {dialog && <ActionDialog dialog={dialog} people={people} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog && <ActionDialog dialog={dialog} people={people} onClose={() => setDialog(null)} onDone={done} onSwitch={setDialog} />}
     </div>
   );
 };
@@ -140,7 +152,8 @@ const ActionDialog: React.FC<{
   people: ApiChatParticipant[];
   onClose: () => void;
   onDone: (res: { message?: string; data?: any }, undoId?: number) => void;
-}> = ({ dialog, people, onClose, onDone }) => {
+  onSwitch: (d: Dialog) => void;
+}> = ({ dialog, people, onClose, onDone, onSwitch }) => {
   const [qty, setQty] = useState('1');
   const [personSearch, setPersonSearch] = useState('');
   const [personId, setPersonId] = useState(0);
@@ -149,8 +162,27 @@ const ActionDialog: React.FC<{
   const [name, setName] = useState(dialog.kind === 'rename' ? dialog.item.name : '');
   const [kind, setKind] = useState('counted');
   const [place, setPlace] = useState('');
+  const [price, setPrice] = useState('');
+  const [supplier, setSupplier] = useState('');
+  const [invoice, setInvoice] = useState('');
+  const [boughtOn, setBoughtOn] = useState(todayWat());
+  const [countVal, setCountVal] = useState('');
+  const [reason, setReason] = useState('');
+  const [purchases, setPurchases] = useState<ApiInventoryPurchase[] | null>(null);
+  const [showBuys, setShowBuys] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const loadPurchases = async (id: number) => {
+    setShowBuys(true);
+    if (purchases) return;
+    try {
+      const r = await inventoryApi.purchases(id);
+      setPurchases(r.success && Array.isArray(r.data) ? r.data : []);
+    } catch {
+      setPurchases([]);
+    }
+  };
 
   const matches = useMemo(() => {
     const words = personSearch.toLowerCase().split(/\s+/).filter(Boolean);
@@ -158,8 +190,8 @@ const ActionDialog: React.FC<{
     return people.filter((p) => words.every((w) => `${p.name} ${p.user_name}`.toLowerCase().includes(w))).slice(0, 6);
   }, [people, personSearch]);
 
-  const single = dialog.kind !== 'add' && dialog.kind !== 'rename' && dialog.item.kind === 'tracked';
-  const title = dialog.kind === 'add' ? 'Add stock' : dialog.kind === 'rename' ? `Rename ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}` : dialog.kind === 'issue' ? `Issue ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}` : `Take back ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}`;
+  const single = dialog.kind !== 'add' && dialog.kind !== 'rename' && dialog.kind !== 'count' && dialog.item.kind === 'tracked';
+  const title = dialog.kind === 'add' ? 'Add stock' : dialog.kind === 'rename' ? `Edit ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}` : dialog.kind === 'count' ? `Fix count of ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}` : dialog.kind === 'issue' ? `Issue ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}` : `Take back ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}`;
 
   const go = async () => {
     setError(null);
@@ -171,8 +203,13 @@ const ActionDialog: React.FC<{
         const res = await apiClient.request<{ success: boolean; message?: string }>(`/inventory/items/${dialog.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: newName }) });
         if (!res.success) throw new Error(res.message || 'Could not rename it.');
         onDone({ message: `Renamed to ${newName}. Its code, count and history are unchanged.` });
+      } else if (dialog.kind === 'count') {
+        if (!/^\d+$/.test(countVal.trim())) throw new Error('Type the real number in the store, like 50.');
+        if (reason.trim().length < 3) throw new Error('Please say why, in a few words.');
+        const res = await inventoryApi.setCount(dialog.item.id, Number(countVal.trim()), reason.trim());
+        onDone({ message: res.data?.message || res.message }, res.data?.move_id || undefined);
       } else if (dialog.kind === 'add') {
-        const res = await inventoryApi.addStock({ name, quantity: Number(qty), kind, location: place || undefined });
+        const res = await inventoryApi.addStock({ name, quantity: Number(qty), kind, location: place || undefined, price_naira: price.trim() || undefined, supplier: supplier.trim() || undefined, invoice: invoice.trim() || undefined, bought_on: boughtOn || undefined });
         onDone({ message: res.message, data: res.data }, res.data?.move_ids?.length === 1 ? res.data.move_ids[0] : undefined);
       } else if (dialog.kind === 'issue') {
         if (!personId) throw new Error('Choose who it is for.');
@@ -205,6 +242,16 @@ const ActionDialog: React.FC<{
               ))}
             </div>
             <input className={field} placeholder="Where is it kept? (optional)" value={place} onChange={(e) => setPlace(e.target.value)} aria-label="Storage place" />
+            <div className="rounded-lg border border-gray-200 p-3 space-y-2" data-tour="inv.add_purchase">
+              <div className="text-xs font-extrabold uppercase tracking-wide text-gray-500">Purchase details (optional)</div>
+              <input className={field} inputMode="decimal" placeholder="Price per item, in ₦ (for example 1500)" value={price} onChange={(e) => setPrice(e.target.value)} aria-label="Price per item in naira" />
+              <input className={field} placeholder="Supplier (who sold it)" value={supplier} onChange={(e) => setSupplier(e.target.value)} maxLength={120} aria-label="Supplier" />
+              <input className={field} placeholder="Receipt or invoice number" value={invoice} onChange={(e) => setInvoice(e.target.value)} maxLength={60} aria-label="Receipt number" />
+              <label className="block text-xs text-gray-500">Date bought
+                <input className={`${field} mt-1`} type="date" value={boughtOn} max={todayWat()} onChange={(e) => setBoughtOn(e.target.value)} aria-label="Date bought" />
+              </label>
+              <p className="text-xs text-gray-500">Only a note for your records. It is not sent to Finance and does not change any count.</p>
+            </div>
           </>
         )}
 
@@ -215,9 +262,50 @@ const ActionDialog: React.FC<{
           </>
         )}
 
-        {dialog.kind !== 'rename' && !single && <input className={field} type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} aria-label="Quantity" placeholder="How many?" />}
+        {dialog.kind === 'rename' && (
+          <div className="border-t border-gray-100 pt-3 space-y-2">
+            <div className="text-xs font-extrabold uppercase tracking-wide text-gray-500">Also for this item</div>
+            {dialog.item.kind === 'counted' ? (
+              <button data-tour="inv.count_button" onClick={() => onSwitch({ kind: 'count', item: dialog.item })} className="w-full h-11 rounded-lg border border-gray-300 text-sm font-extrabold text-gray-800 hover:bg-gray-50">Fix count ({dialog.item.on_hand} in the store now)</button>
+            ) : (
+              <p className="text-sm text-gray-600">This is one single piece with a code, so it is either in the store or not. Use Take back when it returns, or tell the Assistant if it is lost or written off.</p>
+            )}
+            <button onClick={() => (showBuys ? setShowBuys(false) : loadPurchases(dialog.item.id))} className="w-full h-11 rounded-lg border border-gray-300 text-sm font-extrabold text-gray-800 hover:bg-gray-50">{showBuys ? 'Hide recent purchases' : 'Recent purchases'}</button>
+            {showBuys && (purchases === null ? (
+              <div className="flex justify-center py-2"><Loader2 className="w-4 h-4 animate-spin text-indigo-600" /></div>
+            ) : purchases.length === 0 ? (
+              <p className="text-sm text-gray-600">No purchase has been noted for this item yet. You can note one when you add stock.</p>
+            ) : (
+              <ul className="space-y-1">
+                {purchases.slice(0, 8).map((p) => (
+                  <li key={p.id} className="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-800">
+                    <span className="font-bold">{prettyDay(p.bought_on)}</span> · {p.quantity} bought
+                    {p.unit_price_kobo ? ` · ${formatKobo(p.unit_price_kobo)} each` : ''}
+                    {p.supplier ? ` · ${p.supplier}` : ''}{p.invoice ? ` · receipt ${p.invoice}` : ''}
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        )}
 
-        {dialog.kind !== 'add' && dialog.kind !== 'rename' && (
+        {dialog.kind === 'count' && (
+          <>
+            <div className="text-sm text-gray-700">In the store now: <span className="font-extrabold">{dialog.item.on_hand}</span>{dialog.item.out > 0 ? ` (and ${dialog.item.out} out with people, counted separately)` : ''}</div>
+            <input className={field} inputMode="numeric" placeholder="Real number in the store" value={countVal} onChange={(e) => setCountVal(e.target.value)} aria-label="Real number in the store" autoFocus />
+            <input className={field} placeholder="Why? (a few words)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={240} aria-label="Reason" />
+            <div className="flex flex-wrap gap-2">
+              {COUNT_REASONS.map((r) => (
+                <button key={r} onClick={() => setReason(r)} className={`h-9 px-3 rounded-full border text-xs font-bold ${reason === r ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-200'}`}>{r}</button>
+              ))}
+            </div>
+            <p className="text-sm text-gray-600">This adds a new line to the history; nothing is erased. You can undo it for 10 minutes.</p>
+          </>
+        )}
+
+        {dialog.kind !== 'rename' && dialog.kind !== 'count' && !single && <input className={field} type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} aria-label="Quantity" placeholder="How many?" />}
+
+        {dialog.kind !== 'add' && dialog.kind !== 'rename' && dialog.kind !== 'count' && (
           <>
             <input className={field} placeholder="Search a person by name" value={personSearch} onChange={(e) => setPersonSearch(e.target.value)} aria-label="Search people" />
             <div className="space-y-1">
@@ -237,8 +325,8 @@ const ActionDialog: React.FC<{
         )}
 
         {error && <div className="text-sm font-semibold text-red-600">{error}</div>}
-        <button data-tour={dialog.kind === 'add' ? 'inv.add_confirm' : dialog.kind === 'rename' ? 'inv.rename_save' : dialog.kind === 'issue' ? 'inv.issue_confirm' : 'inv.return_confirm'} onClick={go} disabled={busy} className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60 flex items-center justify-center gap-2">
-          {busy && <Loader2 className="w-4 h-4 animate-spin" />} {dialog.kind === 'add' ? 'Add' : dialog.kind === 'rename' ? 'Save' : dialog.kind === 'issue' ? 'Issue it' : 'Take it back'}
+        <button data-tour={dialog.kind === 'add' ? 'inv.add_confirm' : dialog.kind === 'rename' ? 'inv.rename_save' : dialog.kind === 'count' ? 'inv.count_save' : dialog.kind === 'issue' ? 'inv.issue_confirm' : 'inv.return_confirm'} onClick={go} disabled={busy} className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60 flex items-center justify-center gap-2">
+          {busy && <Loader2 className="w-4 h-4 animate-spin" />} {dialog.kind === 'add' ? 'Add' : dialog.kind === 'rename' ? 'Save' : dialog.kind === 'count' ? 'Save count' : dialog.kind === 'issue' ? 'Issue it' : 'Take it back'}
         </button>
       </div>
     </div>

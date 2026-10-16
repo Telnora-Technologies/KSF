@@ -596,10 +596,20 @@ func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err
 	// transaction, a failure creating the roles (e.g. a bad role ID) left a
 	// real, loginable, roleless account committed from the user-row insert
 	// alone, while the caller was told the whole operation failed.
+	var seat seatChange
 	txErr := db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&user).Error; err != nil {
 			log.Println("Error saving user:", err)
 			return err
+		}
+		requestedNew := map[uint]bool{}
+		for _, id := range role {
+			requestedNew[id] = true
+		}
+		ch, gerr := guardSeatRoleChange(tx, map[uint]bool{}, requestedNew)
+		seat = ch
+		if gerr != nil {
+			return gerr
 		}
 		if err := EnforceFinanceCap(tx, 0, role); err != nil {
 			return err
@@ -624,10 +634,17 @@ func RegisterUser(user userModel.Users, role []uint) (users userModel.Users, err
 	if errors.Is(txErr, ErrFinanceCap) {
 		return userModel.Users{}, ErrFinanceCap
 	}
+	if errors.Is(txErr, ErrForbidden) {
+		reportSeatRefusal(txErr, seat.Kind, userModel.Users{}, userModel.Users{UserName: user.UserName})
+		return userModel.Users{}, txErr
+	}
 	if txErr != nil {
 		return userModel.Users{}, exception.HandleDBError(txErr)
 	}
 	user.GetRoles()
+	if seat.Bootstrap {
+		userModel.SeatEvent(userModel.SeatEventBootstrap, userModel.Users{}, user, "the account was created with the Finance seat")
+	}
 	log.Println("User saved successfully:", user.UserName)
 	// Upload to S3 in a goroutine. Two fixes: (1) the parse-error branch
 	// logged and fell through instead of returning, so a malformed photo
@@ -1188,6 +1205,7 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 	// A second, concurrent attempt now has to wait for this one to commit or
 	// roll back before it can take the same lock and read its own count.
 	removesAdmin := heldSet[adminRoleID] && !requestedSet[adminRoleID]
+	var seat seatChange
 	err = db.Transaction(func(tx *gorm.DB) error {
 		if removesAdmin {
 			others, err := countOtherActiveAdminsLocked(tx, userID)
@@ -1198,13 +1216,24 @@ func UpdateUserRole(userID uint, roleIDs []uint, admin userModel.Users) error {
 				return fmt.Errorf("can't remove the last Admin — make someone else an Admin first")
 			}
 		}
+		// The protected Finance seat: the Admin cannot take it from a holder, give it without the holders' approval
+		// (except the very first holder), or make one person both Admin and Finance.
+		ch, gerr := guardSeatRoleChange(tx, heldSet, requestedSet)
+		seat = ch
+		if gerr != nil {
+			return gerr
+		}
 		if err := EnforceFinanceCap(tx, userID, requested); err != nil {
 			return err
 		}
 		return userrepo.UpdateManagedRoles(tx, userID, managedIDs, requested)
 	})
 	if err != nil {
+		reportSeatRefusal(err, seat.Kind, admin, user)
 		return err
+	}
+	if seat.Bootstrap {
+		userModel.SeatEvent(userModel.SeatEventBootstrap, admin, user, "")
 	}
 
 	userrepo.UpdateAuditLogAbout(admin, user.ID, "update_roles",
@@ -1394,6 +1423,11 @@ func UpdateUser(userID uint, request userModel.UserRequest, admin userModel.User
 	if request.Status != "" {
 		if err := authorizeStatusChange(admin, userID, user.Status, request.Status); err != nil {
 			return userModel.Users{}, err
+		}
+		// Switching a Finance holder off (suspend or deactivate) would take the seat out of their hands.
+		if statusChanging && request.Status != userModel.USER_STATUS_ACTIVE && holdsFinanceSeat(database.GetDB(), userID) {
+			userModel.SeatEvent(userModel.SeatEventRefusedDisable, admin, user, "")
+			return userModel.Users{}, ErrSeatProtected
 		}
 		user.Status = request.Status
 	}
@@ -1589,12 +1623,19 @@ func DeleteUser(userID uint, admin userModel.Users) error {
 	// concurrent deletes targeting two different Admins can't both read
 	// "someone else is still active" and both go through.
 	db := database.GetDB()
+	seatRefused := false
 	err = db.Transaction(func(tx *gorm.DB) error {
 		lockedCount := func(excludeUserID uint) (int64, error) {
 			return countOtherActiveAdminsLocked(tx, excludeUserID)
 		}
 		if err := guardAccountDeletion(admin.ID, userID, CallerHasRole(user, userModel.ROLE_ADMIN), lockedCount); err != nil {
 			return err
+		}
+		// A person who holds the protected Finance seat cannot be deleted by the Admin. After the seat is vacated
+		// (stepped down, removed with the holders' approval, or by the owner) the account can be deleted as usual.
+		if holdsFinanceSeat(tx, userID) {
+			seatRefused = true
+			return ErrSeatProtected
 		}
 		// G8c: reserve the real username/email (with today's date) and rename
 		// this row's own copies away, so the unique constraint never blocks a
@@ -1608,6 +1649,9 @@ func DeleteUser(userID uint, admin userModel.Users) error {
 	})
 	if err != nil {
 		if errors.Is(err, ErrForbidden) {
+			if seatRefused {
+				userModel.SeatEvent(userModel.SeatEventRefusedDelete, admin, user, "")
+			}
 			return err
 		}
 		return exception.HandleDBError(err)
@@ -1765,6 +1809,9 @@ func ChangePassword(userID uint, oldPassword, newPassword, currentToken string) 
 	}
 
 	userrepo.UpdateAuditLog(user, "change_password", "User changed their password")
+	if holdsFinanceSeat(database.GetDB(), user.ID) {
+		userModel.SeatEvent(userModel.SeatEventPasswordChange, user, user, "")
+	}
 
 	// Every other password-affecting action (Admin reset, suspend/deactivate,
 	// delete) ends the person's existing sessions immediately so a stolen
@@ -1832,6 +1879,9 @@ func AdminResetPassword(userID uint, admin userModel.Users) (string, error) {
 
 	userrepo.UpdateAuditLogAbout(admin, user.ID, "reset_password",
 		fmt.Sprintf("%s reset the password of %s; a new password must be chosen at next sign-in", AuditPerson(admin), AuditPerson(user)))
+	if holdsFinanceSeat(database.GetDB(), user.ID) {
+		userModel.SeatEvent(userModel.SeatEventPasswordReset, admin, user, "")
+	}
 
 	// Best-effort: the new password already works and the old one no longer
 	// does; ending live sessions must not fail the reset itself.

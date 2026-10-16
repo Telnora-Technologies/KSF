@@ -24,7 +24,7 @@ func invDB(t *testing.T) *gorm.DB {
 	require.NoError(t, db.AutoMigrate(&userModel.Users{}, &userModel.Roles{}, &userModel.UserRoles{}, &userModel.Audit{},
 		&opModel.OperationalZones{}, &opModel.Operations{}, &srModel.SpecialRoleAssignment{},
 		&notificationsModel.Notification{}, &notificationsModel.PushToken{},
-		&model.Location{}, &model.Item{}, &model.Move{}, &model.Request{}, &model.RequestLine{}, &model.Kit{}, &model.KitLine{}, &model.NeedRule{}, &model.StockTake{}))
+		&model.Location{}, &model.Item{}, &model.Move{}, &model.Request{}, &model.RequestLine{}, &model.Kit{}, &model.KitLine{}, &model.NeedRule{}, &model.StockTake{}, &model.Purchase{}))
 	database.SetTestDB(db)
 	return db
 }

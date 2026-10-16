@@ -41,7 +41,7 @@ func asstDB(t *testing.T) *gorm.DB {
 		&broadcastModel.Broadcast{}, &broadcastModel.BroadcastTarget{},
 		&tcModel.ParkingZone{}, &tcModel.ZoneOfficerAssignment{}, &guideModel.Question{},
 		&invModel.Location{}, &invModel.Item{}, &invModel.Move{}, &invModel.Request{}, &invModel.RequestLine{}, &invModel.Kit{}, &invModel.KitLine{},
-		&invModel.NeedRule{}, &invModel.StockTake{},
+		&invModel.NeedRule{}, &invModel.StockTake{}, &invModel.Purchase{},
 		&secModel.Counter{}, &secModel.Meeting{}, &secModel.MeetingPerson{}, &secModel.Minute{}, &secModel.Decision{}, &secModel.Action{},
 		&secModel.Document{}, &secModel.DocumentRecipient{}, &secModel.Notice{}, &secModel.NoticeRecipient{}, &secModel.RegisterEntry{}, &secModel.LibraryItem{}, &secModel.Matter{}, &secModel.RollCall{}, &secModel.RollCallEntry{},
 	))

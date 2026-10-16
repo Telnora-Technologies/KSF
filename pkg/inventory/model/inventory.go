@@ -1,7 +1,9 @@
 package model
 
-// Inventory (the Guardian's role). What the force owns, where it is and who has it. No money anywhere:
-// no prices, costs, values or suppliers (owner decision 2026-10-12: the Guardian does not handle money).
+// Inventory (the Guardian's role). What the force owns, where it is and who has it. No money in the ledger:
+// stock moves never carry prices (owner decision 2026-10-12). Since 2026-10-16 the Guardian may note WHAT AN ADD
+// STOCK COST (price per item, supplier, receipt number, date bought) in a separate small table, for reference only:
+// it is not linked to Finance and makes no ledger entry.
 //
 // Stock is never stored as a number that can drift. Every change is a row in the ledger (Move) with the
 // effect it has on the store and on the holder worked out when it is written; what is on hand and what a
@@ -186,7 +188,32 @@ type StockTake struct {
 
 func (StockTake) TableName() string { return "inventory_stock_takes" }
 
+// Notes written on the ledger row of a retire / bring-back (both are MoveAdjust rows; the note tells them apart, and
+// Undo refuses them: a retire is reversed with Bring back).
+const (
+	RetiredNotePrefix  = "Retired: "
+	RestoredNotePrefix = "Brought back: "
+)
+
+// Purchase is what one Add stock cost, noted by the Guardian: optional, for reference, NOT in Finance, no ledger
+// entry. One row per receive move that carried any purchase detail (price, supplier or receipt number).
+type Purchase struct {
+	ID        uint      `json:"id"`
+	CreatedAt time.Time `json:"created_at"`
+	ItemID    uint      `gorm:"index;not null" json:"item_id"`
+	MoveID    uint      `gorm:"index;not null" json:"move_id"`
+	Quantity  int       `gorm:"not null" json:"quantity"`
+	// UnitPriceKobo: price of ONE item in kobo (whole numbers only, so nothing drifts). Nil = no price given.
+	UnitPriceKobo *int64 `json:"unit_price_kobo,omitempty"`
+	Supplier      string `gorm:"type:varchar(120)" json:"supplier,omitempty"`
+	Invoice       string `gorm:"type:varchar(60)" json:"invoice,omitempty"`
+	BoughtOn      string `gorm:"type:varchar(10);index" json:"bought_on"` // YYYY-MM-DD
+	ActorID       uint   `gorm:"index;not null" json:"actor_id"`
+}
+
+func (Purchase) TableName() string { return "inventory_purchases" }
+
 func Init() {
 	db := database.GetDB()
-	dbmigrate.Check(db.AutoMigrate(&Location{}, &Item{}, &Move{}, &Request{}, &RequestLine{}, &Kit{}, &KitLine{}, &NeedRule{}, &StockTake{}))
+	dbmigrate.Check(db.AutoMigrate(&Location{}, &Item{}, &Move{}, &Request{}, &RequestLine{}, &Kit{}, &KitLine{}, &NeedRule{}, &StockTake{}, &Purchase{}))
 }

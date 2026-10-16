@@ -3077,7 +3077,7 @@ class ApiClient {
   async inventoryItems(search?: string, category?: string): Promise<{ success: boolean; data: ApiInventoryItem[] }> {
       return this.request(`/inventory/items${this.invQs({ search, category })}`);
   }
-  async inventoryAddStock(body: { name: string; quantity: number; kind?: string; category?: string; location?: string; min_level?: number }): Promise<{ success: boolean; message?: string; data: { message: string; items: ApiInventoryItem[]; move_ids: number[] } }> {
+  async inventoryAddStock(body: { name: string; quantity: number; kind?: string; category?: string; location?: string; min_level?: number; price_naira?: string; supplier?: string; invoice?: string; bought_on?: string }): Promise<{ success: boolean; message?: string; data: { message: string; items: ApiInventoryItem[]; move_ids: number[] } }> {
       return this.request('/inventory/stock', { method: 'POST', body: JSON.stringify(body) });
   }
   async inventoryIssue(body: { name?: string; item_id?: number; quantity: number; holder_type: 'user' | 'operation'; holder_id: number; operation_id?: number; due_at?: string; note?: string }): Promise<{ success: boolean; message?: string; data: ApiInventoryResult }> {
@@ -3106,6 +3106,14 @@ class ApiClient {
   }
   async inventoryUndo(moveId: number): Promise<{ success: boolean; message?: string }> {
       return this.request(`/inventory/moves/${moveId}/undo`, { method: 'POST' });
+  }
+  // Fix count: the real number in the store for a counted item, with the reason. Undo works for 10 minutes (move_id).
+  async inventorySetCount(id: number, count: number, reason: string): Promise<{ success: boolean; message?: string; data: { message: string; old: number; new: number; move_id?: number } }> {
+      return this.request(`/inventory/items/${id}/set-count`, { method: 'POST', body: JSON.stringify({ count, reason }) });
+  }
+  // The recent purchases noted on Add stock (reference only, not in Finance).
+  async inventoryPurchases(id: number): Promise<{ success: boolean; data: ApiInventoryPurchase[] }> {
+      return this.request(`/inventory/items/${id}/purchases`);
   }
   async inventoryHolders(name?: string, operationId?: number): Promise<{ success: boolean; data: ApiInventoryHolder[] }> {
       return this.request(`/inventory/holders${this.invQs({ name, operation_id: operationId })}`);
@@ -3710,6 +3718,7 @@ export interface ApiInventoryItem {
     location_name?: string; on_hand: number; out: number; low: boolean; due_service: boolean; min_level: number; serial?: string; renamed?: boolean;
 }
 export interface ApiInventoryMove { id: number; item_id: number; item_code: string; item_name: string; item_renamed?: boolean; kind: string; quantity: number; holder_name?: string; can_undo: boolean }
+export interface ApiInventoryPurchase { id: number; move_id: number; bought_on: string; quantity: number; unit_price_kobo?: number; total_kobo?: number; supplier?: string; invoice?: string; added_by: string }
 export interface ApiInventoryResult { moves: ApiInventoryMove[]; warnings: string[]; message: string }
 export interface ApiInventoryHolder { item_id: number; item_code: string; item_name: string; item_renamed?: boolean; holder_type: string; holder_id: number; holder_name: string; quantity: number; since: string; due_at?: string; overdue: boolean; confirmed: boolean }
 export interface ApiInventoryLow { item_id: number; name: string; on_hand: number; min: number; reason: string }
@@ -3744,6 +3753,8 @@ export const inventoryApi = {
     issue: (b: Parameters<ApiClient['inventoryIssue']>[0]) => apiClient.inventoryIssue(b),
     giveBack: (b: Parameters<ApiClient['inventoryReturn']>[0]) => apiClient.inventoryReturn(b),
     undo: (id: number) => apiClient.inventoryUndo(id),
+    setCount: (id: number, count: number, reason: string) => apiClient.inventorySetCount(id, count, reason),
+    purchases: (id: number) => apiClient.inventoryPurchases(id),
     holders: (name?: string, operationId?: number) => apiClient.inventoryHolders(name, operationId),
     attention: () => apiClient.inventoryAttention(),
     requests: (status?: string) => apiClient.inventoryRequests(status),

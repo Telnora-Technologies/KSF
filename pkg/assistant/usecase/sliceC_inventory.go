@@ -403,6 +403,22 @@ func sliceCInventoryFlows() []flowDef {
 			ID: "inv2-count-item", Title: "Correct the count of one item", Who: guardianWho,
 			Keywords: []string{"correct the count", "correct the count of", "fix the count", "recount an item", "recount the", "adjust the count", "adjust the stock of", "the count is wrong"},
 			Pre: func(db *gorm.DB, text string, f fields) []string {
+				// "update vests to 20", "there are 30 vests now", "set vest count to 20 because we counted again"
+				if s, ok := readSetCount(db, text); ok {
+					it, err := scResolveItem(db, s.Match.Label)
+					if err != nil {
+						return []string{err.Error()}
+					}
+					if it.Kind != invModel.KindTracked {
+						f["item"], f["counted"] = it.Code, strconv.Itoa(s.Count)
+						said := []string{"Item: " + it.Code, fmt.Sprintf("Counted: %d", s.Count)}
+						if s.Reason != "" {
+							f["reason"] = s.Reason
+							said = append(said, "Reason: "+s.Reason)
+						}
+						return said
+					}
+				}
 				said := scItemPre(db, text, f)
 				toks := strings.Fields(normalise(text))
 				if m, ok := findItemIn(activeItems(db), toks); ok && !m.Code {
@@ -414,7 +430,7 @@ func sliceCInventoryFlows() []flowDef {
 				return said
 			},
 			Fields: []fieldDef{
-				scItemField("Which item did you count? Type its name, like Vest, or its exact code."),
+				countItemField(),
 				{Key: "counted", Kind: model.KindText, Prompt: "How many are in the store now? (count what is on the shelf; things out with people are not counted here)",
 					Check: func(db *gorm.DB, v string, f fields) (string, error) {
 						n, ok := scInt(v, 0, 1000000)
@@ -426,7 +442,7 @@ func sliceCInventoryFlows() []flowDef {
 						}
 						return strconv.Itoa(n), nil
 					}},
-				scReasonField("Why does the count change? (for example found 3 more behind the shelf)", "The correction is written in the ledger with your reason. The old figure is never overwritten."),
+				countReasonField(),
 			},
 			Summary: func(db *gorm.DB, f fields) []string {
 				it, ok := scItemOf(db, f)
@@ -439,7 +455,7 @@ func sliceCInventoryFlows() []flowDef {
 				if delta == 0 {
 					return []string{fmt.Sprintf("The store already shows %d %s, the same as your count. Nothing would change.", have, it.Name)}
 				}
-				lines := []string{fmt.Sprintf("Correct the count of %s: the books say %d, you counted %d, so I record %+d. Reason: %s", it.Code, have, counted, delta, f["reason"]),
+				lines := []string{fmt.Sprintf("Correct the count of %s: the books say %d, you counted %d, so I record %+d. Reason: %s", it.Code, have, counted, delta, reasonOf(f, defaultCountReason)),
 					"It is a new line in the ledger; nothing is overwritten, and it can be undone in the first 10 minutes."}
 				big := delta
 				if big < 0 {
@@ -456,14 +472,14 @@ func sliceCInventoryFlows() []flowDef {
 					return result{}, errors.New("that item was not found")
 				}
 				counted, _ := strconv.Atoi(f["counted"])
-				m, err := invUsecase.Adjust(actor, it.ID, counted, f["reason"])
+				res, err := invUsecase.SetCount(actor, it.ID, counted, reasonOf(f, defaultCountReason))
 				if err != nil {
 					return result{}, err
 				}
-				if m == nil {
+				if res.MoveID == 0 {
 					return result{Messages: []string{fmt.Sprintf("The books already show %d %s, so nothing was changed.", counted, it.Name)}}, nil
 				}
-				return result{Messages: []string{fmt.Sprintf("Done. The store now shows %d %s (a correction of %+d).", counted, it.Name, m.StoreDelta)},
+				return result{Messages: []string{"Done. " + res.Message, "It can be undone for 10 minutes."},
 					Follow: []model.Option{undoOption()}}, nil
 			},
 			Verify: func(db *gorm.DB, actor userModel.Users, f fields) []string {

@@ -123,6 +123,7 @@ import {
   CheckInPhoneStatus,
   AnalyticsParams,
   InventoryItem,
+  InventoryPurchase,
   InventoryPerson,
   InventoryPersonView,
   HandOutOptions,
@@ -2956,7 +2957,7 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: InventoryItem[] }) => response.data || [],
         providesTags: ['Inventory'],
     }),
-    addInventoryStock: builder.mutation<{ message: string; move_ids: number[] }, { name: string; quantity: number; kind?: string; location?: string }>({
+    addInventoryStock: builder.mutation<{ message: string; move_ids: number[] }, { name: string; quantity: number; kind?: string; location?: string; price_naira?: string; supplier?: string; invoice?: string; bought_on?: string }>({
         query: (body) => ({ url: 'inventory/stock', method: 'POST', body }),
         transformResponse: (response: { data: { message: string; move_ids: number[] } }) => response.data,
         invalidatesTags: ['Inventory'],
@@ -2975,6 +2976,18 @@ export const apiSlice = createApi({
         query: (id) => ({ url: `inventory/moves/${id}/undo`, method: 'POST' }),
         transformResponse: (response: { message?: string }) => ({ message: response.message || 'Undone.' }),
         invalidatesTags: ['Inventory'],
+    }),
+    // Fix count: the real number in the store of a counted item, with the reason (undo works for 10 minutes: move_id)
+    setInventoryCount: builder.mutation<{ message: string; old: number; new: number; move_id?: number }, { id: number; count: number; reason: string }>({
+        query: ({ id, count, reason }) => ({ url: `inventory/items/${id}/set-count`, method: 'POST', body: { count, reason } }),
+        transformResponse: (response: { data: { message: string; old: number; new: number; move_id?: number } }) => response.data,
+        invalidatesTags: ['Inventory'],
+    }),
+    // the recent purchases noted on Add stock (reference only)
+    getInventoryPurchases: builder.query<InventoryPurchase[], number>({
+        query: (id) => `inventory/items/${id}/purchases`,
+        transformResponse: (response: { data: InventoryPurchase[] }) => response.data || [],
+        providesTags: ['Inventory'],
     }),
     // renames one item (only the name changes: its code, count and history stay)
     renameInventoryItem: builder.mutation<{ message: string }, { id: number; name: string }>({
@@ -4609,6 +4622,8 @@ export const {
   useReturnManyInventoryMutation,
   useMarkInventoryLostMutation,
   useRenameInventoryItemMutation,
+  useSetInventoryCountMutation,
+  useGetInventoryPurchasesQuery,
   useGetInventoryAttentionQuery,
   useGetInventoryRequestsQuery,
   useDecideInventoryRequestMutation,

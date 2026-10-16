@@ -87,7 +87,7 @@ func init() {
 		},
 		Lesson{
 			ID: "inv-rename", Title: "Rename an item", Category: catRecentInv,
-			Summary: "Fix the name of an item in the store without losing its code, count or history.",
+			Summary: "Fix the name of an item in the store, or its count, without losing its code or its history.",
 			Minutes: 3, Audience: inv,
 			Steps: []Step{
 				{ID: "open", Kind: KindScreen, Screen: "inv-items",
@@ -100,12 +100,20 @@ func init() {
 					Text: "Type the new name and tap the green “Save”. The name changes everywhere it is shown. Do not tap it now."},
 				{ID: "same", Kind: KindLook, Screen: "inv-items",
 					Text: "Renaming changes only the words. The item's code, its count in the store and its history stay exactly as they were."},
+				{ID: "count", Kind: KindLook, Target: "inv.count_button", Screen: "inv-items",
+					Text: "The same box has “Fix count” for a counted item like vests, when the real number on the shelf is different. A single numbered piece, like Radio 3, has none: use Take back, Lost or Write off."},
+				{ID: "count-save", Kind: KindUnderstand, Target: "inv.count_save", Screen: "inv-items",
+					Text: "Type the real number and why, for example “Counted again”, then tap the green “Save count”. Nothing is erased, and Undo works for 10 minutes. Do not tap it now."},
+				{ID: "sentence", Kind: KindLook, Target: "nav.assistant",
+					Text: "The Assistant can do it too: “update vests to 20”. To hide an item you no longer use, say “delete radio 001”. It is only hidden, the history stays, and “bring back radio 001” undoes it."},
 			},
 			Quiz: []Question{
 				{Text: "You rename an item. What stays the same?", Choices: []string{"Its code, count and history", "Nothing", "Only its count"}, Correct: 0,
 					Explanation: "Renaming changes only the name. The code, the count and the history are unchanged."},
 				{Text: "Where do you rename an item?", Choices: []string{"Items & stock, with the Rename button beside the item", "Requests", "Settings"}, Correct: 0,
 					Explanation: "Each item on Items & stock has a Rename button next to Issue and Take back."},
+				{Text: "The store shows 3 vests but the shelf really has 50. What do you do?", Choices: []string{"Fix count, and say why", "Rename the vests", "Issue 47 vests to yourself"}, Correct: 0,
+					Explanation: "Fix count changes the number in the store and writes your reason in the history. Undo works for 10 minutes."},
 			},
 		},
 

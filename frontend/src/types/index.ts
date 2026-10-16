@@ -1809,6 +1809,8 @@ export interface InventoryItem {
   id: number; code: string; name: string; category: string; kind: 'counted' | 'tracked'; condition: string;
   location_name?: string; on_hand: number; out: number; low: boolean; due_service: boolean; min_level: number; renamed?: boolean;
 }
+// One purchase noted on Add stock (reference only: not in Finance). Money is whole kobo.
+export interface InventoryPurchase { id: number; move_id: number; bought_on: string; quantity: number; unit_price_kobo?: number; total_kobo?: number; supplier?: string; invoice?: string; added_by: string }
 export interface InventoryResult { moves: { id: number; item_code: string; quantity: number; can_undo: boolean }[]; warnings: string[]; message: string }
 export interface InventoryHolder { item_code: string; item_name?: string; item_renamed?: boolean; holder_name: string; quantity: number; since: string; due_at?: string; overdue: boolean; confirmed: boolean }
 export interface InventoryLow { item_id: number; name: string; on_hand: number; min: number; reason: string }

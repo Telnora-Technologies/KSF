@@ -21,6 +21,9 @@ func init() {
 		Target{ID: "inv.handout_record", Label: "Record that they collected these", Screen: "inv-people", Platforms: bothPlatforms, Risky: true, Where: "Hand out form, the green Record that ... collected these button (asks once more, then records it)"},
 		Target{ID: "inv.rename_button", Label: "Rename", Screen: "inv-items", Platforms: bothPlatforms, Where: "Items & stock, the Rename button of the first item (the pencil on the phone; opens a box)"},
 		Target{ID: "inv.rename_save", Label: "Save (new name)", Screen: "inv-items", Platforms: bothPlatforms, Risky: true, Where: "Rename box, the green Save button (changes the item's name everywhere)"},
+		Target{ID: "inv.count_button", Label: "Fix count", Screen: "inv-items", Platforms: bothPlatforms, Where: "Items & stock, inside the Edit box (the pencil) of a counted item, the Fix count button (opens a box to type the real number)"},
+		Target{ID: "inv.count_save", Label: "Save count", Screen: "inv-items", Platforms: bothPlatforms, Risky: true, Where: "Fix count box, the green Save count button (changes the number in the store and adds a line to the history)"},
+		Target{ID: "inv.add_purchase", Label: "Purchase details", Screen: "inv-items", Platforms: bothPlatforms, Where: "Add stock window, the Purchase details (optional) part: price, supplier, receipt number, date bought"},
 
 		// ---- Field officers, team leads and Gideon: Request equipment
 		Target{ID: "equip.ask_card", Label: "Request equipment card", Screen: "dashboard", Platforms: bothPlatforms, Where: "Home, the Request equipment card (only shown to someone on an operation)"},

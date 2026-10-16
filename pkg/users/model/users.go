@@ -98,6 +98,10 @@ type Users struct {
 	// ActingRole is the "hat": the one role the person is acting as on this request (the X-Acting-Role header).
 	// Never stored and never sent. Empty means no hat (all roles count). See acting_role.go.
 	ActingRole Role `gorm:"-" json:"-"`
+	// DeviceID is the Finance phone/browser id the request came with (the X-Device-Id header, Assistant/Guide/Tutor
+	// routes). DeviceChecked says a real request set it (so an empty id means "the app sent none"). Never stored.
+	DeviceID      string `gorm:"-" json:"-"`
+	DeviceChecked bool   `gorm:"-" json:"-"`
 	LastLogin         *time.Time               `json:"last_login" bson:"last_login"`
 	// Soft delete: without this, db.Delete(&user) hard-deletes the row, which
 	// fails with a foreign key violation for any user referenced by shifts,

@@ -179,10 +179,12 @@ func init() {
 					Text: "Choose how it is kept. “Counted in numbers” is for things like vests. “One by one” is for things like radios, which are numbered Radio 1, Radio 2 and so on."},
 				{ID: "fill", Kind: KindLook, Screen: "inv-items",
 					Text: "Type what it is called, how many, and where it is kept (you can leave that out)."},
+				{ID: "purchase", Kind: KindLook, Target: "inv.add_purchase", Screen: "inv-items",
+					Text: "Under “Purchase details” you can note the price of one item, the supplier, the receipt number and the date bought. It is only a note: it is not sent to Finance and changes no count."},
 				{ID: "confirm", Kind: KindUnderstand, Target: "inv.add_confirm", Screen: "inv-items",
 					Text: "The green “Add” button puts the stock in the store. Close this window now without adding anything."},
 				{ID: "assistant", Kind: KindLook, Target: "nav.assistant",
-					Text: "You can also tell the Assistant: “add 50 vests”. Tell it the minimum you want kept and it warns you when stock runs low."},
+					Text: "You can also tell the Assistant: “add 50 vests”. Tell it the minimum you want kept and it warns you when stock runs low. If a count is wrong, say “update vests to 20”."},
 			},
 			Quiz: []Question{
 				{Text: "How do you keep 50 vests?", Choices: []string{"Counted in numbers", "One by one, numbered", "Not at all"}, Correct: 0,
