@@ -26,6 +26,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // The app is one big file now (over the default 2 MiB limit); without this the build refuses it.
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Don't cache /api/* responses in the app-shell precache - this is a
         // live operations dashboard (incidents, broadcasts, locations); a
         // stale cached API response would be actively dangerous, not just
