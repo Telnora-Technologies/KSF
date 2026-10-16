@@ -12,7 +12,7 @@ interface Line { name: string; quantity: number }
 const statusText = (r: ApiInventoryRequest): { label: string; tone: string } => {
   switch (r.status) {
     case 'requested': return { label: 'Waiting for the Guardian', tone: 'bg-amber-100 text-amber-900' };
-    case 'issued': return { label: 'Approved and handed over', tone: 'bg-emerald-100 text-emerald-900' };
+    case 'issued': return { label: r.handed_to_requester ? 'Approved - handed to you. Confirm it on your home screen.' : 'Approved - items are with the operation', tone: 'bg-emerald-100 text-emerald-900' };
     case 'approved': return { label: 'Approved', tone: 'bg-emerald-100 text-emerald-900' };
     case 'refused': return { label: 'Declined', tone: 'bg-red-100 text-red-900' };
     default: return { label: r.status, tone: 'bg-gray-100 text-gray-900' };

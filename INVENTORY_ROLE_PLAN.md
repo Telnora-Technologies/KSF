@@ -85,3 +85,6 @@ QR stickers and scanning, maintenance schedules, photos of damage on return, bar
 1. Is "Guardian" shown only as the title, or should the role also appear as "Guardian" in the role picker? (Default: the picker says "Inventory", the person's title says "Guardian".)
 2. Do you already have a list of items to load at the start (a spreadsheet)? If yes, a one-time import is worth adding early. (Default: no import in version 1.)
 3. Should the Guardian be able to see people's names and phone numbers to issue to them, like M&E can? (Default: names only, same as chat search.)
+
+## 2026-10-16 note: approving a request, optionally handing to the person
+Approving a request used to leave the items with the operation only, so the person who asked had nothing to confirm yet was told "handed over". Now the Guardian's approval step has a tick-box, "Also hand these to <name> now" (off by default). Off: items go to the operation, the requester is told so, and the Guardian hands them to people later. On: the available items are issued straight to the requester as a person (operation recorded on the move, not held by the operation as well), the requester gets the "Confirm your equipment" card and the Guardian is told when they confirm. Short items stay "still to come" either way. See ALL_ENDPOINTS.md.

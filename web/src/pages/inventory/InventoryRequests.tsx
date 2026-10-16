@@ -9,6 +9,9 @@ const InventoryRequests: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // the request whose approval is being confirmed, and the tick-box on that confirmation (always starts unticked)
+  const [confirming, setConfirming] = useState<number | null>(null);
+  const [handTo, setHandTo] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -23,11 +26,13 @@ const InventoryRequests: React.FC = () => {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const decide = async (id: number, approve: boolean) => {
+  const decide = async (id: number, approve: boolean, handToRequester = false) => {
     setBusy(id);
     setMessage(null);
     try {
-      const res = await inventoryApi.decide(id, approve);
+      const res = await inventoryApi.decide(id, approve, undefined, approve && handToRequester);
+      setConfirming(null);
+      setHandTo(false);
       setMessage(res.data?.message || res.message || 'Done.');
       await load();
     } catch (e: any) {
@@ -53,9 +58,29 @@ const InventoryRequests: React.FC = () => {
         ))}
       </ul>
       {actions && (
-        <div className="flex gap-2 pt-1" data-tour={waiting[0]?.id === r.id ? 'inv.request_decide' : undefined}>
-          <button onClick={() => decide(r.id, true)} disabled={busy === r.id} className="flex-1 h-11 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60">Approve and issue</button>
-          <button onClick={() => decide(r.id, false)} disabled={busy === r.id} className="h-11 px-5 rounded-lg border border-gray-300 text-gray-800 font-extrabold hover:bg-gray-50 disabled:opacity-60">Refuse</button>
+        <div className="space-y-2 pt-1" data-tour={waiting[0]?.id === r.id ? 'inv.request_decide' : undefined}>
+          {confirming === r.id && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 space-y-1">
+              <label className="flex items-center gap-2 text-sm font-extrabold text-gray-900">
+                <input type="checkbox" checked={handTo} onChange={(e) => setHandTo(e.target.checked)} className="w-4 h-4" />
+                Also hand these to {(r.requester_name || 'the person').split(' ')[0]} now
+              </label>
+              <p className="text-xs text-gray-600">Tick this when the person asked for themselves. Leave it unticked when it is for the whole team.</p>
+            </div>
+          )}
+          <div className="flex gap-2">
+            {confirming === r.id ? (
+              <>
+                <button onClick={() => decide(r.id, true, handTo)} disabled={busy === r.id} className="flex-1 h-11 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60">Approve now</button>
+                <button onClick={() => { setConfirming(null); setHandTo(false); }} disabled={busy === r.id} className="h-11 px-5 rounded-lg border border-gray-300 text-gray-800 font-extrabold hover:bg-gray-50 disabled:opacity-60">Cancel</button>
+              </>
+            ) : (
+              <>
+                <button onClick={() => { setConfirming(r.id); setHandTo(false); }} disabled={busy === r.id} className="flex-1 h-11 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60">Approve and issue</button>
+                <button onClick={() => decide(r.id, false)} disabled={busy === r.id} className="h-11 px-5 rounded-lg border border-gray-300 text-gray-800 font-extrabold hover:bg-gray-50 disabled:opacity-60">Refuse</button>
+              </>
+            )}
+          </div>
         </div>
       )}
     </div>

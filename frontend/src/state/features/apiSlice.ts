@@ -3028,8 +3028,8 @@ export const apiSlice = createApi({
         transformResponse: (response: { data: InventoryRequest[] }) => response.data || [],
         providesTags: ['Inventory'],
     }),
-    decideInventoryRequest: builder.mutation<{ message: string }, { id: number; approve: boolean }>({
-        query: ({ id, approve }) => ({ url: `inventory/requests/${id}/decide`, method: 'POST', body: { approve } }),
+    decideInventoryRequest: builder.mutation<{ message: string }, { id: number; approve: boolean; hand_to_requester?: boolean }>({
+        query: ({ id, approve, hand_to_requester }) => ({ url: `inventory/requests/${id}/decide`, method: 'POST', body: { approve, hand_to_requester: !!hand_to_requester } }),
         transformResponse: (response: { message?: string; data?: { message?: string } }) => ({ message: response.data?.message || response.message || 'Done.' }),
         invalidatesTags: ['Inventory'],
     }),

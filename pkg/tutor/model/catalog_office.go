@@ -201,7 +201,7 @@ func init() {
 				{ID: "card", Kind: KindLook, Target: "inv.request_card", Screen: "inv-requests",
 					Text: "A request shows the operation, who asked, and how many of each thing are available now. Green means enough. Amber means short."},
 				{ID: "decide", Kind: KindUnderstand, Target: "inv.request_decide", Screen: "inv-requests",
-					Text: "“Approve and issue” sends what is in the store to the operation at once. “Refuse” turns the request down. Both change the request, so do not tap either now."},
+					Text: "“Approve and issue” opens a box with a tick-box to hand the items to the person too. Unticked, they go to the operation. “Refuse” turns it down. Do not tap either now."},
 				{ID: "assistant", Kind: KindLook, Target: "nav.assistant",
 					Text: "You can also tell the Assistant: “approve request”. It shows a summary first and acts only after you tap Yes."},
 				{ID: "decided", Kind: KindLook, Screen: "inv-requests",

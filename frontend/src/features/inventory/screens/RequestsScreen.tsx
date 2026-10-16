@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl } from 'react-native'
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, RefreshControl, Switch } from 'react-native'
 import { useAppTheme } from '../../../theme/useAppTheme'
 import { useGetInventoryRequestsQuery, useDecideInventoryRequestMutation } from '../../../state/features/apiSlice'
 import { ScreenContainer } from '../../shared/components/ScreenContainer'
@@ -17,14 +17,19 @@ const RequestsScreen = () => {
   const { data: requests = [], isLoading, isFetching, refetch } = useGetInventoryRequestsQuery()
   const [decide, { isLoading: deciding }] = useDecideInventoryRequestMutation()
   const [message, setMessage] = useState<string | null>(null)
+  // the request whose approval is being confirmed, and the tick-box on that confirmation (always starts off)
+  const [confirming, setConfirming] = useState<number | null>(null)
+  const [handTo, setHandTo] = useState(false)
 
   const waiting = requests.filter((r) => r.status === 'requested')
   const decided = requests.filter((r) => r.status !== 'requested')
 
-  const act = async (id: number, approve: boolean) => {
+  const act = async (id: number, approve: boolean, handToRequester = false) => {
     setMessage(null)
     try {
-      const r = await decide({ id, approve }).unwrap()
+      const r = await decide({ id, approve, hand_to_requester: approve && handToRequester }).unwrap()
+      setConfirming(null)
+      setHandTo(false)
       setMessage(r.message)
     } catch (e: any) {
       setMessage(e?.data?.message || e?.message || 'Could not decide that request.')
@@ -44,13 +49,37 @@ const RequestsScreen = () => {
       ))}
       {actions && (
         <MaybeTour id={waiting[0]?.id === r.id ? 'inv.request_decide' : undefined}>
-        <View style={styles.actions}>
-          <TouchableOpacity style={[styles.approve, deciding && { opacity: 0.6 }]} disabled={deciding} onPress={() => act(r.id, true)} accessibilityRole="button" accessibilityLabel="Approve and issue">
-            <Text style={styles.approveText}>Approve and issue</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.refuse} disabled={deciding} onPress={() => act(r.id, false)} accessibilityRole="button" accessibilityLabel="Refuse">
-            <Text style={styles.refuseText}>Refuse</Text>
-          </TouchableOpacity>
+        <View style={{ gap: 8 }}>
+          {confirming === r.id && (
+            <View style={styles.handBox}>
+              <View style={styles.handRow}>
+                <Text style={styles.handLabel}>Also hand these to {(r.requester_name || 'the person').split(' ')[0]} now</Text>
+                <Switch value={handTo} onValueChange={setHandTo} trackColor={{ true: theme.colors.success }} accessibilityLabel={`Also hand these to ${(r.requester_name || 'the person').split(' ')[0]} now`} />
+              </View>
+              <Text style={styles.handHelp}>Tick this when the person asked for themselves. Leave it unticked when it is for the whole team.</Text>
+            </View>
+          )}
+          <View style={styles.actions}>
+            {confirming === r.id ? (
+              <>
+                <TouchableOpacity style={[styles.approve, deciding && { opacity: 0.6 }]} disabled={deciding} onPress={() => act(r.id, true, handTo)} accessibilityRole="button" accessibilityLabel="Approve now">
+                  <Text style={styles.approveText}>Approve now</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.refuse} disabled={deciding} onPress={() => { setConfirming(null); setHandTo(false) }} accessibilityRole="button" accessibilityLabel="Cancel">
+                  <Text style={styles.refuseText}>Cancel</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity style={[styles.approve, deciding && { opacity: 0.6 }]} disabled={deciding} onPress={() => { setConfirming(r.id); setHandTo(false) }} accessibilityRole="button" accessibilityLabel="Approve and issue">
+                  <Text style={styles.approveText}>Approve and issue</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.refuse} disabled={deciding} onPress={() => act(r.id, false)} accessibilityRole="button" accessibilityLabel="Refuse">
+                  <Text style={styles.refuseText}>Refuse</Text>
+                </TouchableOpacity>
+              </>
+            )}
+          </View>
         </View>
         </MaybeTour>
       )}
@@ -84,6 +113,10 @@ const createStyles = (theme: any) => StyleSheet.create({
   status: { fontSize: 11, fontWeight: '800', textTransform: 'uppercase', color: theme.colors.textSecondary },
   meta: { fontSize: 12, color: theme.colors.textSecondary },
   line: { fontSize: 14, color: theme.colors.text },
+  handBox: { backgroundColor: theme.colors.background, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border, padding: 10, gap: 4, marginTop: 6 },
+  handRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  handLabel: { flex: 1, fontSize: 14, fontWeight: '800', color: theme.colors.text },
+  handHelp: { fontSize: 12, color: theme.colors.textSecondary },
   actions: { flexDirection: 'row', gap: 10, marginTop: 6 },
   approve: { flex: 1, height: 44, borderRadius: 10, backgroundColor: theme.colors.success, alignItems: 'center', justifyContent: 'center' },
   approveText: { color: '#FFFFFF', fontWeight: '800' },

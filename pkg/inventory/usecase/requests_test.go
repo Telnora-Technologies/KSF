@@ -1,6 +1,7 @@
 package usecase
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/ksf-service/pkg/inventory/model"
@@ -216,4 +217,122 @@ func TestAGuardianWhoIsAlsoRosteredCanAskAsTheFieldOfficer(t *testing.T) {
 	require.Len(t, AskableOperations(guardianHat), 0, "as the Guardian: never")
 	_, err = CreateRequest(guardianHat, w.op.ID, vests(1), "")
 	require.Error(t, err)
+}
+
+// ---- the Guardian's "also hand these to the person" tick-box (2026-10-16)
+
+func itemIDOf(w askWorld, name string) uint {
+	var it model.Item
+	w.db.Where("name = ?", name).First(&it)
+	return it.ID
+}
+
+func lastNote(w askWorld, u userModel.Users) notificationsModel.Notification {
+	var n notificationsModel.Notification
+	w.db.Where("user_id = ?", u.ID).Order("id DESC").First(&n)
+	return n
+}
+
+func TestApprovalWithTheBoxOffLeavesItWithTheOperation(t *testing.T) {
+	w := newAskWorld(t)
+	rq, _ := CreateRequest(w.kemi, w.op.ID, []LineIn{{Name: "Vest", Quantity: 5}, {Name: "Radio", Quantity: 2}}, "")
+	res, err := DecideRequest(w.g, rq.ID, true, "")
+	require.NoError(t, err)
+	require.Contains(t, res.Message, "Issued to the operation: 5 Vest, 2 Radio")
+	require.False(t, res.Request.HandedToRequester)
+	vest := itemIDOf(w, "Vest")
+	require.Equal(t, 5, heldBy(w.db, vest, model.HolderOperation, w.op.ID))
+	require.Equal(t, 0, heldBy(w.db, vest, model.HolderUser, w.kemi.ID))
+	pending, _ := PendingHandovers(w.kemi)
+	require.Len(t, pending, 0, "nothing for the person to confirm")
+	n := lastNote(w, w.kemi)
+	require.Equal(t, "Approved. The items are with Ops Alpha: 5 Vest, 2 Radio. The Guardian will hand them to people.", n.Body)
+	// the same answer when asked for again through the view
+	mine, _ := ListRequests(w.kemi, "")
+	require.False(t, mine[0].HandedToRequester)
+}
+
+func TestApprovalWithTheBoxOnHandsItToThePerson(t *testing.T) {
+	w := newAskWorld(t)
+	rq, _ := CreateRequest(w.kemi, w.op.ID, []LineIn{{Name: "Vest", Quantity: 5}, {Name: "Radio", Quantity: 2}}, "")
+	res, err := DecideRequest(w.g, rq.ID, true, "", true)
+	require.NoError(t, err)
+	require.Contains(t, res.Message, "Handed to kemi T: 5 Vest, 2 Radio")
+	require.True(t, res.Request.HandedToRequester)
+	vest := itemIDOf(w, "Vest")
+	require.Equal(t, 5, heldBy(w.db, vest, model.HolderUser, w.kemi.ID))
+	require.Equal(t, 0, heldBy(w.db, vest, model.HolderOperation, w.op.ID), "the operation does not also keep them")
+	require.Equal(t, 45, availableByName(w.db, "Vest"), "stock counted once")
+	require.Equal(t, 3, availableByName(w.db, "Radio"))
+	var moves []model.Move
+	w.db.Where("note = ?", "request #"+fmt.Sprint(rq.ID)).Find(&moves)
+	require.Len(t, moves, 2)
+	require.Equal(t, moves[0].GroupID, moves[1].GroupID, "one confirm covers the whole handover")
+	for _, m := range moves {
+		require.Equal(t, w.op.ID, m.OperationID, "the operation is still recorded")
+		require.Equal(t, model.MoveIssue, m.Kind)
+	}
+	pending, _ := PendingHandovers(w.kemi)
+	require.Len(t, pending, 1)
+	require.Contains(t, pending[0].Text, "5 Vest")
+	require.Contains(t, pending[0].Text, "2 Radio")
+	require.Equal(t, "Approved: 5 Vest, 2 Radio. Please open your home screen and confirm that you received your equipment.", lastNote(w, w.kemi).Body)
+
+	before := notesFor(w, w.g)
+	msg, err := ConfirmHandover(w.kemi, pending[0].MoveID, "pin", nil, nil)
+	require.NoError(t, err)
+	require.Contains(t, msg, "confirmed")
+	after, _ := PendingHandovers(w.kemi)
+	require.Len(t, after, 0)
+	require.Equal(t, before+1, notesFor(w, w.g), "the Guardian is told")
+	mine, _ := ListRequests(w.kemi, "")
+	require.True(t, mine[0].HandedToRequester)
+	var unconfirmed int64
+	w.db.Model(&model.Move{}).Where("note = ? AND confirmed_at IS NULL", "request #"+fmt.Sprint(rq.ID)).Count(&unconfirmed)
+	require.EqualValues(t, 0, unconfirmed, "one confirm covered the whole handover")
+}
+
+func TestBoxOnWithShortStockHandsOnlyWhatWasThere(t *testing.T) {
+	w := newAskWorld(t)
+	rq, _ := CreateRequest(w.kemi, w.op.ID, []LineIn{{Name: "Radio", Quantity: 8}, {Name: "Vest", Quantity: 1}}, "")
+	res, err := DecideRequest(w.g, rq.ID, true, "", true)
+	require.NoError(t, err)
+	require.Equal(t, []string{"5 Radio", "1 Vest"}, res.Issued)
+	require.Equal(t, 5, heldBy(w.db, itemIDOf(w, "Radio"), model.HolderUser, w.kemi.ID), "never more than was in the store")
+	require.Equal(t, 0, availableByName(w.db, "Radio"))
+	require.Contains(t, lastNote(w, w.kemi).Body, "Still to come: 3 more Radio still to come")
+	require.Equal(t, 0, heldBy(w.db, itemIDOf(w, "Radio"), model.HolderOperation, w.op.ID))
+}
+
+func TestBoxOnForASwitchedOffPersonStillApprovesToTheOperation(t *testing.T) {
+	w := newAskWorld(t)
+	rq, _ := CreateRequest(w.kemi, w.op.ID, vests(4), "")
+	require.NoError(t, w.db.Model(&userModel.Users{}).Where("id = ?", w.kemi.ID).Update("status", "inactive").Error)
+	res, err := DecideRequest(w.g, rq.ID, true, "", true)
+	require.NoError(t, err)
+	require.Contains(t, res.Message, "account is switched off")
+	require.False(t, res.Request.HandedToRequester)
+	require.Equal(t, 4, heldBy(w.db, itemIDOf(w, "Vest"), model.HolderOperation, w.op.ID))
+	require.Contains(t, lastNote(w, w.kemi).Body, "The items are with Ops Alpha")
+}
+
+func TestBoxIsIgnoredOnARefusalAndOnlyTheGuardianDecides(t *testing.T) {
+	w := newAskWorld(t)
+	rq, _ := CreateRequest(w.kemi, w.op.ID, vests(4), "")
+	_, err := DecideRequest(w.kemi, rq.ID, true, "", true)
+	require.Error(t, err, "the person cannot approve their own request")
+	_, err = DecideRequest(w.tom, rq.ID, true, "", true)
+	require.Error(t, err)
+	res, err := DecideRequest(w.g, rq.ID, false, "No", true)
+	require.NoError(t, err)
+	require.Equal(t, model.ReqRefused, res.Request.Status)
+	require.False(t, res.Request.HandedToRequester)
+	require.Equal(t, 50, availableByName(w.db, "Vest"))
+	pending, _ := PendingHandovers(w.kemi)
+	require.Len(t, pending, 0)
+	require.Contains(t, lastNote(w, w.kemi).Body, "refused")
+	// the Admin may decide too
+	rq2, _ := CreateRequest(w.kemi, w.op.ID, vests(1), "")
+	_, err = DecideRequest(w.admin, rq2.ID, true, "", true)
+	require.NoError(t, err)
 }

@@ -300,13 +300,14 @@ func AskOptions(w http.ResponseWriter, r *http.Request) {
 func DecideRequest(w http.ResponseWriter, r *http.Request) {
 	id, good := idParam(r, "id")
 	var b struct {
-		Approve bool   `json:"approve"`
-		Note    string `json:"note"`
+		Approve         bool   `json:"approve"`
+		Note            string `json:"note"`
+		HandToRequester bool   `json:"hand_to_requester"`
 	}
 	if !good || !body(w, r, &b) {
 		return
 	}
-	res, err := usecase.DecideRequest(req.GetLoggedInUser(r), id, b.Approve, b.Note)
+	res, err := usecase.DecideRequest(req.GetLoggedInUser(r), id, b.Approve, b.Note, b.HandToRequester)
 	if err != nil {
 		fail(w, err)
 		return

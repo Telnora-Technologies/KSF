@@ -33,6 +33,9 @@ type RequestView struct {
 	OperationName string            `json:"operation_name"`
 	RequesterName string            `json:"requester_name"`
 	Lines         []RequestLineView `json:"lines"`
+	// HandedToRequester: the approved things were given straight to the person who asked (they confirm them on
+	// their home screen), not left with the operation. Worked out from the ledger, so it is always what really happened.
+	HandedToRequester bool `json:"handed_to_requester"`
 }
 
 // askingRosterRoles are the field roles whose people may ask for equipment (M&E, the Secretary and the
@@ -272,6 +275,12 @@ func requestView(db *gorm.DB, r model.Request) RequestView {
 	if v.Lines == nil {
 		v.Lines = []RequestLineView{}
 	}
+	if r.Status == model.ReqIssued {
+		var n int64
+		db.Model(&model.Move{}).Where("kind = ? AND holder_type = ? AND holder_id = ? AND note = ? AND undone_by IS NULL",
+			model.MoveIssue, model.HolderUser, r.RequesterID, "request #"+fmt.Sprint(r.ID)).Count(&n)
+		v.HandedToRequester = n > 0
+	}
 	return v
 }
 
@@ -308,9 +317,13 @@ type DecideResult struct {
 	Short   []string    `json:"short"`
 }
 
-// DecideRequest refuses a request, or approves it: what is in the store is issued to the operation at once;
-// what is not available is listed back as still to come.
-func DecideRequest(actor userModel.Users, id uint, approve bool, note string) (DecideResult, error) {
+// DecideRequest refuses a request, or approves it: what is in the store is issued at once; what is not available
+// is listed back as still to come. Normally it is issued to the operation. With handToRequester (the Guardian's
+// tick-box, off unless asked, ignored on a refusal) it is issued straight to the person who asked, with the
+// operation recorded on the move: the person holds it (and sees the "Confirm your equipment" card), the operation
+// does not also hold it, and nothing is counted twice. If that person cannot hold equipment (switched off or
+// deleted) the request is still approved the normal way and the message says so.
+func DecideRequest(actor userModel.Users, id uint, approve bool, note string, handToRequester ...bool) (DecideResult, error) {
 	if err := requireGuardian(actor); err != nil {
 		return DecideResult{}, err
 	}
@@ -335,6 +348,23 @@ func DecideRequest(actor userModel.Users, id uint, approve bool, note string) (D
 	}
 	var lines []model.RequestLine
 	db.Where("request_id = ?", req.ID).Order("id").Find(&lines)
+	toPerson := len(handToRequester) > 0 && handToRequester[0]
+	cannotHand := ""
+	if toPerson {
+		var who struct {
+			ID     uint
+			Status string
+		}
+		db.Table("users").Select("id, status").Where("id = ? AND deleted_at IS NULL", req.RequesterID).Scan(&who)
+		if who.ID == 0 || (who.Status != "" && who.Status != userModel.USER_STATUS_ACTIVE) {
+			toPerson = false
+			cannotHand = "It could not be handed to " + personName(db, req.RequesterID) + " because their account is switched off, so it stays with the operation."
+		}
+	}
+	holderType, holderID := model.HolderOperation, req.OperationID
+	if toPerson {
+		holderType, holderID = model.HolderUser, req.RequesterID
+	}
 	group := newGroup()
 	var allMoves []model.Move
 	err := db.Transaction(func(tx *gorm.DB) error {
@@ -348,7 +378,7 @@ func DecideRequest(actor userModel.Users, id uint, approve bool, note string) (D
 				res.Short = append(res.Short, fmt.Sprintf("%d %s (none available)", l.Quantity, l.Name))
 				continue
 			}
-			moves, _, _, err := issueTx(tx, actor, IssueRequest{Name: l.Name, Quantity: give, HolderType: model.HolderOperation, HolderID: req.OperationID,
+			moves, _, _, err := issueTx(tx, actor, IssueRequest{Name: l.Name, Quantity: give, HolderType: holderType, HolderID: holderID,
 				OperationID: req.OperationID, Note: "request #" + fmt.Sprint(req.ID), GroupID: group})
 			if err != nil {
 				return err
@@ -368,11 +398,29 @@ func DecideRequest(actor userModel.Users, id uint, approve bool, note string) (D
 	if err != nil {
 		return DecideResult{}, err
 	}
-	res.Message = "Approved. Issued to the operation: " + strings.Join(res.Issued, ", ") + "."
+	opName := holderName(db, model.HolderOperation, req.OperationID)
+	given := strings.Join(res.Issued, ", ")
+	if toPerson {
+		res.Message = "Approved. Handed to " + personName(db, req.RequesterID) + ": " + given + ". They are asked to confirm they received it."
+	} else {
+		res.Message = "Approved. Issued to the operation: " + given + "."
+	}
 	if len(res.Short) > 0 {
 		res.Message += " Not available yet: " + strings.Join(res.Short, "; ") + "."
 	}
-	notifyUsers([]uint{req.RequesterID}, "Equipment request approved", res.Message, "inventory_request", req.ID)
+	if cannotHand != "" {
+		res.Message += " " + cannotHand
+	}
+	var told string
+	if toPerson {
+		told = "Approved: " + given + ". Please open your home screen and confirm that you received your equipment."
+	} else {
+		told = "Approved. The items are with " + opName + ": " + given + ". The Guardian will hand them to people."
+	}
+	if len(res.Short) > 0 {
+		told += " Still to come: " + strings.Join(res.Short, "; ") + "."
+	}
+	notifyUsers([]uint{req.RequesterID}, "Equipment request approved", told, "inventory_request", req.ID)
 	audit(actor, fmt.Sprintf("inventory: approved request #%d. %s", req.ID, res.Message))
 	res.Request = requestView(db, req)
 	return res, nil

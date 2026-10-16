@@ -79,10 +79,10 @@ var inventoryGuides = []guideTopic{
 		Keywords: []string{"request", "requests", "approve", "refuse", "operation needs", "gideon asked"},
 		Steps: []string{
 			"Open “Requests”. Each one shows the operation, who asked, and how many of each thing are available now.",
-			"Tap “Approve and issue” to send what is in the store to the operation at once, or “Refuse”.",
+			"Tap “Approve and issue”. A box opens with one tick-box, “Also hand these to the person now”. Leave it unticked when the request is for the whole team: the items go to the operation and you hand them to people later. Tick it when the person asked for themselves: the items go straight to them and they confirm on their home screen. Then tap “Approve now”. Or tap “Refuse”.",
 			"Or tell the Assistant: “approve request”.",
 		},
-		Tip:   "What is not available yet is listed in your answer, and the one who asked is told what is still to come.",
+		Tip:   "What is not available yet is listed in your answer, and the one who asked is told what is still to come. The Assistant always approves to the operation; use the Requests screen to hand to the person.",
 		Route: "/(app)/inventoryRequests", RouteLabel: "Open Requests",
 	}},
 	{Topic: model.Topic{
@@ -146,7 +146,7 @@ var inventoryGuides = []guideTopic{
 			"Or open the Assistant and say: “ask for 10 vests”, or “I need 2 radios”.",
 			"The Guardian decides. Your team lead and Gideon are told you asked, and you are told what the Guardian decided.",
 		},
-		Tip: "You can ask for an operation you are on. Under “My requests” you can see whether it is waiting, approved, handed over or declined.",
+		Tip: "You can ask for an operation you are on. Under “My requests” you can see whether it is waiting, approved (with the operation, or handed to you to confirm) or declined.",
 	}},
 	{Topic: model.Topic{
 		ID: "inv-confirm", Title: "I was issued equipment. How do I confirm I received it?", Category: catEveryone, Audience: []string{model.AudienceEveryone},

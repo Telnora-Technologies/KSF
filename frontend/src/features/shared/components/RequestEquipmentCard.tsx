@@ -18,10 +18,10 @@ interface Line { name: string; quantity: number; picking: boolean }
 
 const newLine = (): Line => ({ name: '', quantity: 1, picking: false })
 
-const statusOf = (status: string): { label: string; color: string } => {
+const statusOf = (status: string, handedToRequester?: boolean): { label: string; color: string } => {
   switch (status) {
     case 'requested': return { label: 'Waiting for the Guardian', color: '#B45309' }
-    case 'issued': return { label: 'Approved and handed over', color: '#047857' }
+    case 'issued': return { label: handedToRequester ? 'Approved - handed to you. Confirm it on your home screen.' : 'Approved - items are with the operation', color: '#047857' }
     case 'approved': return { label: 'Approved', color: '#047857' }
     case 'refused': return { label: 'Declined', color: '#B91C1C' }
     default: return { label: status, color: '#4B5563' }
@@ -179,7 +179,7 @@ export const RequestEquipmentCard: React.FC = () => {
         <TourTarget id="equip.ask_mine"><View style={{ gap: 8 }}>
           <Text style={styles.mineTitle}>My requests</Text>
           {recent.map((r) => {
-            const s = statusOf(r.status)
+            const s = statusOf(r.status, r.handed_to_requester)
             return (
               <View key={r.id} style={styles.mineRow}>
                 <Text style={styles.mineText}>{(r.lines || []).map((l) => `${l.quantity} ${l.name}`).join(', ')}</Text>

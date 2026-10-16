@@ -1813,7 +1813,7 @@ export interface InventoryResult { moves: { id: number; item_code: string; quant
 export interface InventoryHolder { item_code: string; item_name?: string; item_renamed?: boolean; holder_name: string; quantity: number; since: string; due_at?: string; overdue: boolean; confirmed: boolean }
 export interface InventoryLow { item_id: number; name: string; on_hand: number; min: number; reason: string }
 export interface InventoryAttention { low: InventoryLow[]; overdue: InventoryHolder[]; service: InventoryLow[]; damaged: InventoryLow[]; requests_waiting: number }
-export interface InventoryRequest { id: number; operation_name: string; requester_name: string; status: string; note?: string; decision_note?: string; lines: { name: string; quantity: number; available: number }[] }
+export interface InventoryRequest { id: number; operation_name: string; requester_name: string; status: string; note?: string; decision_note?: string; handed_to_requester?: boolean; lines: { name: string; quantity: number; available: number }[] }
 export interface EquipmentRequestOptions { operations: { id: number; name: string; status: string }[]; items: string[] }
 // The Hand-out desk (work from a person). No contact details are ever sent.
 export interface InventoryPerson { id: number; name: string; roles: string[]; holding: number; overdue: number; waiting_confirm: number; inactive?: boolean }
