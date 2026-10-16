@@ -101,11 +101,15 @@ func TestCorsAllowsTheActingRoleHeader(t *testing.T) {
 	r := httptest.NewRequest(http.MethodOptions, "/api/v1/assistant/message", nil)
 	r.Header.Set("Origin", "https://koinoniaspecialforces.site")
 	r.Header.Set("Access-Control-Request-Method", "POST")
-	r.Header.Set("Access-Control-Request-Headers", "authorization,content-type,x-acting-role")
+	r.Header.Set("Access-Control-Request-Headers", "authorization,content-type,x-acting-role,x-device-id")
 	w := httptest.NewRecorder()
 	handler.ServeHTTP(w, r)
 	allowed := strings.ToLower(w.Header().Get("Access-Control-Allow-Headers"))
 	if !strings.Contains(allowed, "x-acting-role") {
 		t.Errorf("pre-flight did not allow X-Acting-Role: Allow-Headers = %q", allowed)
+	}
+	// The Finance phone id (the protected Finance seat) is sent on every Finance call from the website.
+	if !strings.Contains(allowed, "x-device-id") {
+		t.Errorf("pre-flight did not allow X-Device-Id: Allow-Headers = %q", allowed)
 	}
 }

@@ -71,6 +71,8 @@ func TestSentencesTutorFinance(t *testing.T) {
 		{"teach me about documents", "fin-documents"}, {"show me how to print a receipt", "fin-documents"}, {"walk me through vouchers and slips", "fin-documents"},
 		// the assistant
 		{"teach me how to use the assistant for money", "fin-assistant"}, {"walk me through the assistant for money", "fin-assistant"},
+		// the protected seat
+		{"teach me about the finance seat", "fin-seat"}, {"walk me through my seat code", "fin-seat"}, {"show me how to keep my seat safe", "fin-seat"}, {"start the finance seat lesson", "fin-seat"},
 	}
 	require.GreaterOrEqual(t, len(rows), 40)
 	var misses []string

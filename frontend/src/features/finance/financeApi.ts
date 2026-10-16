@@ -211,16 +211,69 @@ const clean = (params: Record<string, string | number | undefined | null>) => {
   return out
 }
 
+// ---- The protected Finance seat (FINANCE_CONTRACT.md, "The protected Finance seat")
+export type FinGateReason = 'update_app' | 'needs_seat_code' | 'wrong_device'
+const GATE_REASONS: string[] = ['update_app', 'needs_seat_code', 'wrong_device']
+
+/** A Finance call the server refused because of the seat rules. Carries the reason and the server's plain sentence. */
+export class FinanceGateError extends Error {
+  reason: FinGateReason
+  constructor(reason: FinGateReason, message: string) {
+    super(message)
+    this.name = 'FinanceGateError'
+    this.reason = reason
+  }
+}
+
+type GateListener = (reason: FinGateReason, message: string) => void
+const gateListeners = new Set<GateListener>()
+/** The Finance area listens here, so any refused Finance call opens the same gate screen. Returns the way to stop listening. */
+export function onFinanceGate(fn: GateListener): () => void {
+  gateListeners.add(fn)
+  return () => { gateListeners.delete(fn) }
+}
+
+export interface FinSeatReady {
+  has_seat_code: boolean; device_registered: boolean; this_device_ok: boolean; ready: boolean
+  reason: '' | FinGateReason; message: string; locked: boolean; locked_minutes: number
+}
+export interface FinSeatPerson { id: number; name: string; is_me: boolean; has_seat_code: boolean }
+export interface FinSeatProposal {
+  id: number; action: 'add' | 'remove'; target_id: number; target_name: string; proposer_name: string; reason: string; message: string
+  created_at: string; expires_at: string; needed_from: string[]; approved_by: string[]; refused_by: string[]
+  my_decision: '' | 'approve' | 'refuse' | null; can_decide: boolean; about_me: boolean
+}
+export interface FinSeat {
+  ready: FinSeatReady; holders: FinSeatPerson[]; max_holders: number; others: FinSeatPerson[]; can_remove_other: boolean
+  pending: FinSeatProposal[]; seat_code_prompt: string
+}
+export interface FinSeatDone { message: string; done: boolean }
+export interface AdminSeatItem { id: number; action: 'add' | 'remove'; person: string; created_at: string; expires_at: string; mine: boolean }
+export interface AdminSeatWaiting { count: number; message: string; items: AdminSeatItem[] }
+
 /** Sends one request; resolves with the "data" of the answer, throws an Error carrying the server's own sentence. */
 async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown, params?: Record<string, string | number | undefined | null>, base = '/finance'): Promise<T> {
+  const json = await callRaw(method, path, body, params, base)
+  return (json && typeof json === 'object' && 'data' in json ? json.data : json) as T
+}
+
+/** Same as call, but resolves with the whole answer so the server's plain sentence (message) can be shown. */
+async function callRaw(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, body?: unknown, params?: Record<string, string | number | undefined | null>, base = '/finance'): Promise<any> {
   try {
     const res = await api.request({ url: `${base}${path}`, method, data: body, params: params ? clean(params) : undefined })
     const json = res.data
     if (json && json.success === false) throw new Error(json.message || 'Something went wrong, please try again.')
-    return (json && typeof json === 'object' && 'data' in json ? json.data : json) as T
+    return json
   } catch (e: any) {
     if (e?.response) {
       if (e.response.status === 401) throw new Error('Please sign in again.')
+      const reason = e.response.data?.data?.reason
+      if (e.response.status === 403 && base === '/finance' && typeof reason === 'string' && GATE_REASONS.includes(reason)) {
+        const sentence = String(e.response.data?.message || 'Something went wrong, please try again.')
+        // The seat routes work from any phone, so they never open the gate; every other Finance call does.
+        if (!path.startsWith('/seat') && !path.startsWith('/device')) gateListeners.forEach((fn) => fn(reason as FinGateReason, sentence))
+        throw new FinanceGateError(reason as FinGateReason, sentence)
+      }
       throw new Error(e.response.data?.message || 'Something went wrong, please try again.')
     }
     if (e?.request || e?.code === 'ERR_NETWORK' || e?.code === 'ECONNABORTED') throw new Error('Cannot reach the server. Please check the internet and try again.')
@@ -229,6 +282,27 @@ async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH', path: string, b
 }
 
 export const financeApi = {
+  // ---- the protected Finance seat (holders only; the seat code goes only in a request body and is never shown or kept)
+  seat: () => call<FinSeat>('GET', '/seat'),
+  setSeatCode: (seatCode: string) => call<FinSeatReady>('POST', '/seat/code', { seat_code: seatCode }),
+  changeSeatCode: (oldCode: string, newCode: string) => call<unknown>('PUT', '/seat/code', { old_code: oldCode, new_code: newCode }),
+  registerDevice: (seatCode: string) => call<FinSeatReady>('POST', '/device/register', { seat_code: seatCode }),
+  handover: (seatCode: string) => call<FinSeatDone>('POST', '/seat/handover', { seat_code: seatCode }),
+  removeOther: (userId: number, seatCode: string, reason: string) => call<FinSeatDone>('POST', '/seat/remove-other', { user_id: userId, seat_code: seatCode, reason }),
+  approveProposal: (id: number, seatCode: string) => call<FinSeatDone>('POST', `/seat/proposals/${id}/approve`, { seat_code: seatCode }),
+  refuseProposal: (id: number) => call<FinSeatDone>('POST', `/seat/proposals/${id}/refuse`, {}),
+  // ---- the Admin side: names and the neutral sentence only, no Finance data
+  adminSeatWaiting: () => call<AdminSeatWaiting>('GET', '/finance-seat/proposals', undefined, undefined, '/admin'),
+  /** Resolves with the server's plain sentence (it says if the first holder was seated directly). */
+  adminProposeSeat: async (userId: number, action: 'add' | 'remove', reason: string): Promise<string> => {
+    const j = await callRaw('POST', '/finance-seat/proposals', { user_id: userId, action, reason }, undefined, '/admin')
+    return String(j?.message || 'Your proposal was sent to the Finance holders.')
+  },
+  adminWithdrawProposal: async (id: number): Promise<string> => {
+    const j = await callRaw('POST', `/finance-seat/proposals/${id}/withdraw`, {}, undefined, '/admin')
+    return String(j?.message || 'Your proposal was taken back.')
+  },
+
   me: () => call<{ is_steward: boolean; max_holders: number }>('GET', '/me'),
   dashboard: () => call<FinDashboard>('GET', '/dashboard'),
   settings: () => call<FinSettings>('GET', '/settings'),

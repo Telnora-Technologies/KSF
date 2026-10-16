@@ -29,6 +29,10 @@ export const EXTRA_TARGETS_FINANCE = [
   'fin.documents_list',
   'fin.issue_document',
   'fin.receipt_rules',
+  'fin.seat_holders',
+  'fin.seat_code',
+  'fin.seat_pending',
+  'fin.seat_handover',
 ] as const;
 export const EXTRA_SCREENS_FINANCE: Record<string, string[]> = {
   'fin-money-in': ['money-in'],
@@ -43,4 +47,5 @@ export const EXTRA_SCREENS_FINANCE: Record<string, string[]> = {
   'fin-warnings': ['warnings'],
   'fin-documents': ['documents'],
   'fin-setup': ['setup'],
+  'fin-seat': ['seat'],
 };

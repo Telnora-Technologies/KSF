@@ -500,12 +500,15 @@ func AllocationsSummary(w http.ResponseWriter, r *http.Request) {
 // Router registers every Finance route under /api/v1/finance, all behind the Finance-holders-only middleware.
 // (The Admin is not let in.)
 func Router(router *mux.Router) {
-	RouterWith(router, req.AuthMiddlewareFinance, req.AuthMiddleware)
+	RouterWith(router, req.AuthMiddlewareFinance, req.AuthMiddlewareFinanceSeat)
+	AdminRouterWith(router, req.AuthMiddlewareAdmin)
 }
 
 // RouterWith is Router with the access middleware chosen by the caller (tests pass stand-ins for the token check):
-// auth guards /api/v1/finance (holders only). meAuth is no longer used (the finance-me routes were removed).
-func RouterWith(router *mux.Router, auth mux.MiddlewareFunc, meAuth mux.MiddlewareFunc) {
+// auth guards /api/v1/finance (holders only, from their registered Finance phone); seatAuth guards the Seat routes
+// (holders only, from any phone, so a holder on a new phone can enter the seat code).
+func RouterWith(router *mux.Router, auth mux.MiddlewareFunc, seatAuth mux.MiddlewareFunc) {
+	SeatRouterWith(router, seatAuth)
 	g := router.PathPrefix("/api/v1/finance").Subrouter()
 	g.Use(auth)
 	g.HandleFunc("/me", Me).Methods("GET")
@@ -570,10 +573,8 @@ func RouterWith(router *mux.Router, auth mux.MiddlewareFunc, meAuth mux.Middlewa
 	g.HandleFunc("/documents/{kind}/{id:[0-9]+}/issue", IssueDocument).Methods("POST")
 	g.HandleFunc("/documents/{kind}/{id:[0-9]+}/pdf", DocumentPDF).Methods("GET")
 
-	// Owner decision 2026-10-15: there are no routes for people who are not Finance holders any more (the old
-	// /api/v1/finance-me/* routes for a person's own advances were removed). meAuth is kept only so the callers
-	// and tests do not change.
-	_ = meAuth
+	// Owner decision 2026-10-15: there are no routes for people who are not Finance holders (the old
+	// /api/v1/finance-me/* routes for a person's own advances were removed).
 }
 
 func muxVar(r *http.Request, key string) string { return mux.Vars(r)[key] }

@@ -11,6 +11,7 @@ import { financeApi } from '../financeApi'
 import { Async, Btn, Card, Empty, EntryCard, Group, monthLabel, useFin, useLoad } from '../ui'
 import { AdvancesSection, WarningsSection } from '../DashboardCards'
 import { AssistantCard, GuideCard } from '../../shared/components/AttendanceCard'
+import { FinanceGate } from '../FinanceGate'
 
 // The Steward's home: the two big buttons (Add money in / Record a payment), balances per account, this month in and
 // out, receipts to chase, and the latest ten ledger lines.
@@ -24,7 +25,7 @@ const EXTRA_SECTIONS: React.FC[] = [
 
 const go = (screen: string, params?: Record<string, string>) => router.push({ pathname: `/(app)/${screen}`, params } as any)
 
-const FinanceDashboard = () => {
+const FinanceDashboardInner = () => {
   const { theme, s } = useFin()
   const styles = createStyles(theme)
   const { user } = useSelector((state: RootState) => state.auth)
@@ -116,6 +117,7 @@ const FinanceDashboard = () => {
             {tile(styles, 'cash-outline', theme.colors.warning, 'Advances', 'Give, report, accept', () => go('financeAdvances'))}
             {tile(styles, 'scale-outline', theme.colors.info, 'Reconciliation', 'Count cash, bank check', () => go('financeReconcile'))}
             {tile(styles, 'shield-checkmark-outline', theme.colors.error, 'Warnings', 'What to look at, and why', () => go('financeWarnings'))}
+            {tile(styles, 'key-outline', theme.colors.primary, 'Seat', 'Who holds it, seat code, hand over', () => go('financeSeat'))}
           </View>
         </View>
       </ScrollView>
@@ -146,5 +148,8 @@ const createStyles = (theme: any) => StyleSheet.create({
   tileTitle: { fontSize: 16, fontWeight: '800', color: theme.colors.text },
   tileSub: { fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 },
 })
+
+// The seat gate comes first: nothing is asked of the server until this phone is allowed to use Finance.
+const FinanceDashboard = () => <FinanceGate><FinanceDashboardInner /></FinanceGate>
 
 export default FinanceDashboard

@@ -496,6 +496,7 @@ export default function AppLayout() {
     financeReconcile: { title: 'Reconciliation', icon: 'scale-outline' },
     financeWarnings: { title: 'Warnings', icon: 'shield-checkmark-outline' },
     financeDocuments: { title: 'Documents', icon: 'document-text-outline' },
+    financeSeat: { title: 'Seat', icon: 'key-outline' },
   };
 
   const roleTabConfigs: Record<string, Record<string, { title?: string; icon?: string }>> = {
@@ -541,6 +542,7 @@ export default function AppLayout() {
       financeReports: { title: 'Reports', icon: 'bar-chart-outline' },
       financeSetup: { title: 'Categories & rules', icon: 'list-outline' },
       financeAudit: { title: 'Audit trail', icon: 'time-outline' },
+      financeSeat: { title: 'Seat', icon: 'key-outline' },
       chat: { title: 'Chats', icon: 'chatbubbles-outline' },
       settings: { title: 'Settings', icon: 'settings-outline' },
     },

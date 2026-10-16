@@ -7,11 +7,13 @@ import { useAppTheme } from '../../theme/useAppTheme'
 import { SecPage, Banner } from '../secretariat/components/ui'
 import { parseNairaToKobo, formatKobo, koboToPlain, AMOUNT_HELP } from './money'
 import { financeApi, FinAccount, FinCategory, FinEntry, FinProject } from './financeApi'
+import { FinanceGate } from './FinanceGate'
 
 // The small building blocks every Finance screen shares. Plain words, 44px or bigger touch targets, dark and light.
 // Money is always shown through money.ts (formatKobo) and typed through MoneyInput (parseNairaToKobo).
 
-export const FinPage = SecPage
+// Every Finance page sits behind the seat gate: it opens only on the registered Finance phone (see FinanceGate.tsx).
+export const FinPage: typeof SecPage = (props) => <FinanceGate><SecPage {...props} /></FinanceGate>
 export { Banner }
 
 export const useFin = () => {

@@ -30,6 +30,10 @@ export const EXTRA_TARGETS_FINANCE = [
   'fin.documents_list',
   'fin.issue_document',
   'fin.receipt_rules',
+  'fin.seat_holders',
+  'fin.seat_code',
+  'fin.seat_pending',
+  'fin.seat_handover',
 ] as const
 export const EXTRA_CANDIDATES_FINANCE: Record<string, string[]> = {
   'fin-money-in': ['financeMoneyIn'],
@@ -44,6 +48,7 @@ export const EXTRA_CANDIDATES_FINANCE: Record<string, string[]> = {
   'fin-warnings': ['financeWarnings'],
   'fin-documents': ['financeDocuments'],
   'fin-setup': ['financeSetup'],
+  'fin-seat': ['financeSeat'],
 }
 export const EXTRA_PATHKEYS_FINANCE: Record<string, string> = {
   financeMoneyIn: 'fin-money-in',
@@ -58,4 +63,5 @@ export const EXTRA_PATHKEYS_FINANCE: Record<string, string> = {
   financeWarnings: 'fin-warnings',
   financeDocuments: 'fin-documents',
   financeSetup: 'fin-setup',
+  financeSeat: 'fin-seat',
 }

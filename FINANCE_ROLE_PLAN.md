@@ -182,3 +182,8 @@ The owner said: remove the button called "My advances" from all roles, no one ne
 
 ## Acting role (hat), 2026-10-15
 A person who holds Finance and another role (for example Admin) gets the Finance Assistant, Guide and lessons only while the Finance hat is on (the app sends `X-Acting-Role: finance`). In the Admin hat the same person gets the one money refusal ("Money matters are only for the Finance role.") and no Finance chips, briefing or lessons; in the Finance hat they get Finance only. No header means today's behaviour. Detail: ALL_ENDPOINTS.md, "Acting role (hat)".
+
+
+## Protected seat added 2026-10-16
+
+Owner decision: the Admin must not be able to take the Finance seat, give it to himself or a fake account, or sign in as a holder. Built: one person cannot be both Admin and Finance (old accounts that are both are flagged, not broken); the Admin can only PROPOSE seat changes and the holders approve with their own seat code (adding needs all holders, removing needs every holder except the one removed, 7 days to answer, the very first holder can be seated directly); the Admin cannot suspend, delete or strip a holder; each holder has a seat code (5 wrong tries lock it 15 minutes) and one registered Finance phone (a new phone needs the seat code); every seat event goes to Finance's own trail, to the holders in the app and by email to the owner (`FINANCE_ALERT_EMAIL`); ways out: hand over my seat, remove the other holder, an approved request, and an owner-run break-glass SQL script. This refines "Only two holders" (3b) and "The Admin can only grant or remove the role": the Admin can now only ask. Read FINANCE_SEAT_PROTECTION.md. The "no approval limits on payments" rule is unchanged.

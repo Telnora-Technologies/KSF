@@ -5,6 +5,7 @@ import { LoginResponse } from '../types';
 import { extractRenewedToken } from '../utils/sessionRenewal';
 import { FALLBACK_AVATAR_URL } from '../utils/userAvatar';
 import { ACTING_ROLE_HEADER, noticeRoleChanged, toServerRoleName } from '../utils/actingRole';
+import { DEVICE_ID_HEADER, getFinanceDeviceId, needsFinanceDeviceId } from '../utils/financeDevice';
 
 // Release builds stay quiet: these lines (token events, every request URL) only help
 // while developing, and cost time and logcat noise on a low-end phone.
@@ -107,6 +108,12 @@ apiClient.interceptors.request.use(async (config) => {
         // The role the person is acting as (their hat); an old server ignores this header.
         if (actingRole) {
             (config.headers as any)[ACTING_ROLE_HEADER] = actingRole;
+        }
+
+        // The Finance phone id: Finance, Assistant, Guide and Tutor calls only. Never logged.
+        if (needsFinanceDeviceId(config.url)) {
+            const deviceId = await getFinanceDeviceId();
+            if (deviceId) (config.headers as any)[DEVICE_ID_HEADER] = deviceId;
         }
 
         if (token) {

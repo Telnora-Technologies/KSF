@@ -4,6 +4,7 @@
 // comes from whole kobo (see pages/finance/money.ts), never as a floating point number.
 import { API_BASE_URL } from './api';
 import { actingRoleHeaders } from '../utils/actingRole';
+import { financeDeviceHeaders } from '../utils/financeDevice';
 
 export type FinAccountType = 'cash' | 'bank' | 'petty' | 'fund';
 export type FinMethod = 'cash' | 'transfer' | 'other';
@@ -191,13 +192,41 @@ export interface FinDocRow {
 }
 export interface FinDocPage { items: FinDocRow[]; total: number; page: number; limit: number }
 
+export const FIN_SEAT_REFUSED_EVENT = 'ksf-finance-seat-refused';
+export type FinSeatReason = 'update_app' | 'needs_seat_code' | 'wrong_device';
+/** Thrown when Finance is refused because of the protected seat. The layout reads `reason` and shows the right screen. */
+export class FinSeatError extends Error {
+  reason: FinSeatReason;
+  constructor(reason: FinSeatReason, message: string) { super(message); this.name = 'FinSeatError'; this.reason = reason; }
+}
+
+// ---- The protected Finance seat (see FINANCE_CONTRACT.md, "The protected Finance seat")
+export interface FinSeatReady {
+  has_seat_code: boolean; device_registered: boolean; this_device_ok: boolean; ready: boolean;
+  reason: '' | FinSeatReason; message: string; locked: boolean; locked_minutes: number;
+}
+export interface FinSeatHolder { id: number; name: string; is_me: boolean; has_seat_code: boolean }
+export interface FinSeatPending {
+  id: number; action: 'add' | 'remove'; target_id: number; target_name: string; proposer_name: string; reason?: string; message: string;
+  created_at: string; expires_at: string; needed_from: string[]; approved_by: string[]; refused_by: string[];
+  my_decision?: string; can_decide: boolean; about_me: boolean;
+}
+export interface FinSeat {
+  ready: FinSeatReady; holders: FinSeatHolder[]; max_holders: number; others: FinSeatHolder[]; can_remove_other: boolean;
+  pending: FinSeatPending[]; seat_code_prompt: string;
+}
+export interface FinSeatDone { message: string; done: boolean }
+/** What the Admin sees: names and a neutral sentence only. Nothing about Finance data. */
+export interface AdminSeatItem { id: number; action: 'add' | 'remove'; person: string; created_at: string; expires_at: string; mine: boolean }
+export interface AdminSeatWaiting { count: number; message: string; items: AdminSeatItem[] }
+
 /** Sends one request. Resolves with the "data" of the answer; throws an Error whose message is the server's own sentence. */
-async function call<T>(method: string, path: string, body?: unknown, base = '/finance'): Promise<T> {
+async function send(method: string, path: string, body: unknown, base: string): Promise<any> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE_URL}${base}${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}), ...actingRoleHeaders() },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}), ...actingRoleHeaders(), ...(base === '/finance' ? financeDeviceHeaders() : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
       mode: 'cors',
       credentials: 'omit',
@@ -210,9 +239,26 @@ async function call<T>(method: string, path: string, body?: unknown, base = '/fi
   try { json = text ? JSON.parse(text) : null; } catch { json = null; }
   if (!res.ok || (json && json.success === false)) {
     if (res.status === 401) throw new Error('Please sign in again.');
+    const reason = res.status === 403 ? json?.data?.reason : undefined;
+    if (reason === 'update_app' || reason === 'needs_seat_code' || reason === 'wrong_device') {
+      // Tell the Finance layout so it can open the right seat screen again.
+      try { window.dispatchEvent(new Event(FIN_SEAT_REFUSED_EVENT)); } catch { /* nothing to tell */ }
+      throw new FinSeatError(reason, json?.message || 'Finance will not open on this phone.');
+    }
     throw new Error(json?.message || 'Something went wrong, please try again.');
   }
+  return json;
+}
+
+async function call<T>(method: string, path: string, body?: unknown, base = '/finance'): Promise<T> {
+  const json = await send(method, path, body, base);
   return (json && 'data' in json ? json.data : json) as T;
+}
+
+/** Like call, but resolves with the server's plain sentence (the answer's "message"). */
+async function callMessage(method: string, path: string, body?: unknown, base = '/finance'): Promise<string> {
+  const json = await send(method, path, body, base);
+  return (json && typeof json.message === 'string' && json.message) || 'Done.';
 }
 
 /** Fetches a file (a PDF) with the sign-in header. Throws the server's own plain sentence when it is refused. */
@@ -220,7 +266,7 @@ async function fileBlob(path: string): Promise<Blob> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE_URL}${path}`, {
-      headers: { ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}), ...actingRoleHeaders() }, mode: 'cors', credentials: 'omit',
+      headers: { ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}), ...actingRoleHeaders(), ...financeDeviceHeaders() }, mode: 'cors', credentials: 'omit',
     });
   } catch { throw new Error('Cannot reach the server. Please check the internet and try again.'); }
   if (!res.ok) {
@@ -234,6 +280,16 @@ async function fileBlob(path: string): Promise<Blob> {
 }
 
 export const financeApi = {
+  // ---- The protected seat. The seat code is only ever sent in a request body; it is never logged or kept.
+  seat: () => call<FinSeat>('GET', '/seat'),
+  setSeatCode: (code: string) => call<FinSeatReady>('POST', '/seat/code', { seat_code: code }),
+  changeSeatCode: (oldCode: string, newCode: string) => callMessage('PUT', '/seat/code', { old_code: oldCode, new_code: newCode }),
+  registerDevice: (code: string) => call<FinSeatReady>('POST', '/device/register', { seat_code: code }),
+  handover: (code: string) => call<FinSeatDone>('POST', '/seat/handover', { seat_code: code }),
+  removeOther: (userId: number, code: string, reason: string) => call<FinSeatDone>('POST', '/seat/remove-other', { user_id: userId, seat_code: code, reason }),
+  approveProposal: (id: number, code: string) => call<FinSeatDone>('POST', `/seat/proposals/${id}/approve`, { seat_code: code }),
+  refuseProposal: (id: number) => call<FinSeatDone>('POST', `/seat/proposals/${id}/refuse`, {}),
+
   me: () => call<{ is_steward: boolean; max_holders: number }>('GET', '/me'),
   dashboard: () => call<FinDashboard>('GET', '/dashboard'),
   settings: () => call<FinSettings>('GET', '/settings'),
@@ -271,7 +327,7 @@ export const financeApi = {
     let res: Response;
     try {
       res = await fetch(`${API_BASE_URL}/finance/reports/audit-pack${qs({ from, to, format: 'csv' })}`, {
-        headers: { ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}), ...actingRoleHeaders() }, mode: 'cors', credentials: 'omit',
+        headers: { ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}), ...actingRoleHeaders(), ...financeDeviceHeaders() }, mode: 'cors', credentials: 'omit',
       });
     } catch { throw new Error('Cannot reach the server. Please check the internet and try again.'); }
     if (!res.ok) {
@@ -318,7 +374,7 @@ export const financeApi = {
     let res: Response;
     try {
       res = await fetch(`${API_BASE_URL}/finance/reports/church${churchQs(period)}&format=${format}`, {
-        headers: { ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}), ...actingRoleHeaders() }, mode: 'cors', credentials: 'omit',
+        headers: { ...(tokenNow() ? { Authorization: `Bearer ${tokenNow()}` } : {}), ...actingRoleHeaders(), ...financeDeviceHeaders() }, mode: 'cors', credentials: 'omit',
       });
     } catch { throw new Error('Cannot reach the server. Please check the internet and try again.'); }
     if (!res.ok) {
@@ -347,4 +403,12 @@ export const financeApi = {
   documentPdf: (kind: FinDocKind, id: number, issueId: number) => fileBlob(`/finance/documents/${kind}/${id}/pdf${qs({ issue_id: issueId })}`),
   documents: (p: { kind?: string; q?: string; from?: string; to?: string; page?: number; limit?: number }) =>
     call<FinDocPage>('GET', `/documents${qs({ kind: p.kind, q: p.q, from: p.from, to: p.to, page: p.page, limit: p.limit })}`),
+};
+
+/** The Admin's side of the protected seat: names and plain sentences only. Sends no Finance phone id. */
+export const adminSeatApi = {
+  adminSeatWaiting: () => call<AdminSeatWaiting>('GET', '/finance-seat/proposals', undefined, '/admin'),
+  adminProposeSeat: (userId: number, action: 'add' | 'remove', reason: string) =>
+    callMessage('POST', '/finance-seat/proposals', { user_id: userId, action, reason }, '/admin'),
+  adminWithdrawProposal: (id: number) => callMessage('POST', `/finance-seat/proposals/${id}/withdraw`, {}, '/admin'),
 };

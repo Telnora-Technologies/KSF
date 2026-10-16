@@ -33,7 +33,7 @@ echo "🚀 Starting new container..."
 set -a
 source .env
 set +a
-env | grep -E '^(ENVIRONMENT|PORT|DB_|REDIS_|S3_|AWS_|AI_|CORS_)' > /tmp/ksf-clean.env
+env | grep -E '^(ENVIRONMENT|PORT|DB_|REDIS_|S3_|AWS_|AI_|CORS_|SMTP_|FINANCE_)' > /tmp/ksf-clean.env
 # --restart unless-stopped (R5): if the server itself ever reboots or the
 # container crashes, Docker brings the app back up on its own instead of
 # leaving it offline until someone notices and restarts it by hand.

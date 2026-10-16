@@ -25,6 +25,7 @@ func init() {
 		"offerin": "offering", "donashun": "donation", "donasion": "donation", "donaton": "donation",
 		"overdu": "overdue", "overdew": "overdue", "forcast": "forecast", "forecost": "forecast",
 		"summry": "summary", "sumary": "summary", "ledgar": "ledger", "leger": "ledger",
+		"whoo": "who", "stepard": "steward", "stewad": "steward", "proposel": "proposal", "propsal": "proposal", "handovr": "handover",
 	} {
 		if _, exists := spokenWords[typo]; !exists && typo != word {
 			spokenWords[typo] = word

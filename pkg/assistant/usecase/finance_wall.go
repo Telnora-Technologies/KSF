@@ -185,6 +185,9 @@ func financeOpening(db *gorm.DB, actor userModel.Users) ([]string, []model.Optio
 	if !finUsecase.IsFinance(actor) {
 		return nil, nil
 	}
+	if !finUsecase.DeviceAllowed(actor) {
+		return []string{"• Finance: " + finUsecase.DeviceMessage(actor)}, nil
+	}
 	if len(finAccounts(actor)) == 0 {
 		return []string{"• Finance is new here: there is no account yet. Tell me what the department holds, for example “add an account called Cash on hand with 100k”, and then record money in or out."},
 			[]model.Option{{Value: "fin-first", Label: "Add the first account", Flow: "fin-setup", Fields: map[string]string{"what": "account"}}}

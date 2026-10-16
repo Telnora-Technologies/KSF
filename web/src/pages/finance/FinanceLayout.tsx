@@ -17,6 +17,8 @@ import FinanceAdvances from './FinanceAdvances';
 import FinanceReconcile from './FinanceReconcile';
 import FinanceWarnings from './FinanceWarnings';
 import FinanceDocuments from './FinanceDocuments';
+import FinanceSeat from './FinanceSeat';
+import FinanceSeatGate from './FinanceSeatGate';
 import TeamChat from '../shared/TeamChat';
 import NotificationsPage from '../shared/NotificationsPage';
 import Settings from '../shared/Settings';
@@ -47,6 +49,7 @@ const FinanceLayout: React.FC = () => {
       case 'reconcile': return <FinanceReconcile />;
       case 'warnings': return <FinanceWarnings />;
       case 'documents': return <FinanceDocuments />;
+      case 'seat': return <FinanceSeat />;
       case 'chat': return <TeamChat />;
       case 'notifications': return <NotificationsPage />;
       case 'settings': return <Settings />;
@@ -85,7 +88,7 @@ const FinanceLayout: React.FC = () => {
           </div>
         </header>
 
-        <main className="flex-1 bg-white overflow-y-auto">{renderCurrentPage()}</main>
+        <main className="flex-1 bg-white overflow-y-auto"><FinanceSeatGate>{renderCurrentPage()}</FinanceSeatGate></main>
       </div>
     </div>
   );

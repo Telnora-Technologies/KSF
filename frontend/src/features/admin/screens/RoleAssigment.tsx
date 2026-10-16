@@ -11,6 +11,7 @@ import {
   ScrollView,
   SafeAreaView,
   RefreshControl,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -24,6 +25,7 @@ import { useAppTheme } from '../../../theme/useAppTheme';
 import type { AppTheme } from '../../../theme/theme';
 import { TourTarget } from '../../tutor/TourTarget';
 import { TutorModalHost } from '../../tutor/TutorModalHost';
+import { financeApi } from '../../finance/financeApi';
 
 // Wraps a child in a tutor marker only when an id is given (used for "the first one on the list").
 const MaybeTour = ({ id, children }: { id?: string; children: React.ReactElement }) => (id ? <TourTarget id={id}>{children}</TourTarget> : children);
@@ -42,8 +44,11 @@ const RoleAssignment: React.FC = () => {
   // (C2c).
   // The four Transport roles are permanent account roles too (a person keeps
   // them across programs and is then added to each program's team).
+  // Finance is a protected seat: it is never a plain toggle. The Admin only sends a proposal (see the "Finance seat" row below);
+  // a person who already holds it keeps it in the list that is saved, so the server does not read the save as a removal.
+  const financeRoleId = useMemo(() => roles.find(r => r.name === 'finance')?.id ?? -1, [roles]);
   const assignableRoles = useMemo(
-    () => sortGrantableRoles(roles),
+    () => sortGrantableRoles(roles).filter(r => r.name !== 'finance'),
     [roles]
   );
   const [updateUserRoles] = useUpdateUserRolesMutation()
@@ -60,6 +65,29 @@ const RoleAssignment: React.FC = () => {
     if (view > 0 && content > 0 && content <= view + 1) setRolesAtEnd(true)
   }
   const [refreshing, setRefreshing] = useState(false)
+  // The Finance seat proposal: a short reason, then the server's own sentence is shown.
+  const [seatAsking, setSeatAsking] = useState(false)
+  const [seatReason, setSeatReason] = useState('')
+  const [seatBusy, setSeatBusy] = useState(false)
+  const [seatError, setSeatError] = useState('')
+  const holdsFinance = !!selectedUser && financeRoleId !== -1 && getRoleIdsFromUserRoles(selectedUser.roles, roles).includes(financeRoleId)
+
+  const sendSeatProposal = async () => {
+    if (!selectedUser || seatBusy) return;
+    const reason = seatReason.trim();
+    if (reason.length < 3) { setSeatError('Please write a short reason, at least 3 letters.'); return; }
+    setSeatBusy(true); setSeatError('');
+    try {
+      const message = await financeApi.adminProposeSeat(parseInt(selectedUser.id), holdsFinance ? 'remove' : 'add', reason);
+      setSeatAsking(false); setSeatReason('');
+      Alert.alert('Finance seat', message);
+      refetchUsers();
+    } catch (e: any) {
+      setSeatError(e?.message || 'That did not work. Please try again.');
+    } finally {
+      setSeatBusy(false);
+    }
+  };
 
   const openModal = (user: User) => {
     setSelectedUser(user);
@@ -67,6 +95,7 @@ const RoleAssignment: React.FC = () => {
     setUserRoles(roleIds);
     setRolesAtEnd(false);
     rolesBox.current = { view: 0, content: 0 };
+    setSeatAsking(false); setSeatReason(''); setSeatError('');
     setModalVisible(true);
   };
 
@@ -219,6 +248,42 @@ const RoleAssignment: React.FC = () => {
                 </TouchableOpacity>
               ))}
             </ScrollView></TourTarget>
+            <View style={styles.seatBox}>
+              <Text style={styles.seatTitle}>Finance seat</Text>
+              <Text style={styles.seatText}>{holdsFinance ? 'This person holds the Finance seat.' : 'This person does not hold the Finance seat.'} A change needs the approval of the Finance holders.</Text>
+              {seatAsking ? (
+                <View style={{ gap: theme.spacing.xs }}>
+                  <TextInput
+                    style={styles.seatInput}
+                    value={seatReason}
+                    onChangeText={setSeatReason}
+                    placeholder="Why? A short reason"
+                    placeholderTextColor={theme.colors.textSecondary}
+                    maxLength={255}
+                    multiline
+                    accessibilityLabel="Reason for the Finance seat proposal"
+                  />
+                  {seatError ? <Text style={styles.seatError} accessibilityRole="alert">{seatError}</Text> : null}
+                  <View style={styles.modalButtons}>
+                    <TouchableOpacity style={[styles.button, styles.saveButton, seatBusy && { opacity: 0.6 }]} disabled={seatBusy} onPress={sendSeatProposal} accessibilityRole="button" accessibilityLabel="Send the proposal">
+                      {seatBusy ? <ActivityIndicator color={theme.colors.white} /> : <Text style={styles.buttonText}>Send</Text>}
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.button, styles.cancelButton]} disabled={seatBusy} onPress={() => { setSeatAsking(false); setSeatError(''); }} accessibilityRole="button" accessibilityLabel="Cancel the proposal">
+                      <Text style={styles.cancelButtonText}>Cancel</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.button, styles.cancelButton, { minHeight: 44, justifyContent: 'center' }]}
+                  onPress={() => { setSeatAsking(true); setSeatError(''); }}
+                  accessibilityRole="button"
+                  accessibilityLabel={holdsFinance ? 'Propose removing from Finance seat' : 'Propose adding to Finance seat'}
+                >
+                  <Text style={styles.cancelButtonText}>{holdsFinance ? 'Propose removing from Finance seat' : 'Propose adding to Finance seat'}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
             {assignableRoles.length > 4 && !rolesAtEnd ? (
               <Text style={styles.scrollHint} accessibilityLabel="Scroll down for more roles">▼  Scroll for more roles ({assignableRoles.length} in all)</Text>
             ) : null}
@@ -354,6 +419,37 @@ const createStyles = (theme: AppTheme) => StyleSheet.create({
     marginBottom: theme.spacing.s,
     flexGrow: 0,
     flexShrink: 1,
+  },
+  seatBox: {
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.borderRadius.s,
+    padding: theme.spacing.s,
+    marginBottom: theme.spacing.s,
+    gap: theme.spacing.xs,
+  },
+  seatTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: theme.colors.text,
+  },
+  seatText: {
+    fontSize: 13,
+    color: theme.colors.textSecondary,
+  },
+  seatInput: {
+    minHeight: 64,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.borderRadius.s,
+    padding: theme.spacing.s,
+    color: theme.colors.text,
+    textAlignVertical: 'top',
+  },
+  seatError: {
+    color: theme.colors.error,
+    fontWeight: '700',
+    fontSize: 13,
   },
   scrollHint: {
     textAlign: 'center',

@@ -398,3 +398,51 @@ A5 portrait, built-in Helvetica only: `KOINONIA SPECIAL FORCES` / `A department 
 
 ### Assistant (Finance holders only)
 Flows `fin-doc` (issue; summary and Yes; says ORIGINAL or DUPLICATE - copy N or CANCELLED beforehand and afterwards, then "Open Finance > Documents to print it."), `fin-doc-show` (look, nothing recorded) and `fin-doc-copies` ("how many copies of receipt KSF-2026-0004 have been issued"). Guide topic `fin-documents`. New tables `fin_doc_numbers` and `fin_document_issues`.
+
+## The protected Finance seat (owner decision 2026-10-16)
+
+The full plain-language rules are in `FINANCE_SEAT_PROTECTION.md`. This section is the exact API for the apps.
+
+### The Finance phone id (every Finance call)
+Every call to `/api/v1/finance/*` (except the Seat routes, see below) must carry the header `X-Device-Id: <id>`: a random id the app makes once and keeps for Finance only (web: `localStorage` key `ksf_finance_device_id`; phone: secure/async storage key `ksf_finance_device_id`; NOT the check-in id). The server keeps only a SHA-256 fingerprint. The apps also send the same header on the Assistant, Guide and Tutor calls (the Assistant's Finance answers need it).
+A refused Finance call is **HTTP 403** with `data.reason` and the plain sentence in `message`:
+| `data.reason` | `message` | What the app does |
+|---|---|---|
+| `update_app` | Update your app to use Finance. | show the sentence |
+| `needs_seat_code` | Choose your seat code first. | open the "Choose your seat code" screen |
+| `wrong_device` | This is not your registered Finance phone. Enter your seat code to use this phone. | open the "new phone: enter your seat code" screen |
+A person who is not a Finance holder still gets 403 `Only the Finance role can see this.` with no `data`.
+
+### Seat routes (holders only, work from ANY phone; the seat code is only ever in a request body and is never returned)
+All answer the usual envelope `{success, data, message}`. Wrong input is **400** with a plain `message` (wrong seat code: `That is not your seat code. 3 tries left.`; five wrong in a row: `Too many wrong tries. This seat is locked for 15 minutes.`).
+- `GET /api/v1/finance/seat` (send `X-Device-Id`) -> 200
+```json
+{"ready":{"has_seat_code":true,"device_registered":true,"this_device_ok":true,"ready":true,"reason":"","message":"","locked":false,"locked_minutes":0},
+ "holders":[{"id":4,"name":"Faith Steward","is_me":true,"has_seat_code":true}],"max_holders":2,
+ "others":[{"id":9,"name":"Musa Bello","is_me":false,"has_seat_code":true}],"can_remove_other":true,
+ "pending":[{"id":3,"action":"add","target_id":12,"target_name":"Ada Obi","proposer_name":"The Admin","reason":"...","message":"The Admin asks to add Ada Obi as a Finance holder.","created_at":"...","expires_at":"...","needed_from":["Musa Bello"],"approved_by":["Faith Steward"],"refused_by":[],"my_decision":"approve","can_decide":false,"about_me":false}],
+ "seat_code_prompt":"Choose your seat code. You will need it to approve seat changes and to use Finance on a new phone. Nobody else can see it."}
+```
+  `ready.ready` false means Finance will not open on this phone; `ready.reason` is `update_app` / `needs_seat_code` / `wrong_device`. `action` is `add` or `remove`. `about_me` true means the proposal is about removing the person asking (they cannot decide it).
+- `POST /api/v1/finance/seat/code` `{"seat_code":"..."}` (header `X-Device-Id` required) -> 201 `ready` object. First-time choice (6 to 12 characters); also registers this phone as the Finance phone.
+- `PUT /api/v1/finance/seat/code` `{"old_code":"...","new_code":"..."}` -> 200.
+- `POST /api/v1/finance/device/register` `{"seat_code":"..."}` (header `X-Device-Id`) -> 200 `ready` object. Moves the registration to this phone (alerts the other holder and the owner).
+- `POST /api/v1/finance/seat/handover` `{"seat_code":"..."}` -> 200 `{message,done}`. The seat is empty at once; the person loses Finance.
+- `POST /api/v1/finance/seat/remove-other` `{"user_id":9,"seat_code":"...","reason":"..."}` -> 200 `{message,done}`. Reason 3 to 255 letters, kept on record.
+- `POST /api/v1/finance/seat/proposals/{id}/approve` `{"seat_code":"..."}` -> 200 `{message,done}` (`done` true when the change happened).
+- `POST /api/v1/finance/seat/proposals/{id}/refuse` `{}` -> 200 `{message,done}` (no code needed to say no).
+
+### Admin routes (no Finance data; the Admin only ever sees names and the neutral sentence)
+- `POST /api/v1/admin/finance-seat/proposals` `{"user_id":12,"action":"add"|"remove","reason":"..."}` -> 201 with the plain sentence in `message`. With nobody in the seat, `add` seats the first holder directly (message says so). 400 for: already a holder, not a holder, an Admin account (`The Admin and the Finance seat cannot be held by the same person.`), seat full (`Only two people can hold the Finance role. Take it from one of them first.`), only one holder to remove, a duplicate waiting proposal.
+- `GET /api/v1/admin/finance-seat/proposals` -> `{"count":1,"message":"A change to a protected seat is waiting for approval.","items":[{"id":3,"action":"add","person":"Ada Obi","created_at":"...","expires_at":"...","mine":true}]}`
+- `POST /api/v1/admin/finance-seat/proposals/{id}/withdraw` -> 200.
+- The existing Admin calls refuse with plain sentences: `PATCH /admin/users/{id}/roles` (400) and `PATCH`/`DELETE /admin/users/{id}` (403) say `This person holds the protected Finance seat. A seat change needs the Finance holders' approval.`, `The Admin and the Finance seat cannot be held by the same person.` or `The Finance seat can only be changed with the Finance holders' approval. Send them a proposal instead.`
+
+### Rules in one place
+Admin and Finance cannot be one person (existing accounts that hold both keep working and are flagged on the Finance warnings list and in the owner email). Adding a holder needs ALL current holders; removing a holder needs every holder EXCEPT that person. A proposal runs out after 7 days. Seat code: 6 to 12 characters, bcrypt, 5 wrong in a row = locked 15 minutes. Every seat event is written to `fin_audit` and told to the holders in the app; the important ones are also emailed to `FINANCE_ALERT_EMAIL`. No text carries a money amount.
+
+### Assistant (holders only)
+Flows `fin-seat-who` ("who holds the seat"), `fin-seat-waiting` ("any seat changes waiting"), `fin-seat-handover` ("hand over my seat") and `fin-seat-approve` ("approve the change"): the last two only point to Open Finance, then Seat. The seat code is never accepted in chat. On a phone that is not the registered Finance phone every Finance sentence is answered with the device sentence above. The Admin's Assistant ("make Kemi the finance steward") sends a proposal and says plainly that nothing changes until the holders approve.
+
+### New tables (additive, automatic migration)
+`fin_seat_codes`, `fin_devices`, `fin_seat_proposals`, `fin_seat_decisions`.

@@ -317,5 +317,28 @@ func init() {
 					Explanation: "Correct it by saying it. The summary changes and nothing is saved until you say Yes."},
 			},
 		},
+		Lesson{
+			ID: "fin-seat", Title: "Your Finance seat", Category: catFinance,
+			Summary: "Keep your seat safe: your seat code, your phone, and answering seat changes.",
+			Minutes: 4, Audience: fin,
+			Steps: []Step{
+				{ID: "open", Kind: KindScreen, Screen: "fin-seat",
+					Text: "Open “Seat” from the menu. Only two people can hold the Finance seat. The Admin cannot give it, take it or use it."},
+				{ID: "holders", Kind: KindLook, Target: "fin.seat_holders", Screen: "fin-seat",
+					Text: "This card shows who holds the seat now. Finance opens only on the phone or browser you registered for it."},
+				{ID: "code", Kind: KindLook, Target: "fin.seat_code", Screen: "fin-seat",
+					Text: "Your seat code is yours alone: 6 to 12 characters. You type it to approve a seat change, to use Finance on a new phone, or to hand over your seat. Nobody can see it."},
+				{ID: "pending", Kind: KindLook, Target: "fin.seat_pending", Screen: "fin-seat",
+					Text: "When the Admin asks to add or remove a holder, it waits here. Nothing changes until the holders approve. Each answer needs your seat code and runs out after 7 days."},
+				{ID: "handover", Kind: KindUnderstand, Target: "fin.seat_handover", Screen: "fin-seat",
+					Text: "“Hand over my seat” empties your seat at once. We do not tap it in a lesson. Use it only when you really want to leave."},
+			},
+			Quiz: []Question{
+				{Text: "Who can change who holds the Finance seat?", Choices: []string{"The Finance holders, by approving", "The Admin alone", "Any team lead"}, Correct: 0,
+					Explanation: "The Admin can only ask. The holders approve with their seat codes."},
+				{Text: "You open Finance on a new phone. What do you need?", Choices: []string{"Your seat code", "Nothing, it just opens", "Ask the Admin to reset it"}, Correct: 0,
+					Explanation: "Finance opens only on your registered phone. A new phone needs your seat code."},
+			},
+		},
 	)
 }

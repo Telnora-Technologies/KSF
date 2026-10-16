@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutGrid, ArrowDownCircle, ArrowUpCircle, BookOpen, Landmark, PiggyBank, Receipt, BarChart3, ListChecks, History, MessageSquare, Settings, HandCoins, Scale, ShieldAlert, FileText } from 'lucide-react';
+import { LayoutGrid, ArrowDownCircle, ArrowUpCircle, BookOpen, Landmark, PiggyBank, Receipt, BarChart3, ListChecks, History, MessageSquare, Settings, HandCoins, Scale, ShieldAlert, FileText, Armchair } from 'lucide-react';
 import RoleSidebar, { RoleNavItem } from './RoleSidebar';
 
 interface FinanceSidebarProps {
@@ -25,6 +25,7 @@ const ITEMS: RoleNavItem[] = [
   { id: 'reports', title: 'Reports', icon: BarChart3 },
   { id: 'setup', title: 'Categories & rules', icon: ListChecks },
   { id: 'audit', title: 'Audit trail', icon: History },
+  { id: 'seat', title: 'Seat', icon: Armchair },
   { id: 'chat', title: 'Chats', icon: MessageSquare },
   { id: 'settings', title: 'Settings', icon: Settings },
 ];

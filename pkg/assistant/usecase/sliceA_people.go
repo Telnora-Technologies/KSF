@@ -388,6 +388,9 @@ func init() {
 		Summary: func(db *gorm.DB, f fields) []string {
 			name := personName(db, f["person"])
 			label, does, _ := admRoleLine(f["role"])
+			if f["role"] == string(userModel.ROLE_FINANCE) {
+				return admFinanceSeatSummary(f, name)
+			}
 			if f["role_action"] == "revoke" {
 				return []string{"Take the " + label + " role away from " + name + ".", "They can no longer " + does,
 					"Their other roles stay as they are. They are told their role has changed."}
@@ -415,6 +418,9 @@ func init() {
 			var target userModel.Roles
 			if err := db.Where("name = ?", f["role"]).First(&target).Error; err != nil {
 				return result{}, fmt.Errorf("the %s role is not set up in the system yet", label)
+			}
+			if target.Name == userModel.ROLE_FINANCE {
+				return admFinanceSeat(db, actor, f, uid, name)
 			}
 			held := admHeldManaged(db, uid)
 			ids := make([]uint, 0, len(held)+1)
@@ -459,6 +465,9 @@ func init() {
 		Verify: func(db *gorm.DB, actor userModel.Users, f fields) []string {
 			uid, _ := num(f["person"])
 			label, _, _ := admRoleLine(f["role"])
+			if f["seat_proposed"] == "1" {
+				return []string{"The request is waiting for the Finance holders. Nothing has changed yet."}
+			}
 			name := personName(db, f["person"])
 			holds, isAdmin := false, false
 			for _, r := range admHeldManaged(db, uid) {

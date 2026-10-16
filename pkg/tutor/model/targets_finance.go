@@ -49,6 +49,11 @@ func init() {
 		// ---- Documents
 		Target{ID: "fin.documents_list", Label: "Documents", Screen: "fin-documents", Platforms: bothPlatforms, Where: "Documents screen, the list of receipts, vouchers and slips"},
 		Target{ID: "fin.issue_document", Label: "Issue a document", Screen: "", Platforms: bothPlatforms, Risky: true, Where: "Any Official receipt / Payment voucher / Advance slip button, and Issue another copy in Documents (issues the document and gives it its number)"},
+		// ---- Seat (the protected Finance seat)
+		Target{ID: "fin.seat_holders", Label: "Who holds the seat", Screen: "fin-seat", Platforms: bothPlatforms, Where: "Seat screen, the card that shows who holds the Finance seat"},
+		Target{ID: "fin.seat_code", Label: "My seat code", Screen: "fin-seat", Platforms: bothPlatforms, Where: "Seat screen, the Change my seat code card"},
+		Target{ID: "fin.seat_pending", Label: "Seat changes waiting", Screen: "fin-seat", Platforms: bothPlatforms, Where: "Seat screen, the list of seat changes waiting for the holders (also when it is empty)"},
+		Target{ID: "fin.seat_handover", Label: "Hand over my seat", Screen: "fin-seat", Platforms: bothPlatforms, Risky: true, Where: "Seat screen, the Hand over my seat card (empties your seat at once after the seat code)"},
 		// ---- Settings
 		Target{ID: "fin.receipt_rules", Label: "Receipt rules", Screen: "fin-setup", Platforms: bothPlatforms, Where: "Categories & rules screen, the receipt rules (days to bring a receipt, the amount that needs one)"},
 	)

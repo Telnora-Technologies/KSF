@@ -324,6 +324,8 @@ func warningViews(list []model.Warning) []WarningView {
 		_ = json.Unmarshal([]byte(w.Data), &v.Data)
 		if d := findDef(w.CheckKey); d != nil {
 			v.CheckLabel = d.Label
+		} else if w.CheckKey == seatBothKey {
+			v.CheckLabel = seatBothDef.Label
 		}
 		out = append(out, v)
 	}
@@ -470,6 +472,7 @@ func RunScheduledJobs() {
 	db := dbh()
 	safego.Run("finance checks", func() { runAllChecks(db, now()) })
 	safego.Run("finance digest", func() { RunDigest() })
+	safego.Run("finance seat checks", func() { RunSeatChecks() })
 }
 
 // DigestText is the only sentence the daily digest carries: a count, never an amount, a name or a payee.

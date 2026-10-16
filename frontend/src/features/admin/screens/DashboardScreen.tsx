@@ -17,6 +17,7 @@ import { ActionGrid } from '../../shared/components/ActionGrid';
 import { ActionRow } from '../../shared/components/ActionRow'; // I'll create this one too
 import { GuideCard, AssistantCard } from '../../shared/components/AttendanceCard';
 import { SecretariatForYouCard } from '../../shared/components/SecretariatForYouCard';
+import { FinanceSeatNotice } from '../components/FinanceSeatNotice';
 import { TourTarget } from '../../tutor/TourTarget';
 
 const AdminDashboardScreen = () => {
@@ -68,6 +69,7 @@ const AdminDashboardScreen = () => {
       <GuideCard withAssistant={false} />
       <AssistantCard />
       <SecretariatForYouCard />
+      <FinanceSeatNotice />
 
       <TourTarget id="dashboard.problems_card" inset={{ left: 20, right: 20, bottom: 24 }}>
       <DashboardSection title="Problems">

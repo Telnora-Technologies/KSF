@@ -25,7 +25,7 @@ func TestFinanceGuidesAreOnlyForFinanceHolders(t *testing.T) {
 			require.True(t, strings.HasPrefix(g.ID, "fin-"), g.ID)
 		}
 	}
-	require.Len(t, financeIDs, 11)
+	require.Len(t, financeIDs, 12)
 
 	count := func(u userModel.Users) int {
 		me, err := GetMe(u)
@@ -38,8 +38,8 @@ func TestFinanceGuidesAreOnlyForFinanceHolders(t *testing.T) {
 		}
 		return n
 	}
-	require.Equal(t, 11, count(holder))
-	require.Equal(t, 11, count(adminAndHolder), "an Admin who holds the role is a holder")
+	require.Equal(t, 12, count(holder))
+	require.Equal(t, 12, count(adminAndHolder), "an Admin who holds the role is a holder")
 	require.Equal(t, 0, count(admin), "the Admin sees no Finance guide")
 	require.Equal(t, 0, count(inventory))
 	require.Equal(t, 0, count(plain))

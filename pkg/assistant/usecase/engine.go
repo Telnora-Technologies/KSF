@@ -144,6 +144,9 @@ func Message(actor userModel.Users, in model.Request) (model.Response, error) {
 	// used under another, and two devices on different hats do not wipe each other's.
 	// Spoken or hurried words are tidied first (fillers, "comma", number words), so typing and speech behave alike.
 	in.Answer = cleanSpoken(db, in.Flow, in.Answer)
+	if resp, blocked := financeDeviceGate(db, actor, in); blocked {
+		return resp, nil
+	}
 	if in.Flow == "" {
 		return start(db, actor, in), nil
 	}

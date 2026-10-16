@@ -34,7 +34,7 @@ func finishLesson(t *testing.T, u userModel.Users, id string) {
 
 func TestFinanceLessonsExistAndAreOnlyForFinance(t *testing.T) {
 	want := []string{"fin-desk", "fin-money-in", "fin-payment", "fin-advance", "fin-reversal", "fin-budgets",
-		"fin-count-and-bank", "fin-month-close", "fin-warnings", "fin-documents", "fin-assistant"}
+		"fin-count-and-bank", "fin-month-close", "fin-warnings", "fin-documents", "fin-assistant", "fin-seat"}
 	require.ElementsMatch(t, want, model.FinanceLessonIDs())
 	for _, id := range want {
 		l, ok := lessonByID(id)

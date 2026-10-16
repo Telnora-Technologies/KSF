@@ -47,6 +47,8 @@ func init() {
 		"afford", "wrnings", "warnins", "can we aford this"}
 	tutorAliases["fin-documents"] = []string{"documents", "document", "receipts vouchers and slips", "vouchers", "voucher", "official receipt",
 		"advance slip", "payment voucher", "slips", "print a receipt", "docments", "vouchers and slips", "voucher and slips"}
+	tutorAliases["fin-seat"] = []string{"your finance seat", "finance seat", "the finance seat", "my seat", "seat code", "my seat code", "the seat", "seat", "protected seat",
+		"finance seat lesson", "hand over my seat", "seat changes", "fynance seat", "seet code"}
 	tutorAliases["fin-assistant"] = []string{"use the assistant for money", "assistant for money", "talk to the assistant about money", "money assistant",
 		"tell the assistant about money", "money with the assistant", "finance assistant", "assistant for finance"}
 

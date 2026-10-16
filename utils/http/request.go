@@ -47,12 +47,15 @@ func GetLoggedInUser(r *http.Request) userModel.Users {
 // of this request keeps ONLY that role. Use it after an AuthMiddleware.
 func ActingRoleMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The phone or browser id travels with the person, for the Finance flows of the Assistant (the protected seat).
+		user := GetLoggedInUser(r)
+		user.DeviceID = strings.TrimSpace(r.Header.Get(userModel.FinanceDeviceHeader))
+		user.DeviceChecked = true
 		raw := strings.TrimSpace(r.Header.Get(userModel.ActingRoleHeader))
 		if raw == "" {
-			next.ServeHTTP(w, r)
+			next.ServeHTTP(w, withLoggedInUser(r, user))
 			return
 		}
-		user := GetLoggedInUser(r)
 		role := userModel.ParseActingRole(raw)
 		if !user.HoldsRole(role) && !(role == userModel.ROLE_GIDEON && user.IsGideonOfAnOperation()) {
 			SendSuccessResponse(w, false, nil, userModel.ActingRoleStaleMessage, http.StatusForbidden)
@@ -881,9 +884,39 @@ func AuthMiddlewareAdminOrInventory(next http.Handler) http.Handler {
 // FinanceOnlyMessage is the plain sentence every non-holder gets on a Finance route (the Admin included).
 const FinanceOnlyMessage = "Only the Finance role can see this."
 
-// AuthMiddlewareFinance lets in ONLY people who hold the Finance role (the Faithful Steward, at most two). The
-// Admin is deliberately not let in: money is private to Finance.
-func AuthMiddlewareFinance(next http.Handler) http.Handler {
+// financeGate is the door itself, after the person is known. It attaches the phone/browser id of the request to
+// the person (DeviceID), lets in only Finance holders, and (when needDevice is set) only from the phone or browser
+// the holder registered for Finance. It answers the request itself when it refuses.
+func financeGate(w http.ResponseWriter, r *http.Request, user userModel.Users, needDevice bool, next http.Handler) {
+	user.DeviceID = strings.TrimSpace(r.Header.Get(userModel.FinanceDeviceHeader))
+	user.DeviceChecked = true
+	holds := false
+	for _, role := range user.Roles {
+		if role.Role != nil && role.Role.Name == userModel.ROLE_FINANCE {
+			holds = true
+		}
+	}
+	if !holds {
+		SendSuccessResponse(w, false, nil, FinanceOnlyMessage, http.StatusForbidden)
+		return
+	}
+	if needDevice {
+		if check := userModel.SeatHooks.CheckDevice; check != nil {
+			if okDevice, reason, msg := check(user, user.DeviceID); !okDevice {
+				SendSuccessResponse(w, false, map[string]string{"reason": reason}, msg, http.StatusForbidden)
+				return
+			}
+		}
+	}
+	next.ServeHTTP(w, withLoggedInUser(r, user))
+}
+
+// FinanceGateForTest runs the door for a person a test already loaded (the token check needs Redis).
+func FinanceGateForTest(w http.ResponseWriter, r *http.Request, user userModel.Users, needDevice bool, next http.Handler) {
+	financeGate(w, r, user, needDevice, next)
+}
+
+func financeMiddleware(needDevice bool, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		user, _, err := fetchUserFromToken(r)
 		if err != nil {
@@ -896,15 +929,21 @@ func AuthMiddlewareFinance(next http.Handler) http.Handler {
 			SendSuccessResponse(w, false, nil, "Invalid user", 405)
 			return
 		}
-		for _, role := range user.Roles {
-			if role.Role != nil && role.Role.Name == userModel.ROLE_FINANCE {
-				next.ServeHTTP(w, withLoggedInUser(r, user))
-				return
-			}
-		}
-		SendSuccessResponse(w, false, nil, FinanceOnlyMessage, http.StatusForbidden)
+		financeGate(w, r, user, needDevice, next)
 	})
 }
+
+// AuthMiddlewareFinance lets in ONLY people who hold the Finance role (the Faithful Steward, at most two), and
+// only from the phone or browser that holder registered for Finance (the protected seat, owner decision
+// 2026-10-16). The Admin is deliberately not let in: money is private to Finance. A request from another device
+// is refused with 403 and a short "reason" (update_app, needs_seat_code, wrong_device) so the app opens the
+// right screen.
+func AuthMiddlewareFinance(next http.Handler) http.Handler { return financeMiddleware(true, next) }
+
+// AuthMiddlewareFinanceSeat is the same holders-only door for the Seat routes, WITHOUT the registered-phone rule:
+// a holder on a new phone must be able to reach the "enter your seat code" step. Every step that changes
+// something still needs the seat code.
+func AuthMiddlewareFinanceSeat(next http.Handler) http.Handler { return financeMiddleware(false, next) }
 
 // SecretaryOnlyMessage is the plain sentence everyone but the Secretary gets on a Secretariat route (the Admin too).
 const SecretaryOnlyMessage = "Only the Secretary can do that."

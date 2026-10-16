@@ -72,6 +72,9 @@ func Cors() *cors.Cors {
 				// The role the person is acting as (see utils/http ActingRoleMiddleware). A browser asks the server
 				// about every custom header first; without this line the website's calls would all be refused.
 				"X-Acting-Role",
+				// The Finance phone id (the protected Finance seat). The website sends it on every Finance call, so the
+				// browser must be allowed to ask for it: deploy the server BEFORE the website.
+				"X-Device-Id",
 		},
 		// Lets a browser app read the fresh sign-in pass the server sends back.
 		ExposedHeaders: []string{SessionHeader},

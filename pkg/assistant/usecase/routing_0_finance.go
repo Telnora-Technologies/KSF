@@ -54,7 +54,19 @@ func init() {
 	holder := holderAnd()
 	addPhraseRules(
 		// ---- how to do something: the Guide (its Finance topics) answers, not an action
-		stopRule(finHowTo+`.*\b(pay|payment|payments|advance|advances|expense|budget|reverse|count|cash|income|receipt|receipts|allocation|ledger|close|month|money|retire|finance|warning|warnings|report|account|category|project|transfer)\b`).needs(holder),
+		stopRule(finHowTo+`.*\b(pay|payment|payments|advance|advances|expense|budget|reverse|count|cash|income|receipt|receipts|allocation|ledger|close|month|money|retire|finance|warning|warnings|report|account|category|project|transfer|seat|steward|handover|hand over)\b`).needs(holder),
+
+		// ---- the protected seat: two answers, two pointers to the Seat screen (the seat code is never taken in chat)
+		rule(`\b(hand over|handover|hand off|step down|stepping down|give up|resign|resigning|vacate|surrender|release)\b.*\b(my |the )?(finance )?(seat|steward ?ship|stewardship)\b|\bleave (my |the )?(finance )?seat\b|\bhand over my seat\b|\bi (want|wish|would like|need) to (step down|resign|leave the seat|hand over)\b`, "fin-seat-handover").
+			veto(finHowTo).needs(holder),
+		rule(`\b(approve|approving|accept|agree to|confirm|sign off on|refuse|decline|reject)\b.*\b(the |a |that |this )?(seat )?(change|proposal|request)\b.*|\bapprove the change\b|\bapprove (the )?(new )?(holder|steward)\b|\bapprove (the )?seat\b`, "fin-seat-approve").
+			veto(finHowTo+`|\b(budget|payment|advance|expense|receipt|leave|letter|incident|operation|equipment)\b`).needs(holderAnd(func(c *phraseCtx) bool {
+			return regexp.MustCompile(`\b(seat|holder|steward|proposal|the change|that change|this change|my approval)\b`).MatchString(c.norm)
+		})),
+		rule(`\b(any|are there|is there|what|which|show|list|check|see|open|view)\b.*\bseat (changes?|requests?|proposals?|approvals?)\b|\bseat (changes?|requests?|proposals?) (waiting|pending|open)\b|\bproposals? (waiting|pending)\b|\bwaiting for my approval\b|\bany (changes?|proposals?) waiting\b|\bany seat changes\b`, "fin-seat-waiting").
+			veto(finHowTo).needs(holder),
+		rule(`\bwho (holds|has|is holding|have|are holding|sits on|is on|are on|is in|are in|occupies)\b.*\b(the |our )?(finance )?(seat|steward ?ship)\b|\bwho (holds|has|is holding) (the )?finance( role)?\b|\bwho (are|is) (the )?(finance )?(holders?|stewards?)\b|\bwho is the (finance )?steward\b|\bwho are the stewards\b|\bwho else (holds|has) (the )?(finance )?seat\b|\bwho holds the seat\b`, "fin-seat-who").
+			veto(`\badvances?\b|`+finHowTo).needs(holder),
 
 		// ---- reverse
 		rule(`\b(reverse|reversal|void|revert)\b|\b(undo|cancel|take back)\b.*\b(payment|payments|expense|entry|income|transfer|advance|receipt|last one|last payment)\b`, "fin-reverse").

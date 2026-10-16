@@ -441,7 +441,7 @@ export const rolePermissions: Record<UserRole, RolePermissions> = {
     allowedScreens: [
       'dashboard', 'financeMoneyIn', 'financePayments', 'financeLedger', 'financeAccounts', 'financeBudgets',
       'financeReceipts', 'financeReports', 'financeSetup', 'financeAudit',
-      'financeAdvances', 'financeReconcile', 'financeWarnings', 'financeDocuments',
+      'financeAdvances', 'financeReconcile', 'financeWarnings', 'financeDocuments', 'financeSeat',
       'notifications', 'settings', 'chat',
     ],
     features: {

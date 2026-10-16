@@ -28,7 +28,7 @@ func TestNoOtherModuleTouchesMoney(t *testing.T) {
 	root, err := filepath.Abs("../../..")
 	require.NoError(t, err)
 	needles := []string{"pkg/finance", "fin_ledger", "fin_accounts", "fin_budgets", "fin_allocations", "fin_receipts", "fin_audit", "fin_months", "fin_settings", "fin_categories", "fin_projects",
-		"fin_advances", "fin_retirements", "fin_retirement_lines", "fin_counts", "fin_bank_checks", "fin_warnings", "fin_warning_settings", "fin_job_runs", "fin_advance_reminders", "fin_receipt_numbers", "fin_budget_changes", "fin_doc_numbers", "fin_document_issues"}
+		"fin_advances", "fin_retirements", "fin_retirement_lines", "fin_counts", "fin_bank_checks", "fin_warnings", "fin_warning_settings", "fin_job_runs", "fin_advance_reminders", "fin_receipt_numbers", "fin_budget_changes", "fin_doc_numbers", "fin_document_issues", "fin_seat_codes", "fin_devices", "fin_seat_proposals", "fin_seat_decisions"}
 	var hits []string
 	for _, dir := range []string{"pkg", "utils", "cmd", "middleware", "config", "main.go"} {
 		_ = filepath.Walk(filepath.Join(root, dir), func(path string, info os.FileInfo, err error) error {

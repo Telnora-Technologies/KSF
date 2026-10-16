@@ -44,7 +44,10 @@ func financeMenuFlow(id string) bool {
 	return false
 }
 
-func financeWho(_ *gorm.DB, a userModel.Users) bool { return finUsecase.IsFinance(a) }
+// financeWho: a Finance holder, and (on a real request) on the phone or browser registered for Finance.
+func financeWho(_ *gorm.DB, a userModel.Users) bool {
+	return finUsecase.IsFinance(a) && finUsecase.DeviceAllowed(a)
+}
 
 // notFinanceWho is for the refusal flow: it exists only for people outside Finance.
 func notFinanceWho(_ *gorm.DB, a userModel.Users) bool { return !finUsecase.IsFinance(a) }

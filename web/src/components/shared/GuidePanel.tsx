@@ -25,7 +25,7 @@ export const LAYOUT_PAGES: Record<string, string[]> = {
   '/quick-response': ['dashboard', 'settings', 'notifications', 'operation-map', 'routine-checks', 'attendance', 'my-leadership', 'report', 'central-map', 'emergency-push', 'blacklist'],
   '/transport': ['dashboard', 'settings', 'notifications', 'myteam', 'programs', 'routes', 'fleet', 'alerts', 'operations'],
   '/conductor': ['dashboard', 'settings', 'notifications'],
-  '/finance': ['dashboard', 'warnings', 'money-in', 'payments', 'advances', 'ledger', 'documents', 'accounts', 'budgets', 'reconcile', 'receipts', 'reports', 'setup', 'audit', 'chat', 'settings', 'notifications'],
+  '/finance': ['dashboard', 'warnings', 'money-in', 'payments', 'advances', 'ledger', 'documents', 'accounts', 'budgets', 'reconcile', 'receipts', 'reports', 'setup', 'audit', 'seat', 'chat', 'settings', 'notifications'],
 };
 
 // Which website page each guide is about. The first page that exists for the person's role wins;

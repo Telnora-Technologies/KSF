@@ -410,6 +410,11 @@ func UpdateUserRoleHandler(w http.ResponseWriter, r *http.Request) {
 		req.SendSuccessResponse(w, false, nil, usecase.FinanceCapMessage, http.StatusBadRequest)
 		return
 	}
+	// The protected Finance seat: the plain sentence, never a crash.
+	if errors.Is(err, usecase.ErrSeatProtected) || errors.Is(err, usecase.ErrAdminFinanceSplit) || errors.Is(err, usecase.ErrSeatNeedsApproval) {
+		req.SendSuccessResponse(w, false, nil, err.Error(), http.StatusBadRequest)
+		return
+	}
 	if err != nil {
 		log.Println("internal server error:", err)
 		req.SendErrorResponse(w, "something went wrong, please try again", http.StatusInternalServerError)

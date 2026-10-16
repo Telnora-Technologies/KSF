@@ -127,6 +127,18 @@ var financeGuides = []guideTopic{
 		Tip: "If the entry was reversed, the paper says CANCELLED with the reason. Numbers are never given twice and never changed.",
 	}},
 	{Topic: model.Topic{
+		ID: "fin-seat", Title: "What is my Finance seat, and how do I keep it safe?", Category: catFinance, Audience: forFinance,
+		Keywords: []string{"seat", "seat code", "finance seat", "hand over my seat", "step down", "new phone", "registered phone", "approve a seat change", "remove the other holder", "protected seat", "who holds the seat"},
+		Intro:    "Only two people can hold the Finance seat. The Admin cannot give it, take it or use it. Changes need the holders' approval, and you confirm with your own seat code.",
+		Steps: []string{
+			"Open Finance, then Seat. The first time, choose your seat code (6 to 12 characters). Nobody else can see it, and I never ask for it in chat.",
+			"Finance opens only on your registered phone or browser. On a new one, open Seat and type your seat code to move Finance there.",
+			"When the Admin asks to add or remove a holder, it shows under Seat. Press Approve (seat code needed) or Refuse. It runs out after 7 days.",
+			"To leave, press Hand over my seat. If the other holder has gone, press Remove and give a reason.",
+		},
+		Tip: "Five wrong seat codes in a row lock it for 15 minutes. The owner is told about every seat change, new phone and lock, outside the app. If no holder can act, the owner has a server step to empty the seat.",
+	}},
+	{Topic: model.Topic{
 		ID: "fin-assistant", Title: "What can I tell the Assistant about money?", Category: catFinance, Audience: forFinance,
 		Keywords: []string{"assistant", "sentences", "what can i say", "voice", "ask the assistant", "examples", "money wording", "15k"},
 		Intro:    "Say it in your own words. I show what I will do and wait for Yes. Nobody else can use any of this.",

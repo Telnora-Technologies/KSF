@@ -10,6 +10,7 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
     : '/api/v1');
 
 import { actingRoleHeaders, noticeRoleChanged } from '../utils/actingRole';
+import { financeDeviceHeaders } from '../utils/financeDevice';
 import { 
   TransportProgram, 
   TransportRoute, 
@@ -1373,6 +1374,8 @@ class ApiClient {
       'Accept': 'application/json',
       ...(this.token && { Authorization: `Bearer ${this.token}` }),
       ...actingRoleHeaders(),
+      // The Assistant, the Guide and the Tutor answer Finance questions, so they carry the Finance phone id too.
+      ...(/^\/(assistant|guide|tutor)(\/|\?|$)/.test(endpoint) ? financeDeviceHeaders() : {}),
       ...(options.headers as Record<string, string>),
     };
 
