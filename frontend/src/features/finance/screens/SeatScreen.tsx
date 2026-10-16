@@ -48,6 +48,36 @@ const CodeSheet: React.FC<{
 
 const names = (list: string[]) => list.join(', ')
 
+/** Sends one harmless test email so the owner can see the mail settings work. Green when it went out, amber when not. */
+const AlertEmails: React.FC = () => {
+  const { s } = useFin()
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const { busy, run } = useOnce()
+  const send = () => run(async () => {
+    setResult(null)
+    try {
+      const r = await financeApi.sendTestEmail()
+      const to = r?.addresses && r.addresses.length ? ` (${r.addresses.join(', ')})` : ''
+      setResult({ ok: true, text: `${r?.message || 'Test email sent.'}${to}` })
+    } catch (e) {
+      setResult({ ok: false, text: errText(e) })
+    }
+  })
+  return (
+    <TourTarget id="fin.seat_test_email">
+      <Card title="Alert emails">
+        <Text style={s.hint}>Finance alerts are also emailed to the owner&apos;s private addresses.</Text>
+        <Btn label="Send a test email" busy={busy} onPress={send} />
+        {result ? (
+          <Card tone={result.ok ? 'green' : 'amber'}>
+            <Text style={s.line}>{result.text}</Text>
+          </Card>
+        ) : null}
+      </Card>
+    </TourTarget>
+  )
+}
+
 const SeatBody: React.FC<{ seat: FinSeat; reload: () => void }> = ({ seat, reload }) => {
   const { s, theme } = useFin()
   const { refreshNow } = useRoleRefresh()
@@ -155,6 +185,8 @@ const SeatBody: React.FC<{ seat: FinSeat; reload: () => void }> = ({ seat, reloa
           ))}
         </View>
       </TourTarget>
+
+      <AlertEmails />
 
       <TourTarget id="fin.seat_handover">
         <View style={[s.card, { borderColor: theme.colors.error }]}>

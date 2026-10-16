@@ -54,6 +54,7 @@ func init() {
 		Target{ID: "fin.seat_holders", Label: "Who holds the seat", Screen: "fin-seat", Platforms: bothPlatforms, Where: "Seat screen, the card that shows who holds the Finance seat"},
 		Target{ID: "fin.seat_code", Label: "My seat code", Screen: "fin-seat", Platforms: bothPlatforms, Where: "Seat screen, the Change my seat code card"},
 		Target{ID: "fin.seat_pending", Label: "Seat changes waiting", Screen: "fin-seat", Platforms: bothPlatforms, Where: "Seat screen, the list of seat changes waiting for the holders (also when it is empty)"},
+		Target{ID: "fin.seat_test_email", Label: "Send a test email", Screen: "fin-seat", Platforms: bothPlatforms, Where: "Seat screen, the Alert emails card with the Send a test email button (sends one harmless test message to the owner's private addresses)"},
 		Target{ID: "fin.seat_handover", Label: "Hand over my seat", Screen: "fin-seat", Platforms: bothPlatforms, Risky: true, Where: "Seat screen, the Hand over my seat card (empties your seat at once after the seat code)"},
 		// ---- Settings
 		Target{ID: "fin.receipt_rules", Label: "Receipt rules", Screen: "fin-setup", Platforms: bothPlatforms, Where: "Categories & rules screen, the receipt rules (days to bring a receipt, the amount that needs one)"},

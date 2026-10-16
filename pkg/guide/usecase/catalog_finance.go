@@ -146,6 +146,7 @@ var financeGuides = []guideTopic{
 			"Open Finance, then Seat. The first time, choose your seat code (6 to 12 characters). Nobody else can see it, and I never ask for it in chat.",
 			"Finance opens only on your registered phone or browser. On a new one, open Seat and type your seat code to move Finance there.",
 			"When the Admin asks to add or remove a holder, it shows under Seat. Press Approve (seat code needed) or Refuse. It runs out after 7 days.",
+			"To check that the owner's alert emails work, open Seat and press Send a test email. It tells you in plain words if it went out.",
 			"To leave, press Hand over my seat. If the other holder has gone, press Remove and give a reason.",
 		},
 		Tip: "Five wrong seat codes in a row lock it for 15 minutes. The owner is told about every seat change, new phone and lock, outside the app. If no holder can act, the owner has a server step to empty the seat.",

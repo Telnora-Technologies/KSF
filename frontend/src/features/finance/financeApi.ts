@@ -257,6 +257,7 @@ export interface FinSeat {
   pending: FinSeatProposal[]; seat_code_prompt: string
 }
 export interface FinSeatDone { message: string; done: boolean }
+export interface FinTestEmail { result: string; message: string; addresses: string[] }
 export interface AdminSeatItem { id: number; action: 'add' | 'remove'; person: string; created_at: string; expires_at: string; mine: boolean }
 export interface AdminSeatWaiting { count: number; message: string; items: AdminSeatItem[] }
 
@@ -300,6 +301,8 @@ export const financeApi = {
   removeOther: (userId: number, seatCode: string, reason: string) => call<FinSeatDone>('POST', '/seat/remove-other', { user_id: userId, seat_code: seatCode, reason }),
   approveProposal: (id: number, seatCode: string) => call<FinSeatDone>('POST', `/seat/proposals/${id}/approve`, { seat_code: seatCode }),
   refuseProposal: (id: number) => call<FinSeatDone>('POST', `/seat/proposals/${id}/refuse`, {}),
+  /** Sends one harmless test email to the owner's private addresses. Resolves on success; a problem throws with the server's plain sentence. */
+  sendTestEmail: () => call<FinTestEmail>('POST', '/seat/test-alert', {}),
   // ---- the Admin side: names and the neutral sentence only, no Finance data
   adminSeatWaiting: () => call<AdminSeatWaiting>('GET', '/finance-seat/proposals', undefined, undefined, '/admin'),
   /** Resolves with the server's plain sentence (it says if the first holder was seated directly). */

@@ -102,6 +102,17 @@ func RemoveOther(w http.ResponseWriter, r *http.Request) {
 	ok(w, v, v.Message)
 }
 
+// TestAlertEmail: POST /api/v1/finance/seat/test-alert (holders only). Sends one plain test email at once and answers
+// in plain words, with a stable data.result code. Nothing secret is ever in the answer.
+func TestAlertEmail(w http.ResponseWriter, r *http.Request) {
+	v, err := usecase.SendTestEmail(req.GetLoggedInUser(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	req.SendSuccessResponse(w, v.Result == usecase.TestEmailSent, v, v.Message, v.StatusCode())
+}
+
 // ApproveProposal: POST /api/v1/finance/seat/proposals/{id}/approve
 func ApproveProposal(w http.ResponseWriter, r *http.Request) {
 	var b codeBody
@@ -186,6 +197,7 @@ func SeatRouterWith(router *mux.Router, seatAuth mux.MiddlewareFunc) {
 	s.HandleFunc("/code", ChangeSeatCode).Methods("PUT")
 	s.HandleFunc("/handover", Handover).Methods("POST")
 	s.HandleFunc("/remove-other", RemoveOther).Methods("POST")
+	s.HandleFunc("/test-alert", TestAlertEmail).Methods("POST")
 	s.HandleFunc("/proposals/{id:[0-9]+}/approve", ApproveProposal).Methods("POST")
 	s.HandleFunc("/proposals/{id:[0-9]+}/refuse", RefuseProposal).Methods("POST")
 	d := router.PathPrefix("/api/v1/finance/device").Subrouter()

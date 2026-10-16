@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -12,6 +14,7 @@ import (
 	"github.com/ksf-service/pkg/finance/usecase"
 	userModel "github.com/ksf-service/pkg/users/model"
 	req "github.com/ksf-service/utils/http"
+	"github.com/ksf-service/utils/mailer"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
@@ -170,4 +173,60 @@ func TestSeatRoutesRefuseAnonymousCalls(t *testing.T) {
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/admin/finance-seat/proposals", nil))
 	require.Equal(t, http.StatusUnauthorized, w.Code)
+}
+
+type apiNow struct {
+	calls int
+	err   error
+}
+
+func (f *apiNow) SendNow(_ context.Context, _ []string, _, _ string) error {
+	f.calls++
+	return f.err
+}
+
+func TestTestAlertRoute_HoldersOnly_PlainResults_NoSecrets(t *testing.T) {
+	db := apiDB(t)
+	r := seatRouter(db)
+	t.Setenv("FINANCE_ALERT_EMAIL", "owner@example.org, second@example.org")
+	f := &apiNow{}
+	t.Cleanup(usecase.SetTestEmailSenderForTest(f))
+	admin := mkUser(t, db, "theadmin", userModel.ROLE_ADMIN)
+	plain := mkUser(t, db, "carol")
+	holderU := mkUser(t, db, "alice", userModel.ROLE_FINANCE)
+	const path = "/api/v1/finance/seat/test-alert"
+
+	// The Admin and a plain user are refused by the door, and nothing is sent.
+	for _, id := range []uint{admin.ID, plain.ID} {
+		w := callDev(r, "POST", path, "", id, "p1")
+		require.Equal(t, 403, w.Code)
+		require.Equal(t, "Only the Finance role can see this.", decode(t, w).Message)
+	}
+	require.Equal(t, 0, f.calls)
+
+	// A holder gets the plain sentence and the stable code.
+	w := callDev(r, "POST", path, "", holderU.ID, "p1")
+	require.Equal(t, 200, w.Code, w.Body.String())
+	require.Contains(t, w.Body.String(), `"result":"sent"`)
+	require.Contains(t, w.Body.String(), "Test email sent to 2 addresses. Check the inbox and the spam folder.")
+	require.NotContains(t, w.Body.String(), "owner@example.org")
+	require.Equal(t, 1, f.calls)
+
+	// Trouble comes back with the right status and no raw server text.
+	f.err = &mailer.SendError{Kind: mailer.KindBadLogin}
+	w = callDev(r, "POST", path, "", holderU.ID, "p2")
+	require.Equal(t, 502, w.Code)
+	require.Contains(t, w.Body.String(), `"result":"bad_login"`)
+	require.Contains(t, w.Body.String(), `"success":false`)
+	f.err = errors.New("535 smtp.gmail.com password hunter2")
+	w = callDev(r, "POST", path, "", holderU.ID, "p2")
+	require.Equal(t, 500, w.Code)
+	require.NotContains(t, w.Body.String(), "hunter2")
+	require.NotContains(t, w.Body.String(), "gmail")
+
+	// The fourth try in the hour is refused.
+	w = callDev(r, "POST", path, "", holderU.ID, "p1")
+	require.Equal(t, 429, w.Code)
+	require.Contains(t, w.Body.String(), `"result":"too_often"`)
+	require.Equal(t, 3, f.calls)
 }

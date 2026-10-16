@@ -332,6 +332,8 @@ func init() {
 					Text: "Your seat code is yours alone: 6 to 12 characters. You type it to approve a seat change, to use Finance on a new phone, or to hand over your seat. Nobody can see it."},
 				{ID: "pending", Kind: KindLook, Target: "fin.seat_pending", Screen: "fin-seat",
 					Text: "When the Admin asks to add or remove a holder, it waits here. Nothing changes until the holders approve. Each answer needs your seat code and runs out after 7 days."},
+				{ID: "email", Kind: KindLook, Target: "fin.seat_test_email", Screen: "fin-seat",
+					Text: "Alert emails go to the owner's private addresses. Tap “Send a test email” to check they work. It is harmless and holds no money details."},
 				{ID: "handover", Kind: KindUnderstand, Target: "fin.seat_handover", Screen: "fin-seat",
 					Text: "“Hand over my seat” empties your seat at once. We do not tap it in a lesson. Use it only when you really want to leave."},
 			},

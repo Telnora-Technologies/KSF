@@ -76,6 +76,20 @@ SMTP_FROM=<the same Gmail address>
 - **If `FINANCE_ALERT_EMAIL` or `SMTP_HOST` / `SMTP_FROM` is missing, nothing is emailed and the server only writes one line in its log.** The in-app alerts and the private trail still work. Sending never slows or blocks a request.
 - `deploy.sh` was changed so that `SMTP_*` and `FINANCE_*` lines from `.env` reach the container (before, only ENVIRONMENT, PORT, DB_, REDIS_, S3_, AWS_, AI_ and CORS_ did). This takes effect once the change is pushed and the server pulls it.
 
+
+## How to check the email settings work
+
+Open Finance, then Seat, find the card "Alert emails" and press "Send a test email" (website or phone; holders only). The server sends one short message at once to every address in `FINANCE_ALERT_EMAIL` and tells you in plain words what happened:
+
+- Green "Test email sent to 2 addresses. Check the inbox and the spam folder." Look in both inboxes. The message is titled "KSF Finance: test message" and holds no money details.
+- "Email is not set up on the server yet." `FINANCE_ALERT_EMAIL` or `SMTP_HOST` / `SMTP_FROM` is missing on the server.
+- "The mail server refused the sign-in. Check the Gmail address and the app password on the server." `SMTP_USER` / `SMTP_PASSWORD` is wrong. For Gmail it must be an App password, not the normal password.
+- "The server could not reach the mail server." `SMTP_HOST` / `SMTP_PORT` is wrong, or the server cannot reach out on that port.
+- "The mail server did not accept the message." Usually a wrong `SMTP_FROM`, or an address that does not exist.
+- "You already sent a test a moment ago." The limit is 3 tests per person per hour.
+
+Each press writes one line (who, result, how many addresses) in the private Finance trail. Nobody else is told, and the Admin cannot see it. The password and the mail server's own wording are never shown or logged.
+
 ## Deploy order and old apps
 
 1. **Deploy the server first, then the website.** The website sends a new header (`X-Device-Id`) on Finance calls; the server's cross-origin list must already allow it, or the browser blocks every Finance call.

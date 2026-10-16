@@ -33,6 +33,7 @@ export const EXTRA_TARGETS_FINANCE = [
   'fin.seat_holders',
   'fin.seat_code',
   'fin.seat_pending',
+  'fin.seat_test_email',
   'fin.seat_handover',
 ] as const;
 export const EXTRA_SCREENS_FINANCE: Record<string, string[]> = {

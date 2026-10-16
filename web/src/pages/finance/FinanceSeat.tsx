@@ -213,6 +213,29 @@ const RemoveOther: React.FC<{ id: number; name: string; onDone: (msg: string) =>
   );
 };
 
+// ---- Alert emails: one harmless test message, so the owner can see the mail settings work
+const AlertEmails: React.FC = () => {
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const { busy, run } = useOnce();
+  const send = () => run(async () => {
+    setResult(null);
+    try {
+      const r = await financeApi.sendTestEmail();
+      const to = r.addresses && r.addresses.length ? ` (${r.addresses.join(', ')})` : '';
+      setResult({ ok: true, text: `${r.message}${to}` });
+    } catch (e) { setResult({ ok: false, text: errMsg(e) }); }
+  });
+  return (
+    <div data-tour="fin.seat_test_email">
+      <Card title="Alert emails">
+        <Muted>Finance alerts are also emailed to the owner's private addresses.</Muted>
+        <Btn busy={busy} onClick={send}>Send a test email</Btn>
+        {result && (result.ok ? <Good>{result.text}</Good> : <Warn>{result.text}</Warn>)}
+      </Card>
+    </div>
+  );
+};
+
 const FinanceSeat: React.FC = () => {
   const state = useLoad(() => financeApi.seat(), []);
   const [notice, setNotice] = useState('');
@@ -252,6 +275,7 @@ const FinanceSeat: React.FC = () => {
           </div>
           <ChangeCode />
           <PendingList seat={seat} onChanged={changed} />
+          <AlertEmails />
           <HandOver onGone={setGone} />
           {seat.can_remove_other && seat.others.map((o) => <RemoveOther key={o.id} id={o.id} name={o.name} onDone={changed} />)}
         </div>
