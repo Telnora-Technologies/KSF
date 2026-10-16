@@ -110,6 +110,7 @@ func upsertAt(db *gorm.DB, kind string, detected []Detected, now time.Time) (Res
 func upsertNote(db *gorm.DB, kind string, detected []Detected, now time.Time, closeNote string) (Result, error) {
 	res := Result{Kind: kind}
 	seen := map[string]bool{}
+	var fresh []*model.Finding // opened or reopened in this round; the Admins are told after the loop
 	for _, d := range detected {
 		key := dedupeKey(kind, d.SubjectType, d.SubjectID)
 		if seen[key] {
@@ -135,9 +136,7 @@ func upsertNote(db *gorm.DB, kind string, detected []Detected, now time.Time, cl
 			}
 			if created {
 				res.Opened++
-				if notifyOpened(db, &f, false, now) {
-					res.Notified++
-				}
+				fresh = append(fresh, &f)
 				continue
 			}
 			// somebody else created it a moment ago: treat it as already there
@@ -166,8 +165,8 @@ func upsertNote(db *gorm.DB, kind string, detected []Detected, now time.Time, cl
 			}
 			if won {
 				res.Reopened++
-				if re, err := repository.FindByID(db, existing.ID); err == nil && notifyOpened(db, re, false, now) {
-					res.Notified++
+				if re, err := repository.FindByID(db, existing.ID); err == nil {
+					fresh = append(fresh, re)
 				}
 			}
 			continue
@@ -177,6 +176,8 @@ func upsertNote(db *gorm.DB, kind string, detected []Detected, now time.Time, cl
 		}
 		res.Updated++
 	}
+
+	res.Notified += tellAdmins(db, fresh, now)
 
 	live, err := repository.Live(db, kind)
 	if err != nil {
@@ -197,6 +198,58 @@ func upsertNote(db *gorm.DB, kind string, detected []Detected, now time.Time, cl
 		}
 	}
 	return res, nil
+}
+
+// maxSeparateAlerts is how many new problems one round may tell the Admins about one by one. More than that (the first
+// round on a system with a long history, or a check that has just been added) is ONE summary alert instead, so a deploy
+// never floods every phone with old problems.
+const maxSeparateAlerts = 5
+
+// tellAdmins tells the Admins about the problems a round opened: each on its own when there are a few, otherwise one
+// summary. It returns how many problems the Admins were told about.
+func tellAdmins(db *gorm.DB, fresh []*model.Finding, now time.Time) int {
+	if len(fresh) == 0 {
+		return 0
+	}
+	if len(fresh) <= maxSeparateAlerts {
+		n := 0
+		for _, f := range fresh {
+			if notifyOpened(db, f, false, now) {
+				n++
+			}
+		}
+		return n
+	}
+	ids := adminIDs(db)
+	if len(ids) == 0 {
+		return 0
+	}
+	crit := 0
+	for _, f := range fresh {
+		if f.Severity == model.SevCritical {
+			crit++
+		}
+	}
+	title := fmt.Sprintf("%d problems found", len(fresh))
+	if crit > 0 {
+		title = fmt.Sprintf("%d problems found (%d critical)", len(fresh), crit)
+	}
+	body := "Several problems were found in one check, so they are not sent one by one. Open Problems to see and clear them."
+	told := false
+	for _, id := range ids {
+		if _, err := notificationsUsecase.CreateNotification(id, NotifFinding, trim(title, 200), body, "finding", nil); err != nil {
+			log.Println("findings: could not notify admin", id, err)
+			continue
+		}
+		told = true
+	}
+	if !told {
+		return 0
+	}
+	for _, f := range fresh {
+		_ = repository.MarkNotified(db, f.ID, now)
+	}
+	return len(fresh)
 }
 
 // notifyOpened tells every active Admin once about a finding that has just opened (or reopened, or escalated).

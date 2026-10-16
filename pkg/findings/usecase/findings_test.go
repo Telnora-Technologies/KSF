@@ -597,3 +597,33 @@ func TestBeatRecordsAHeartbeatAndNeverPanics(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	database.SetTestDB(db)
 }
+
+// A round that opens many problems at once (the first round on a long history, or a new check) sends the Admin ONE
+// summary, not one alert per old problem.
+func TestManyNewProblemsAreOneSummaryAlert(t *testing.T) {
+	db := fdb(t)
+	fuser(t, db, "Ada", "Admin", userModel.ROLE_ADMIN)
+	now := time.Now()
+	var found []Detected
+	for i := 1; i <= 8; i++ {
+		found = append(found, Detected{SubjectType: "incident", SubjectID: uint(i), SubjectLabel: "x", Severity: model.SevWarning, Title: "old", Why: "old", Suggestion: "look"})
+	}
+	r, err := upsertAt(db, "test_many", found, now)
+	require.NoError(t, err)
+	require.Equal(t, 8, r.Opened)
+	require.Equal(t, 8, r.Notified)
+	require.EqualValues(t, 1, notifCount(db), "one summary for one Admin")
+	var n notificationsModel.Notification
+	require.NoError(t, db.Where("type = ?", string(NotifFinding)).First(&n).Error)
+	require.Contains(t, n.Title, "8 problems found")
+
+	// a few new problems are still told one by one
+	few := found[:3]
+	for i := range few {
+		few[i].SubjectID += 100
+	}
+	r, err = upsertAt(db, "test_few", few, now)
+	require.NoError(t, err)
+	require.Equal(t, 3, r.Notified)
+	require.EqualValues(t, 4, notifCount(db))
+}
