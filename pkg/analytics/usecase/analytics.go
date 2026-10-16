@@ -828,6 +828,18 @@ func refusedAttempts(db *gorm.DB, from, to string, f filters) model.Refused {
 	}
 	people := map[uint]bool{}
 	byReason := map[string]int{}
+	// A wrong-phone row can be reset only while the phone it was refused against is still the registered one:
+	// once the Admin resets (row removed) or the person registers a newer phone, the button goes away.
+	registered := map[uint]time.Time{}
+	var devs []struct {
+		UserID       uint
+		RegisteredAt time.Time
+	}
+	if err := db.Table("user_devices").Select("user_id, registered_at").Scan(&devs).Error; err == nil {
+		for _, d := range devs {
+			registered[d.UserID] = d.RegisteredAt
+		}
+	}
 	for _, r := range rows {
 		out.Total++
 		people[r.UserID] = true
@@ -842,7 +854,8 @@ func refusedAttempts(db *gorm.DB, from, to string, f filters) model.Refused {
 				d = *r.DistanceM
 			}
 			out.List = append(out.List, model.RefusedAttempt{UserID: r.UserID, Name: personName(r.Firstname, r.Lastname), Operation: r.Operation,
-				Kind: r.Kind, Reason: label, Message: r.Message, DistanceM: d, When: r.CreatedAt.In(timeutil.WAT).Format("2 Jan, 3:04 pm")})
+				Kind: r.Kind, Reason: label, Message: r.Message, DistanceM: d, When: r.CreatedAt.In(timeutil.WAT).Format("2 Jan, 3:04 pm"),
+					CanReset: r.Reason == "wrong_phone" && !registered[r.UserID].IsZero() && !registered[r.UserID].After(r.CreatedAt)})
 		}
 	}
 	out.People = len(people)

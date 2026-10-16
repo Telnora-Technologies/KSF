@@ -37,7 +37,7 @@ export function describeRoleChange(current: string[], next: string[]): RoleChang
 export function roleChangeNotice(change: RoleChange): { title: string; message: string } | null {
   switch (change) {
     case 'gained-first':
-      return { title: 'You have been added to an operation', message: 'Your access is ready. Choose your role to continue.' };
+      return { title: 'Your access is ready', message: 'An Admin has given you a role. Choose your role to continue.' };
     case 'lost-all':
       return { title: 'Your access ended', message: 'You are not on a running operation any more. Your access returns when an Admin puts you on one.' };
     case 'changed':

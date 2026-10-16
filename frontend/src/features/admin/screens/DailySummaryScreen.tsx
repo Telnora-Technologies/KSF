@@ -214,7 +214,7 @@ const AdminDailySummaryScreen = () => {
                   <View key={`${r.user_id}-${n}`} style={styles.opRow}>
                     <Text style={styles.teamName}>{r.name} <Text style={styles.muted}>· check-{r.kind}</Text></Text>
                     <Text style={styles.muted}>{r.reason}{r.distance_m > 0 ? ` · ${r.distance_m >= 1000 ? `${(r.distance_m / 1000).toFixed(1)} km` : `${Math.round(r.distance_m)} m`} away` : ''} · {r.when}</Text>
-                    {r.reason === 'not their registered phone' && (
+                    {r.reason === 'not their registered phone' && r.can_reset && (
                       <TouchableOpacity
                         onPress={() => confirmResetPhone(r.name.split(' ')[0], () => doResetPhone(r.user_id, r.name))}
                         style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', paddingHorizontal: 14, marginTop: 6, borderRadius: 10, borderWidth: 1, borderColor: theme.colors.border }}

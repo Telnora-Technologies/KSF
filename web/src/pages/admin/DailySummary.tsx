@@ -411,7 +411,7 @@ const DailySummary: React.FC = () => {
                       <div className="text-sm font-semibold text-gray-900 truncate">{r.name} <span className="font-normal text-gray-500">· check-{r.kind} · {r.reason}</span></div>
                       <div className="text-xs text-gray-500 truncate">{r.operation || 'no operation'}{r.distance_m > 0 ? ` · ${Math.round(r.distance_m)} m from the venue` : ''} · {r.when}</div>
                     </div>
-                    {r.reason === 'not their registered phone' && (
+                    {r.reason === 'not their registered phone' && r.can_reset && (
                       confirmReset === r.user_id ? (
                         <div className="shrink-0 flex flex-col items-end gap-1 max-w-[16rem]">
                           <div className="text-xs text-amber-900 text-right">Reset {r.name}'s phone? {r.name} can then check in from a new phone, which becomes their only phone. This is recorded.</div>

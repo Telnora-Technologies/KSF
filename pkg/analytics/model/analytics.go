@@ -166,6 +166,8 @@ type RefusedAttempt struct {
 	Message   string  `json:"message"`
 	DistanceM float64 `json:"distance_m"`
 	When      string  `json:"when"`
+	// CanReset: a wrong-phone row whose registered phone is still the one in place (not yet reset).
+	CanReset bool `json:"can_reset"`
 }
 
 // Refused summarises the turned-away attempts in the period.

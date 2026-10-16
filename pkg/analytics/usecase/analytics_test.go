@@ -343,6 +343,23 @@ func TestRefusedAttemptsAreListed(t *testing.T) {
 	require.Equal(t, 5, o.Refused.Total)
 	require.Equal(t, 2, o.Refused.People)
 	require.Len(t, o.Refused.List, 5)
+	// the Reset phone button shows only while the refused-against phone is still registered
+	canReset := func() bool {
+		o2, e := Overview(w.admin, model.Request{Period: "today"})
+		require.NoError(t, e)
+		for _, r := range o2.Refused.List {
+			if r.Reason == "not their registered phone" {
+				return r.CanReset
+			}
+		}
+		return false
+	}
+	require.False(t, canReset(), "no phone registered, nothing to reset")
+	require.NoError(t, w.db.AutoMigrate(&attendanceModel.UserDevice{}))
+	require.NoError(t, w.db.Exec("INSERT INTO user_devices (user_id, device_id, registered_at) VALUES (?, 'abc', ?)", w.u2.ID, time.Now().Add(-time.Hour)).Error)
+	require.True(t, canReset())
+	require.NoError(t, w.db.Exec("DELETE FROM user_devices WHERE user_id = ?", w.u2.ID).Error)
+	require.False(t, canReset(), "after the Admin resets, the button goes away")
 	said := false
 	for _, i := range o.Insights {
 		if strings.Contains(i.Text, "were turned away") {

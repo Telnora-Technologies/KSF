@@ -3679,7 +3679,7 @@ export interface ApiAnalyticsOperation {
 }
 export interface ApiAnalyticsCount { label: string; count: number }
 export interface ApiAnalyticsIncidentRow { id: number; title: string; type: string; severity: string; status: string; operation: string; created_at: string; minutes_open: number }
-export interface ApiAnalyticsRefused { user_id: number; name: string; operation: string; kind: 'in' | 'out'; reason: string; message: string; distance_m: number; when: string }
+export interface ApiAnalyticsRefused { user_id: number; name: string; operation: string; kind: 'in' | 'out'; reason: string; message: string; distance_m: number; when: string; can_reset?: boolean }
 export interface ApiAnalyticsOverview {
     range: { from: string; to: string; days: number; label: string; prev_from: string; prev_to: string; includes_today: boolean };
     filters: { operation_id: number; role: string };

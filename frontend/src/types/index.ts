@@ -1795,7 +1795,7 @@ export interface AnalyticsOverview {
     total: number; open: number; serious: number; by_severity: AnalyticsCount[]; by_type: AnalyticsCount[];
     response_buckets: AnalyticsCount[]; avg_response_min: number; has_response: boolean; open_list: AnalyticsIncidentRow[];
   };
-  refused: { total: number; people: number; by_reason: AnalyticsCount[]; list: { user_id: number; name: string; operation: string; kind: string; reason: string; distance_m: number; when: string }[] };
+  refused: { total: number; people: number; by_reason: AnalyticsCount[]; list: { user_id: number; name: string; operation: string; kind: string; reason: string; distance_m: number; when: string; can_reset?: boolean }[] };
   insights: { level: 'good' | 'info' | 'warn' | 'bad'; text: string }[];
   operation_options: { id: number; name: string }[];
   role_options: { role: string; label: string }[];
