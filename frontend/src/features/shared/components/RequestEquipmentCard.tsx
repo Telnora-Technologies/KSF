@@ -7,6 +7,7 @@ import {
   useGetEquipmentRequestOptionsQuery,
   useGetMyEquipmentRequestsQuery,
   useAskForEquipmentMutation,
+  useMarkEquipmentReceivedMutation,
 } from '../../../state/features/apiSlice'
 
 // "Request equipment": anyone on an operation (Gideon, team lead or field officer) can ask the Guardian for
@@ -18,10 +19,20 @@ interface Line { name: string; quantity: number; picking: boolean }
 
 const newLine = (): Line => ({ name: '', quantity: 1, picking: false })
 
-const statusOf = (status: string, handedToRequester?: boolean): { label: string; color: string } => {
+const dayOf = (iso?: string): string => {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return isNaN(d.getTime()) ? '' : d.toLocaleDateString()
+}
+
+const statusOf = (status: string, handedToRequester?: boolean, receivedAt?: string): { label: string; color: string } => {
   switch (status) {
     case 'requested': return { label: 'Waiting for the Guardian', color: '#B45309' }
-    case 'issued': return { label: handedToRequester ? 'Approved - handed to you. Confirm it on your home screen.' : 'Approved - items are with the operation', color: '#047857' }
+    case 'issued': {
+      if (handedToRequester) return { label: 'Approved - handed to you. Confirm it on your home screen.', color: '#047857' }
+      if (receivedAt) return { label: `Approved - you confirmed it arrived ${dayOf(receivedAt)}`.trim(), color: '#047857' }
+      return { label: 'Approved - items are with the operation', color: '#047857' }
+    }
     case 'approved': return { label: 'Approved', color: '#047857' }
     case 'refused': return { label: 'Declined', color: '#B91C1C' }
     default: return { label: status, color: '#4B5563' }
@@ -34,6 +45,11 @@ export const RequestEquipmentCard: React.FC = () => {
   const { data: options } = useGetEquipmentRequestOptionsQuery(undefined, { refetchOnFocus: true })
   const { data: mine = [] } = useGetMyEquipmentRequestsQuery(undefined, { pollingInterval: 60000, skipPollingIfUnfocused: true })
   const [ask, { isLoading }] = useAskForEquipmentMutation()
+  const [markReceived, { isLoading: saving }] = useMarkEquipmentReceivedMutation()
+  const [receivingId, setReceivingId] = useState<number | null>(null)
+  const [receivedNote, setReceivedNote] = useState('')
+  const [thanksId, setThanksId] = useState<number | null>(null)
+  const [receiveError, setReceiveError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [operationId, setOperationId] = useState(0)
   const [lines, setLines] = useState<Line[]>([newLine()])
@@ -69,6 +85,18 @@ export const RequestEquipmentCard: React.FC = () => {
   }
 
   const recent = mine.slice(0, 5)
+
+  const confirmReceived = async (id: number) => {
+    setReceiveError(null)
+    try {
+      await markReceived({ id, note: receivedNote.trim() || undefined }).unwrap()
+      setThanksId(id)
+      setReceivingId(null)
+      setReceivedNote('')
+    } catch (e: any) {
+      setReceiveError(e?.data?.message || e?.message || 'Could not save that. Please try again.')
+    }
+  }
 
   return (
     <TourTarget id="equip.ask_card" inset={{ left: 20, right: 20, bottom: 24 }}>
@@ -179,13 +207,36 @@ export const RequestEquipmentCard: React.FC = () => {
         <TourTarget id="equip.ask_mine"><View style={{ gap: 8 }}>
           <Text style={styles.mineTitle}>My requests</Text>
           {recent.map((r) => {
-            const s = statusOf(r.status, r.handed_to_requester)
+            const s = statusOf(r.status, r.handed_to_requester, r.received ? r.received_at : undefined)
+            const canReceive = r.status === 'issued' && !r.handed_to_requester && !r.received
             return (
               <View key={r.id} style={styles.mineRow}>
                 <Text style={styles.mineText}>{(r.lines || []).map((l) => `${l.quantity} ${l.name}`).join(', ')}</Text>
                 <Text style={styles.mineOp}>{r.operation_name}</Text>
                 <Text style={[styles.mineStatus, { color: s.color }]}>{s.label}</Text>
                 {r.status === 'refused' && !!r.decision_note && <Text style={styles.mineText}>The Guardian says: {r.decision_note}</Text>}
+                {thanksId === r.id && <Text style={styles.ok}>Thank you. The Guardian has been told.</Text>}
+                {canReceive && receivingId !== r.id && (
+                  <TouchableOpacity style={styles.receivedBtn} onPress={() => { setReceivingId(r.id); setReceivedNote(''); setReceiveError(null); setThanksId(null) }} accessibilityRole="button" accessibilityLabel="I received it">
+                    <Text style={styles.primaryText}>I received it</Text>
+                  </TouchableOpacity>
+                )}
+                {canReceive && receivingId === r.id && (
+                  <View style={{ gap: 8 }}>
+                    <Text style={styles.label}>Did the equipment arrive? Add a note if you like (optional).</Text>
+                    <TextInput style={styles.noteInput} value={receivedNote} onChangeText={setReceivedNote} maxLength={255}
+                      placeholder="For example: all there, thank you" placeholderTextColor={theme.colors.textSecondary} />
+                    {!!receiveError && <Text style={styles.err}>{receiveError}</Text>}
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                      <TouchableOpacity style={[styles.primaryBtn, { flex: 1 }, saving && { opacity: 0.5 }]} disabled={saving} onPress={() => confirmReceived(r.id)} accessibilityRole="button" accessibilityLabel="Yes, I received it">
+                        {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.primaryText}>Yes, I received it</Text>}
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.cancelBtn} disabled={saving} onPress={() => setReceivingId(null)} accessibilityRole="button">
+                        <Text style={styles.cancelText}>Not yet</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
               </View>
             )
           })}
@@ -228,6 +279,8 @@ const createStyles = (theme: any) => StyleSheet.create({
   mineRow: { borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.background, padding: 12, gap: 2 },
   mineText: { fontSize: 14, fontWeight: '700', color: theme.colors.text },
   mineOp: { fontSize: 12, color: theme.colors.textSecondary },
+  receivedBtn: { minHeight: 44, marginTop: 6, borderRadius: 12, backgroundColor: '#047857', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  noteInput: { minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.card, color: theme.colors.text, paddingHorizontal: 12, fontSize: 15 },
   mineStatus: { fontSize: 13, fontWeight: '800' },
 })
 

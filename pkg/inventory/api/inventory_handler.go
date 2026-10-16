@@ -315,6 +315,25 @@ func DecideRequest(w http.ResponseWriter, r *http.Request) {
 	ok(w, res, res.Message)
 }
 
+func MarkReceived(w http.ResponseWriter, r *http.Request) {
+	id, good := idParam(r, "id")
+	var b struct {
+		Note string `json:"note"`
+	}
+	if !good {
+		return
+	}
+	if r.ContentLength != 0 && !body(w, r, &b) {
+		return
+	}
+	v, err := usecase.MarkReceived(req.GetLoggedInUser(r), id, b.Note)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	ok(w, v, "Thank you. The Guardian has been told.")
+}
+
 func OperationHoldings(w http.ResponseWriter, r *http.Request) {
 	id, good := idParam(r, "id")
 	if !good {
@@ -573,6 +592,7 @@ func Router(router *mux.Router) {
 	// as the field officer, never as the Guardian. No header = all roles together, as before.
 	open.Handle("/requests", req.ActingRoleMiddleware(http.HandlerFunc(CreateRequest))).Methods("POST")
 	open.HandleFunc("/requests", ListRequests).Methods("GET")
+	open.HandleFunc("/requests/{id:[0-9]+}/received", MarkReceived).Methods("POST")
 	open.Handle("/request-options", req.ActingRoleMiddleware(http.HandlerFunc(AskOptions))).Methods("GET")
 	open.HandleFunc("/operations/{id:[0-9]+}/holdings", OperationHoldings).Methods("GET")
 	open.HandleFunc("/readiness/{id:[0-9]+}", Readiness).Methods("GET")

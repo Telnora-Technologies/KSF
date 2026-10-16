@@ -171,6 +171,7 @@ var inventoryGuides = []guideTopic{
 			"Choose the operation if you are on more than one, pick what you need from the list, set how many, and tap Send.",
 			"Or open the Assistant and say: “ask for 10 vests”, or “I need 2 radios”.",
 			"The Guardian decides. Your team lead and Gideon are told you asked, and you are told what the Guardian decided.",
+			"When the items reach you, tap “I received it” under “My requests”. The Guardian is told. Items handed to you in person are confirmed on your home screen instead.",
 		},
 		Tip: "You can ask for an operation you are on. Under “My requests” you can see whether it is waiting, approved (with the operation, or handed to you to confirm) or declined.",
 	}},

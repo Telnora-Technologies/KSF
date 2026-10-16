@@ -3081,6 +3081,11 @@ export const apiSlice = createApi({
         transformResponse: (response: { message?: string }) => ({ message: response.message || 'Sent.' }),
         invalidatesTags: ['Inventory'],
     }),
+    markEquipmentReceived: builder.mutation<{ message: string }, { id: number; note?: string }>({
+        query: ({ id, note }) => ({ url: `inventory/requests/${id}/received`, method: 'POST', body: { note: note || '' } }),
+        transformResponse: (response: { message?: string }) => ({ message: response.message || 'Thank you. The Guardian has been told.' }),
+        invalidatesTags: ['Inventory'],
+    }),
     confirmHandover: builder.mutation<{ message: string }, { id: number; unlock_method: 'biometric' | 'pin' }>({
         query: ({ id, unlock_method }) => ({ url: `inventory/handover/${id}/confirm`, method: 'POST', body: { unlock_method } }),
         transformResponse: (response: { message?: string }) => ({ message: response.message || 'Thank you. Your receipt is confirmed.' }),
@@ -4635,6 +4640,7 @@ export const {
   useGetEquipmentRequestOptionsQuery,
   useGetMyEquipmentRequestsQuery,
   useAskForEquipmentMutation,
+  useMarkEquipmentReceivedMutation,
   useGetRoutineCheckRequestsQuery,
   useCreateRoutineCheckRequestMutation,
   useSendHeartbeatMutation,

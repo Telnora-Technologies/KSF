@@ -3,6 +3,7 @@ package usecase
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/ksf-service/pkg/inventory/model"
 	notificationsModel "github.com/ksf-service/pkg/notifications/model"
@@ -334,5 +335,82 @@ func TestBoxIsIgnoredOnARefusalAndOnlyTheGuardianDecides(t *testing.T) {
 	// the Admin may decide too
 	rq2, _ := CreateRequest(w.kemi, w.op.ID, vests(1), "")
 	_, err = DecideRequest(w.admin, rq2.ID, true, "", true)
+	require.NoError(t, err)
+}
+
+func TestRequesterConfirmsTheEquipmentArrived(t *testing.T) {
+	w := newAskWorld(t)
+	rq, _ := CreateRequest(w.kemi, w.op.ID, vests(3), "")
+
+	// waiting: nothing to receive yet
+	_, err := MarkReceived(w.kemi, rq.ID, "")
+	require.ErrorContains(t, err, "still waiting for the Guardian")
+
+	_, err = DecideRequest(w.g, rq.ID, true, "")
+	require.NoError(t, err)
+	mine, _ := ListRequests(w.kemi, "")
+	require.False(t, mine[0].Received)
+
+	// the Guardian, the Admin and other people cannot say it for the requester
+	for _, u := range []userModel.Users{w.g, w.admin, w.sarah, w.tom, w.quin} {
+		_, err = MarkReceived(u, rq.ID, "")
+		require.ErrorContains(t, err, "only the person who asked")
+	}
+
+	before := notesFor(w, w.g)
+	v, err := MarkReceived(w.kemi, rq.ID, "  all there  ")
+	require.NoError(t, err)
+	require.True(t, v.Received)
+	require.NotNil(t, v.ReceivedAt)
+	require.Equal(t, "all there", v.ReceivedNote)
+	require.Equal(t, before+1, notesFor(w, w.g), "the Guardian is told")
+	n := lastNote(w, w.g)
+	require.Contains(t, n.Body, "kemi T says the equipment for Ops Alpha arrived")
+	require.Contains(t, n.Body, "all there")
+
+	require.Eventually(t, func() bool { // the audit line is written in the background
+		var logs int64
+		w.db.Model(&userModel.Audit{}).Where("details LIKE ?", fmt.Sprintf("%%the equipment for Ops Alpha arrived (request #%d)%%", rq.ID)).Count(&logs)
+		return logs == 1
+	}, 2*time.Second, 20*time.Millisecond, "one audit line")
+
+	// the views show it
+	mine, _ = ListRequests(w.kemi, "")
+	require.True(t, mine[0].Received)
+	require.NotNil(t, mine[0].ReceivedAt)
+	all, _ := ListRequests(w.g, "")
+	require.True(t, all[0].Received)
+
+	// one time only
+	_, err = MarkReceived(w.kemi, rq.ID, "")
+	require.EqualError(t, err, "You already said you received it.")
+	require.Equal(t, before+1, notesFor(w, w.g), "no second notification")
+}
+
+func TestCannotConfirmArrivalOfARefusedOrHandedRequest(t *testing.T) {
+	w := newAskWorld(t)
+	refused, _ := CreateRequest(w.kemi, w.op.ID, vests(1), "")
+	_, err := DecideRequest(w.g, refused.ID, false, "No")
+	require.NoError(t, err)
+	_, err = MarkReceived(w.kemi, refused.ID, "")
+	require.ErrorContains(t, err, "was refused")
+
+	handed, _ := CreateRequest(w.kemi, w.op.ID, vests(2), "")
+	_, err = DecideRequest(w.g, handed.ID, true, "", true)
+	require.NoError(t, err)
+	_, err = MarkReceived(w.kemi, handed.ID, "")
+	require.EqualError(t, err, "This was handed to you. Confirm it on your home screen.")
+
+	_, err = MarkReceived(w.kemi, 99999, "")
+	require.ErrorContains(t, err, "not found")
+}
+
+func TestPartlyApprovedRequestCanBeConfirmed(t *testing.T) {
+	w := newAskWorld(t)
+	rq, _ := CreateRequest(w.kemi, w.op.ID, []LineIn{{Name: "Radio", Quantity: 8}}, "")
+	res, err := DecideRequest(w.g, rq.ID, true, "")
+	require.NoError(t, err)
+	require.NotEmpty(t, res.Short)
+	_, err = MarkReceived(w.kemi, rq.ID, "")
 	require.NoError(t, err)
 }

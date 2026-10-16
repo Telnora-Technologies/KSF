@@ -47,6 +47,9 @@ const RequestsScreen = () => {
       {r.lines.map((l, i) => (
         <Text key={i} style={styles.line}>• {l.quantity} {l.name} <Text style={{ color: l.available >= l.quantity ? theme.colors.success : theme.colors.warning }}>({l.available} available now)</Text></Text>
       ))}
+      {r.status === 'issued' && !r.handed_to_requester && (
+        <Text style={{ fontSize: 13, fontWeight: '700', color: r.received ? theme.colors.success : theme.colors.textSecondary }}>{r.received ? 'Requester confirmed it arrived' : 'Waiting for the requester to confirm'}</Text>
+      )}
       {actions && (
         <MaybeTour id={waiting[0]?.id === r.id ? 'inv.request_decide' : undefined}>
         <View style={{ gap: 8 }}>

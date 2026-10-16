@@ -12,7 +12,15 @@ interface Line { name: string; quantity: number }
 const statusText = (r: ApiInventoryRequest): { label: string; tone: string } => {
   switch (r.status) {
     case 'requested': return { label: 'Waiting for the Guardian', tone: 'bg-amber-100 text-amber-900' };
-    case 'issued': return { label: r.handed_to_requester ? 'Approved - handed to you. Confirm it on your home screen.' : 'Approved - items are with the operation', tone: 'bg-emerald-100 text-emerald-900' };
+    case 'issued': {
+      if (r.handed_to_requester) return { label: 'Approved - handed to you. Confirm it on your home screen.', tone: 'bg-emerald-100 text-emerald-900' };
+      if (r.received) {
+        const d = r.received_at ? new Date(r.received_at) : null;
+        const day = d && !isNaN(d.getTime()) ? ` ${d.toLocaleDateString()}` : '';
+        return { label: `Approved - you confirmed it arrived${day}`, tone: 'bg-emerald-100 text-emerald-900' };
+      }
+      return { label: 'Approved - items are with the operation', tone: 'bg-emerald-100 text-emerald-900' };
+    }
     case 'approved': return { label: 'Approved', tone: 'bg-emerald-100 text-emerald-900' };
     case 'refused': return { label: 'Declined', tone: 'bg-red-100 text-red-900' };
     default: return { label: r.status, tone: 'bg-gray-100 text-gray-900' };
@@ -30,6 +38,10 @@ const RequestEquipment: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [receivingId, setReceivingId] = useState<number | null>(null);
+  const [receivedNote, setReceivedNote] = useState('');
+  const [thanksId, setThanksId] = useState<number | null>(null);
+  const [receiveError, setReceiveError] = useState<string | null>(null);
 
   const loadMine = useCallback(async () => {
     try {
@@ -75,6 +87,22 @@ const RequestEquipment: React.FC = () => {
       await loadMine();
     } catch (e: any) {
       setError(e?.message || 'Could not send the request. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const confirmReceived = async (id: number) => {
+    setBusy(true);
+    setReceiveError(null);
+    try {
+      await inventoryApi.received(id, receivedNote.trim() || undefined);
+      setThanksId(id);
+      setReceivingId(null);
+      setReceivedNote('');
+      await loadMine();
+    } catch (e: any) {
+      setReceiveError(e?.message || 'Could not save that. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -181,6 +209,28 @@ const RequestEquipment: React.FC = () => {
                 </div>
                 <p className="text-xs text-gray-600">{r.operation_name}</p>
                 {r.status === 'refused' && r.decision_note && <p className="text-sm text-gray-900">The Guardian says: {r.decision_note}</p>}
+                {thanksId === r.id && <p className="text-sm font-semibold text-emerald-700">Thank you. The Guardian has been told.</p>}
+                {r.status === 'issued' && !r.handed_to_requester && !r.received && receivingId !== r.id && (
+                  <button type="button" onClick={() => { setReceivingId(r.id); setReceivedNote(''); setReceiveError(null); setThanksId(null); }}
+                    className="w-full min-h-[44px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-base font-extrabold">I received it</button>
+                )}
+                {r.status === 'issued' && !r.handed_to_requester && !r.received && receivingId === r.id && (
+                  <div className="space-y-2">
+                    <label className="block">
+                      <span className="text-sm font-bold text-gray-900">Did the equipment arrive? Add a note if you like (optional).</span>
+                      <input type="text" value={receivedNote} maxLength={255} onChange={(e) => setReceivedNote(e.target.value)}
+                        placeholder="For example: all there, thank you"
+                        className="mt-1 w-full min-h-[44px] rounded-lg border border-gray-300 bg-white px-3 text-base text-gray-900 placeholder-gray-500" />
+                    </label>
+                    {receiveError && <div className="text-sm font-semibold text-red-700">{receiveError}</div>}
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => confirmReceived(r.id)} disabled={busy}
+                        className="flex-1 min-h-[44px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-base font-extrabold disabled:opacity-50">Yes, I received it</button>
+                      <button type="button" onClick={() => setReceivingId(null)} disabled={busy}
+                        className="min-h-[44px] px-4 rounded-lg border border-gray-300 bg-white text-gray-900 font-bold">Not yet</button>
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}

@@ -130,6 +130,9 @@ type Request struct {
 	DecidedByID  uint       `json:"decided_by_id,omitempty"`
 	DecidedAt    *time.Time `json:"decided_at,omitempty"`
 	DecisionNote string     `gorm:"type:varchar(255)" json:"decision_note,omitempty"`
+	// ReceivedAt / ReceivedNote: the requester said the equipment approved to the operation arrived (2026-10-16).
+	ReceivedAt   *time.Time `json:"received_at,omitempty"`
+	ReceivedNote string     `gorm:"type:varchar(255)" json:"received_note,omitempty"`
 }
 
 func (Request) TableName() string { return "inventory_requests" }

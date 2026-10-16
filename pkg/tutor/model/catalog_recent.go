@@ -135,6 +135,8 @@ func init() {
 					Text: "“Send” sends the request to the Guardian. Check the numbers first. Do not tap it now."},
 				{ID: "mine", Kind: KindLook, Target: "equip.ask_mine", Screen: "dashboard",
 					Text: "Under “My requests” you see each one: Waiting for the Guardian, Approved, or Declined. If it is declined, the Guardian says why."},
+				{ID: "received", Kind: KindLook, Screen: "dashboard",
+					Text: "When approved items are with the operation, tap “I received it” once they reach you. The Guardian is told. If they were handed to you, confirm on your home screen instead."},
 			},
 			Quiz: []Question{
 				{Text: "Who decides on your equipment request?", Choices: []string{"The Guardian", "Your team lead", "Nobody"}, Correct: 0,

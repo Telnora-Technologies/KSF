@@ -57,6 +57,9 @@ const InventoryRequests: React.FC = () => {
           <li key={i}>• {l.quantity} {l.name} <span className={l.available >= l.quantity ? 'text-emerald-700' : 'text-amber-700'}>({l.available} available now)</span></li>
         ))}
       </ul>
+      {r.status === 'issued' && !r.handed_to_requester && (
+        <p className={`text-sm font-semibold ${r.received ? 'text-emerald-700' : 'text-gray-600'}`}>{r.received ? 'Requester confirmed it arrived' : 'Waiting for the requester to confirm'}</p>
+      )}
       {actions && (
         <div className="space-y-2 pt-1" data-tour={waiting[0]?.id === r.id ? 'inv.request_decide' : undefined}>
           {confirming === r.id && (

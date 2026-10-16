@@ -36,6 +36,8 @@ type RequestView struct {
 	// HandedToRequester: the approved things were given straight to the person who asked (they confirm them on
 	// their home screen), not left with the operation. Worked out from the ledger, so it is always what really happened.
 	HandedToRequester bool `json:"handed_to_requester"`
+	// Received: the requester pressed "I received it" (only for things left with the operation).
+	Received bool `json:"received"`
 }
 
 // askingRosterRoles are the field roles whose people may ask for equipment (M&E, the Secretary and the
@@ -281,6 +283,7 @@ func requestView(db *gorm.DB, r model.Request) RequestView {
 			model.MoveIssue, model.HolderUser, r.RequesterID, "request #"+fmt.Sprint(r.ID)).Count(&n)
 		v.HandedToRequester = n > 0
 	}
+	v.Received = r.ReceivedAt != nil
 	return v
 }
 
@@ -424,6 +427,51 @@ func DecideRequest(actor userModel.Users, id uint, approve bool, note string, ha
 	audit(actor, fmt.Sprintf("inventory: approved request #%d. %s", req.ID, res.Message))
 	res.Request = requestView(db, req)
 	return res, nil
+}
+
+// MarkReceived: the person who asked says the equipment left with the operation arrived. Only the requester, only
+// once, only on an approved request that was not handed to them as a person (that one is confirmed with the
+// fingerprint or PIN card). The Guardian is told.
+func MarkReceived(actor userModel.Users, id uint, note string) (RequestView, error) {
+	db := dbh()
+	var req model.Request
+	if err := db.First(&req, id).Error; err != nil {
+		return RequestView{}, errors.New("that request was not found")
+	}
+	if req.RequesterID != actor.ID {
+		return RequestView{}, errors.New("only the person who asked can say it arrived")
+	}
+	switch req.Status {
+	case model.ReqRequested:
+		return RequestView{}, errors.New("This request is still waiting for the Guardian.")
+	case model.ReqRefused:
+		return RequestView{}, errors.New("This request was refused, so there is nothing to receive.")
+	}
+	if requestView(db, req).HandedToRequester {
+		return RequestView{}, errors.New("This was handed to you. Confirm it on your home screen.")
+	}
+	if req.ReceivedAt != nil {
+		return RequestView{}, errors.New("You already said you received it.")
+	}
+	now := time.Now()
+	req.ReceivedAt, req.ReceivedNote = &now, trim(note, 255)
+	// only the first tap wins, even if two arrive together
+	tx := db.Model(&model.Request{}).Where("id = ? AND received_at IS NULL", req.ID).Updates(map[string]interface{}{"received_at": now, "received_note": req.ReceivedNote})
+	if tx.Error != nil {
+		return RequestView{}, errors.New("could not save that")
+	}
+	if tx.RowsAffected == 0 {
+		return RequestView{}, errors.New("You already said you received it.")
+	}
+	opName := holderName(db, model.HolderOperation, req.OperationID)
+	who := personName(db, actor.ID)
+	body := fmt.Sprintf("%s says the equipment for %s arrived.", who, opName)
+	if req.ReceivedNote != "" {
+		body += " " + req.ReceivedNote
+	}
+	notifyUsers(guardianIDs(db), "Equipment arrived", body, "inventory_request", req.ID)
+	audit(actor, fmt.Sprintf("inventory: confirmed the equipment for %s arrived (request #%d)", opName, req.ID))
+	return withoutStock(requestView(db, req)), nil
 }
 
 // OperationHoldings is what an operation holds (issued to it or to its people), for its Gideon and the Guardian.

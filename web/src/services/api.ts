@@ -3152,6 +3152,10 @@ class ApiClient {
   async inventoryAsk(body: { operation_id: number; lines: { name: string; quantity: number }[]; note?: string }): Promise<{ success: boolean; message?: string; data: ApiInventoryRequest }> {
       return this.request('/inventory/requests', { method: 'POST', body: JSON.stringify(body) });
   }
+  // The requester says the equipment left with the operation arrived (one time).
+  async inventoryReceived(id: number, note?: string): Promise<{ success: boolean; message?: string; data: ApiInventoryRequest }> {
+      return this.request(`/inventory/requests/${id}/received`, { method: 'POST', body: JSON.stringify({ note: note || '' }) });
+  }
   async inventoryPending(): Promise<{ success: boolean; data: { move_id: number; text: string; at: string }[] }> {
       return this.request('/inventory/pending');
   }
@@ -3726,7 +3730,7 @@ export interface ApiInventoryResult { moves: ApiInventoryMove[]; warnings: strin
 export interface ApiInventoryHolder { item_id: number; item_code: string; item_name: string; item_renamed?: boolean; holder_type: string; holder_id: number; holder_name: string; quantity: number; since: string; due_at?: string; overdue: boolean; confirmed: boolean }
 export interface ApiInventoryLow { item_id: number; name: string; on_hand: number; min: number; reason: string }
 export interface ApiInventoryAttention { low: ApiInventoryLow[]; overdue: ApiInventoryHolder[]; service: ApiInventoryLow[]; damaged: ApiInventoryLow[]; requests_waiting: number }
-export interface ApiInventoryRequest { id: number; operation_id: number; operation_name: string; requester_name: string; status: string; note?: string; decision_note?: string; created_at: string; handed_to_requester?: boolean; lines: { name: string; quantity: number; available: number }[] }
+export interface ApiInventoryRequest { id: number; operation_id: number; operation_name: string; requester_name: string; status: string; note?: string; decision_note?: string; created_at: string; handed_to_requester?: boolean; received?: boolean; received_at?: string; lines: { name: string; quantity: number; available: number }[] }
 export interface ApiInventoryReadiness { operation_name: string; people: number; ready: boolean; summary: string; service_due: string[]; lines: { name: string; need: number; out: number; to_issue: number; have: number; short: number; source: string; note: string }[] }
 export interface ApiInventoryChase { issued: number; back: number; out: number; notified: number; escalated: number; people: string[]; message: string }
 
@@ -3769,6 +3773,7 @@ export const inventoryApi = {
     pending: () => apiClient.inventoryPending(),
     requestOptions: () => apiClient.inventoryRequestOptions(),
     myRequests: () => apiClient.inventoryMyRequests(),
+    received: (id: number, note?: string) => apiClient.inventoryReceived(id, note),
     ask: (b: Parameters<ApiClient['inventoryAsk']>[0]) => apiClient.inventoryAsk(b),
     confirm: (moveId: number, b: Parameters<ApiClient['inventoryConfirm']>[1]) => apiClient.inventoryConfirm(moveId, b),
 };
