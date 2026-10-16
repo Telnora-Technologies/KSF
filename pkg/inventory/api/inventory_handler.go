@@ -563,9 +563,11 @@ func Router(router *mux.Router) {
 
 	open := router.PathPrefix("/api/v1/inventory").Subrouter()
 	open.Use(req.AuthMiddleware)
-	open.HandleFunc("/requests", CreateRequest).Methods("POST")
+	// Asking follows the role the person is acting as (X-Acting-Role): a Guardian who is also a field officer can ask
+	// as the field officer, never as the Guardian. No header = all roles together, as before.
+	open.Handle("/requests", req.ActingRoleMiddleware(http.HandlerFunc(CreateRequest))).Methods("POST")
 	open.HandleFunc("/requests", ListRequests).Methods("GET")
-	open.HandleFunc("/request-options", AskOptions).Methods("GET")
+	open.Handle("/request-options", req.ActingRoleMiddleware(http.HandlerFunc(AskOptions))).Methods("GET")
 	open.HandleFunc("/operations/{id:[0-9]+}/holdings", OperationHoldings).Methods("GET")
 	open.HandleFunc("/readiness/{id:[0-9]+}", Readiness).Methods("GET")
 	open.HandleFunc("/pending", Pending).Methods("GET")

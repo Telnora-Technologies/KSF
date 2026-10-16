@@ -197,3 +197,23 @@ func TestAskOptions(t *testing.T) {
 	require.Len(t, AskableOperations(w.admin), 2)
 	require.Equal(t, []string{"Radio", "Vest"}, StoreItemNames())
 }
+
+// A Guardian who is also rostered as a field officer can ask for equipment as that field officer (never as the
+// Guardian). 2026-10-16: holding the Inventory role used to hide the Request equipment card from every other role.
+func TestAGuardianWhoIsAlsoRosteredCanAskAsTheFieldOfficer(t *testing.T) {
+	w := newAskWorld(t)
+	require.NoError(t, w.db.Create(&srModel.SpecialRoleAssignment{UserID: w.g.ID, OperationID: w.op.ID, Role: "surveillance", AssignedByID: w.admin.ID}).Error)
+	require.Len(t, AskableOperations(w.g), 1, "all roles together: the one operation they are rostered on")
+
+	fieldHat := w.g
+	fieldHat.NarrowToActingRole(userModel.ROLE_SURVEILLANCE)
+	require.Len(t, AskableOperations(fieldHat), 1, "as the field officer: the one operation they are rostered on")
+	_, err := CreateRequest(fieldHat, w.op.ID, vests(1), "")
+	require.NoError(t, err)
+
+	guardianHat := w.g
+	guardianHat.NarrowToActingRole(userModel.ROLE_INVENTORY)
+	require.Len(t, AskableOperations(guardianHat), 0, "as the Guardian: never")
+	_, err = CreateRequest(guardianHat, w.op.ID, vests(1), "")
+	require.Error(t, err)
+}

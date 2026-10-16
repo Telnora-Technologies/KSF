@@ -52,9 +52,9 @@ func canAskFor(db *gorm.DB, actor userModel.Users, opID uint) bool {
 	if userUsecase.CallerHasRole(actor, userModel.ROLE_ADMIN) {
 		return true
 	}
-	if userUsecase.CallerHasRole(actor, userModel.ROLE_INVENTORY) {
-		return false
-	}
+	// The Guardian role itself never asks (the Inventory hat is not a roster hat, so RosterApplies is false below). A
+	// person who is the Guardian AND is rostered on an operation can ask when acting as that field role
+	// (2026-10-16: holding Inventory used to hide the card from every other role they held).
 	// Wearing a hat (Assistant, Guide, Tutor): only the Gideon hat and the field-role hats can ask, each for its own place.
 	if !actor.RosterApplies() {
 		return false
