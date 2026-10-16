@@ -102,6 +102,7 @@ Source: `pkg/tutor/model/catalog_field_roles.go` (lessons) and `targets_field_ro
 | Read your Traffic home screen (`traffic-home`) | traffic_unit | 5 | 2 | 4 |
 | Send cars to other zones when yours is full (`traffic-reroute`) | traffic_unit | 7 | 2 | 5 |
 | Track VIP vehicles (`traffic-vip-vehicles`) | traffic_unit | 6 | 2 | 4 |
+| Read the traffic incident history (`traffic-incident-history`) | traffic_unit | 6 | 2 | 3 |
 | Create zones and assign your officers (`traffic-lead-zones`) | traffic_unit (team lead only) | 5 | 2 | 5 |
 | Broadcast to your operation (`gideon-broadcast`) | gideon | 6 | 2 | 5 |
 | See everyone on your operation (`gideon-people`) | gideon | 5 | 2 | 4 |
@@ -145,3 +146,7 @@ Files: `pkg/tutor/model/catalog_transport.go`, `catalog_me.go`, `targets_transpo
 New website pages the tutor can open for the transport roles: programs, routes, fleet, alerts, operations (added to `LAYOUT_PAGES` in `GuidePanel.tsx`), and for M&E: incident-history, vip-report (M&E has no transport pages since 2026-10-15). The Coordinator website page has no `?page=` screens beyond Home, so its lesson uses Home targets only.
 
 Assistant: "teach me how to assign a vehicle" starts `trn-lead-vehicles` for the Lead and `trn-disp-queue` for the Dispatcher (words that two roles would say are listed in `tutorLessonVariants`). "teach me my team" and "teach me about routine checks" start the M&E version for M&E. Tests: `sentences_tutor_transport_test.go` (about 60 sentences and guard rows that the Admin, field roles and the other transport roles are never given these lessons) and `pkg/tutor/usecase/tutor_transport_test.go`.
+
+## Traffic incident history lesson (added 2026-10-16)
+
+`traffic-incident-history` (traffic_unit only, 6 steps, 2 quiz questions, 3 minutes). Traffic's History tile ("History", "Traffic Logs", under Operations on the Traffic home) opens the shared Incident History screen scoped to traffic reports. It is read-only (search and severity chips only), so the lesson says so and points to the Incidents tile for reporting. Targets: `traffic.history_tile` (new: data-tour through the tile's `tour` on the website, `tourId` on the phone) plus the existing `me.incident_search` and `me.incident_severity` (same shared screen). Files: pkg/tutor/model/catalog_traffic_history.go, targets_traffic_history.go, web/src/components/tutor/extra_traffic_history.ts, frontend/src/features/tutor/extra_traffic_history.ts. No new "Take me there" screen key: on the phone the History screen is the same route key `incidents` as the report form (`reports` and `incidentHistory` both map to it), so the lesson starts on Home (tap step) and the later steps carry no screen, like the M&E incident-history lesson. Assistant: "incident history" / "past incidents" for a Traffic officer (or Traffic team lead) reach this lesson through the `me-incident-history` sibling list; own words "traffic logs", "past traffic incidents" are in sliceG_aliases_fieldroles.go. Tests: sentences_tutor_fieldroles_test.go (sentence plus guard rows), sentences_tutor_shared_words_test.go.

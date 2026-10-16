@@ -20,7 +20,9 @@ func TestSharedWordsStartTheAskersOwnLesson(t *testing.T) {
 		{"member", "teach me about vehicles", "ac-vehicle-log"},
 		{"member", "teach me how to use the fleet", "ac-vehicle-log"},
 		{"tdisp", "teach me about vehicles", "trn-lead-vehicles"}, // the Dispatcher's own: the sibling they have
-		{"tlead", "teach me about incident history", ""},
+		{"tlead", "teach me about incident history", "traffic-incident-history"},
+		{"traffic", "teach me about incident history", "traffic-incident-history"},
+		{"traffic", "teach me about past incidents", "traffic-incident-history"},
 		{"qrf", "teach me about incident history", "qrf-map-history"},
 		{"qrf", "teach me how to search incidents", "qrf-map-history"},
 		{"surv", "teach me about past incidents", "surv-log"},
@@ -49,7 +51,7 @@ func TestSharedWordsStartTheAskersOwnLesson(t *testing.T) {
 			running = av.LessonID
 		}
 		if c.lesson == "" {
-			continue // the Traffic lead has no incident lesson: kindly told, nothing started
+			continue // a role with no incident lesson of its own: kindly told, nothing started
 		}
 		require.Equal(t, c.lesson, running, "[%s] %q", c.who, c.say)
 	}

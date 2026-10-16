@@ -16,6 +16,7 @@ import ChangePasswordModal from '../../shared/components/ChangePasswordModal';
 import { useRoleRefresh } from '../../../contexts/RoleRefreshContext';
 import { ROUTE_PASSWORD_REQUIRED, ROUTE_LOGIN } from '../../../utils/entryRoute';
 import { roleDetails } from '../roleDetails';
+import { autoSelectableRole, mayAutoSelect } from '../../../utils/autoSelectRole';
 
 export { roleDetails };
 
@@ -29,6 +30,19 @@ const RoleSelectorScreen = () => {
   const { refreshNow } = useRoleRefresh();
   const [checking, setChecking] = React.useState(false);
   const [checkedNothing, setCheckedNothing] = React.useState(false);
+  const selectedRole = useSelector((state: RootState) => state.auth.selectedRole);
+
+  // Exactly one role the app can show: nothing to choose, so go straight in with it (the same as the website). Two or more,
+  // or none, keep this screen. Done here because every way in (sign-in, PIN setup, forced password change, opening the app)
+  // ends on this screen, and setSelectedRole is what the acting-role header, push token and location start follow.
+  const onlyRole = autoSelectableRole<UserRole>(user?.roles as UserRole[] | undefined, (r) => !!roleDetails[r]);
+  const mustChange = !!user?.must_change_password;
+  const autoRole = onlyRole && mayAutoSelect({ isAuthenticated, mustChangePassword: mustChange, selectedRole }) ? onlyRole : null;
+  React.useEffect(() => {
+    if (!autoRole) return;
+    dispatch(setSelectedRole(autoRole));
+    router.replace('/(app)/dashboard');
+  }, [autoRole, dispatch]);
 
   // Ask the server now whether an Admin has put this person on an operation.
   const handleCheckAgain = async () => {
@@ -64,6 +78,15 @@ const RoleSelectorScreen = () => {
   // spinner with no way out.
   if (!isAuthenticated) {
     return <Redirect href={ROUTE_LOGIN as any} />;
+  }
+
+  // Going straight in with the only role: a spinner for a moment, not the selector.
+  if (autoRole) {
+    return (
+      <ScreenContainer edges={['top']}>
+        <ActivityIndicator color={theme.colors.primary} style={{ marginTop: 100 }} />
+      </ScreenContainer>
+    );
   }
 
   if (!user || !user.roles) {

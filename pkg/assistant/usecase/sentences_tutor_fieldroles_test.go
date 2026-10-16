@@ -66,6 +66,7 @@ var frLessons = []frLesson{
 	{"traffic-home", frTraffic, []string{"read my traffic home", "the traffic dashboard", "traffic home", "slots left"}},
 	{"traffic-reroute", frTraffic, []string{"send cars to other zones", "reroute cars", "where cars can go when my zone is full", "my zone is full", "zone history"}},
 	{"traffic-vip-vehicles", frTraffic, []string{"track vip vehicles", "the vip vehicles", "vip cars", "vip entry and exit"}},
+	{"traffic-incident-history", frTraffic, []string{"read the traffic logs", "past traffic incidents", "the traffic incident history", "search past traffic reports"}},
 	{"traffic-lead-zones", frTLead, []string{"create a parking zone", "assign officers to zones", "assign my officers", "create zones", "assign zone officers"}},
 
 	{"gideon-broadcast", frGideon, []string{"broadcast to my operation", "the command broadcast", "execute broadcast", "team leads only", "broadcast to my people"}},

@@ -495,18 +495,29 @@ func sendNotice(db *gorm.DB, actor userModel.Users, title, body, audience string
 	if err := db.Create(&n).Error; err != nil {
 		return n, err
 	}
+	refType, refID := noticeRef(n)
 	for _, id := range ids {
 		if id == actor.ID {
 			continue
 		}
 		db.Create(&model.NoticeRecipient{NoticeID: n.ID, UserID: id})
 		if cleanConf(conf) != model.ConfNormal {
-			notify(id, "You have a confidential notice", "", "sec_notice", n.ID)
+			notify(id, "You have a confidential notice", "", refType, refID)
 		} else {
-			notify(id, "Notice: "+n.Title, trimBody(n.Body), "sec_notice", n.ID)
+			notify(id, "Notice: "+n.Title, trimBody(n.Body), refType, refID)
 		}
 	}
 	return n, nil
+}
+
+// noticeRef says what a notice's notification points at. A circular (a notice that came from a document) points at the
+// DOCUMENT, because the letter list and the letter reader are keyed by document id and a tap must open the letter. A
+// plain notice sent without a document points at the notice itself.
+func noticeRef(n model.Notice) (string, uint) {
+	if n.DocumentID != 0 {
+		return "sec_document", n.DocumentID
+	}
+	return "sec_notice", n.ID
 }
 
 func trimBody(s string) string {
@@ -632,7 +643,8 @@ func RemindUnread(actor userModel.Users, id uint) (int, error) {
 		if x.RemindedAt != nil && now.Sub(*x.RemindedAt) < 12*time.Hour {
 			continue
 		}
-		notify(x.UserID, "Please read: "+n.Title, "You have not opened this notice yet.", "sec_notice", n.ID)
+		refType, refID := noticeRef(n)
+		notify(x.UserID, "Please read: "+n.Title, "You have not opened this notice yet.", refType, refID)
 		db.Model(&model.NoticeRecipient{}).Where("id = ?", x.ID).Update("reminded_at", now)
 		sent++
 	}

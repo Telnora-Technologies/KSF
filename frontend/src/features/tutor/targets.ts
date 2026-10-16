@@ -6,6 +6,7 @@ import { EXTRA_TARGETS_RECENT } from './extra_recent'
 import { EXTRA_TARGETS_FINANCE } from './extra_finance'
 import { EXTRA_TARGETS_TRANSPORT } from './extra_transport'
 import { EXTRA_TARGETS_ME } from './extra_me'
+import { EXTRA_TARGETS_TRAFFIC_HISTORY } from './extra_traffic_history'
 // Every target id the server's lessons may point at (TUTOR_CONTRACT.md, "Target registry").
 // The phone marks the real screen elements with <TourTarget id="...">; the tutor looks them up here.
 export const ALL_TARGET_IDS = [
@@ -17,6 +18,7 @@ export const ALL_TARGET_IDS = [
   ...EXTRA_TARGETS_FINANCE,
   ...EXTRA_TARGETS_TRANSPORT,
   ...EXTRA_TARGETS_ME,
+  ...EXTRA_TARGETS_TRAFFIC_HISTORY,
   'header.notifications',
   'header.role_switch',
   'header.change_password',

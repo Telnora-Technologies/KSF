@@ -110,18 +110,18 @@ const InventoryItems: React.FC = () => {
               {rows.map((i) => (
                 <div key={i.id} className="bg-white rounded-xl border border-gray-200 p-4 flex items-center gap-3">
                   <div className="min-w-0 flex-1">
-                    <div className="font-extrabold text-gray-900">{itemParts(i.name, i.code).main}
+                    <div className="font-extrabold text-gray-900">{itemParts(i.name, i.code, i.renamed).main}
                       {i.low && <span className="ml-2 text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Low</span>}
                       {(i.due_service || (i.condition && i.condition !== 'good')) && <span className="ml-2 text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">{i.condition === 'good' ? 'Service due' : i.condition.replace('_', ' ')}</span>}
                     </div>
-                    {itemParts(i.name, i.code).sub && <div className="text-xs text-gray-500">{itemParts(i.name, i.code).sub}</div>}
+                    {itemParts(i.name, i.code, i.renamed).sub && <div className="text-xs text-gray-500">{itemParts(i.name, i.code, i.renamed).sub}</div>}
                     <div className="text-sm text-gray-600">{i.on_hand} in the store · {i.out} out{i.location_name ? ` · ${i.location_name}` : ''}</div>
                   </div>
                   <button data-tour={groups[0]?.[1][0]?.id === i.id ? 'inv.issue_button' : undefined} onClick={() => setDialog({ kind: 'issue', item: i })} disabled={i.on_hand < 1}
                     className="h-10 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold disabled:opacity-40">Issue</button>
                   <button data-tour={groups[0]?.[1][0]?.id === i.id ? 'inv.return_button' : undefined} onClick={() => setDialog({ kind: 'return', item: i })} disabled={i.out < 1}
                     className="h-10 px-4 rounded-lg border border-gray-300 text-gray-800 text-sm font-extrabold hover:bg-gray-50 disabled:opacity-40">Take back</button>
-                  <button data-tour={groups[0]?.[1][0]?.id === i.id ? 'inv.rename_button' : undefined} onClick={() => setDialog({ kind: 'rename', item: i })} aria-label={`Rename ${itemSentence(i.name, i.code)}`}
+                  <button data-tour={groups[0]?.[1][0]?.id === i.id ? 'inv.rename_button' : undefined} onClick={() => setDialog({ kind: 'rename', item: i })} aria-label={`Rename ${itemSentence(i.name, i.code, i.renamed)}`}
                     className="h-10 px-3 rounded-lg text-indigo-700 text-sm font-extrabold hover:bg-indigo-50 flex items-center gap-1"><Pencil className="w-4 h-4" /> Rename</button>
                 </div>
               ))}
@@ -159,7 +159,7 @@ const ActionDialog: React.FC<{
   }, [people, personSearch]);
 
   const single = dialog.kind !== 'add' && dialog.kind !== 'rename' && dialog.item.kind === 'tracked';
-  const title = dialog.kind === 'add' ? 'Add stock' : dialog.kind === 'rename' ? `Rename ${itemSentence(dialog.item.name, dialog.item.code)}` : dialog.kind === 'issue' ? `Issue ${itemSentence(dialog.item.name, dialog.item.code)}` : `Take back ${itemSentence(dialog.item.name, dialog.item.code)}`;
+  const title = dialog.kind === 'add' ? 'Add stock' : dialog.kind === 'rename' ? `Rename ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}` : dialog.kind === 'issue' ? `Issue ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}` : `Take back ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}`;
 
   const go = async () => {
     setError(null);

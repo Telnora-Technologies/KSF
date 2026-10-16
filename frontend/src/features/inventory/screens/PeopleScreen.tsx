@@ -152,13 +152,13 @@ const PersonView = ({ id, onBack }: { id: number; onBack: () => void }) => {
           return (
             <MaybeTour key={`${h.item_id}-${h.operation_id ?? 0}`} id={view.holding[0] === h ? 'inv.person_holding' : undefined}>
             <View style={styles.card}>
-              <Text style={styles.name}>{h.kind === 'counted' ? `${h.quantity} ${h.item_name}` : itemParts(h.item_name, h.item_code).main}{h.overdue ? '  · OVERDUE' : ''}</Text>
-              {h.kind !== 'counted' && itemParts(h.item_name, h.item_code).sub ? <Text style={styles.code}>{itemParts(h.item_name, h.item_code).sub}</Text> : null}
+              <Text style={styles.name}>{h.kind === 'counted' ? `${h.quantity} ${h.item_name}` : itemParts(h.item_name, h.item_code, h.item_renamed).main}{h.overdue ? '  · OVERDUE' : ''}</Text>
+              {h.kind !== 'counted' && itemParts(h.item_name, h.item_code, h.item_renamed).sub ? <Text style={styles.code}>{itemParts(h.item_name, h.item_code, h.item_renamed).sub}</Text> : null}
               <Text style={styles.meta}>Since {day(h.since)}{h.due_at ? ` · back by ${day(h.due_at)}` : ''}{h.operation_name ? ` · for ${h.operation_name}` : ''}</Text>
               <Text style={[styles.status, { color: st.ok ? '#047857' : '#B45309' }]}>{st.ok ? '✓ ' : '… '}{st.text}</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-                <MaybeTour id={view.holding[0] === h ? 'inv.mark_returned' : undefined}><TouchableOpacity style={styles.btn} onPress={() => setDialog({ kind: 'return', line: h })} accessibilityRole="button" accessibilityLabel={`Mark ${itemSentence(h.item_name, h.item_code)} returned`}><Text style={styles.btnText}>Mark returned</Text></TouchableOpacity></MaybeTour>
-                <MaybeTour id={view.holding[0] === h ? 'inv.mark_lost' : undefined}><TouchableOpacity style={styles.btnOutline} onPress={() => setDialog({ kind: 'lost', line: h })} accessibilityRole="button" accessibilityLabel={`${itemSentence(h.item_name, h.item_code)} is lost`}><Text style={styles.btnOutlineText}>Lost</Text></TouchableOpacity></MaybeTour>
+                <MaybeTour id={view.holding[0] === h ? 'inv.mark_returned' : undefined}><TouchableOpacity style={styles.btn} onPress={() => setDialog({ kind: 'return', line: h })} accessibilityRole="button" accessibilityLabel={`Mark ${itemSentence(h.item_name, h.item_code, h.item_renamed)} returned`}><Text style={styles.btnText}>Mark returned</Text></TouchableOpacity></MaybeTour>
+                <MaybeTour id={view.holding[0] === h ? 'inv.mark_lost' : undefined}><TouchableOpacity style={styles.btnOutline} onPress={() => setDialog({ kind: 'lost', line: h })} accessibilityRole="button" accessibilityLabel={`${itemSentence(h.item_name, h.item_code, h.item_renamed)} is lost`}><Text style={styles.btnOutlineText}>Lost</Text></TouchableOpacity></MaybeTour>
               </View>
             </View>
             </MaybeTour>
@@ -171,7 +171,7 @@ const PersonView = ({ id, onBack }: { id: number; onBack: () => void }) => {
         {view.earlier.length === 0 ? <Text style={styles.box}>Nothing has been returned or lost yet.</Text> : view.earlier.map((e) => (
           <View key={e.move_id} style={styles.card}>
             <Text style={styles.meta}>
-              <Text style={{ fontWeight: '800', color: theme.colors.text }}>{e.quantity > 1 ? `${e.quantity} ${e.item_name}` : itemSentence(e.item_name, e.item_code)}</Text>
+              <Text style={{ fontWeight: '800', color: theme.colors.text }}>{e.quantity > 1 ? `${e.quantity} ${e.item_name}` : itemSentence(e.item_name, e.item_code, e.item_renamed)}</Text>
               {' '}{e.outcome === 'lost' ? 'lost' : 'returned'} · {day(e.at)}{e.condition ? ` · ${e.condition}` : ''}{e.operation_name ? ` · ${e.operation_name}` : ''}{e.note ? ` · “${e.note}”` : ''}
             </Text>
           </View>
@@ -232,7 +232,7 @@ const LineSheet = ({ dialog, view, first, onClose, onDone }: {
       setError(errText(e))
     }
   }
-  const title = dialog.kind === 'all' ? `Take everything back from ${first}` : dialog.kind === 'return' ? `Mark returned: ${itemSentence(dialog.line.item_name, dialog.line.item_code)}` : `Lost: ${itemSentence(dialog.line.item_name, dialog.line.item_code)}`
+  const title = dialog.kind === 'all' ? `Take everything back from ${first}` : dialog.kind === 'return' ? `Mark returned: ${itemSentence(dialog.line.item_name, dialog.line.item_code, dialog.line.item_renamed)}` : `Lost: ${itemSentence(dialog.line.item_name, dialog.line.item_code, dialog.line.item_renamed)}`
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.overlay}>

@@ -54,7 +54,7 @@ const ReportsScreen = () => {
         ) : (
           <View style={{ gap: 6 }}>
             {holders.slice(0, 40).map((h, i) => (
-              <Text key={i} style={styles.line}>• {h.holder_name} has {h.quantity} {itemSentence(h.item_name, h.item_code)}{h.overdue ? '  · OVERDUE' : ''}{h.confirmed ? '' : '  · not confirmed'}</Text>
+              <Text key={i} style={styles.line}>• {h.holder_name} has {h.quantity} {itemSentence(h.item_name, h.item_code, h.item_renamed)}{h.overdue ? '  · OVERDUE' : ''}{h.confirmed ? '' : '  · not confirmed'}</Text>
             ))}
           </View>
         ))}

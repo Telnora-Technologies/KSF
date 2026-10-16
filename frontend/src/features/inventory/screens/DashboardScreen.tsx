@@ -53,7 +53,7 @@ const InventoryDashboard = () => {
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Needs your attention</Text>
             {a.low.map((l) => <Text key={`l${l.item_id}`} style={styles.line}>• {l.name} is low: {l.reason}</Text>)}
-            {a.overdue.map((h, i) => <Text key={`o${i}`} style={styles.line}>• {h.holder_name} has {h.quantity} {itemSentence(h.item_name, h.item_code)} overdue</Text>)}
+            {a.overdue.map((h, i) => <Text key={`o${i}`} style={styles.line}>• {h.holder_name} has {h.quantity} {itemSentence(h.item_name, h.item_code, h.item_renamed)} overdue</Text>)}
             {a.service.map((s) => <Text key={`s${s.item_id}`} style={styles.line}>• {s.name} is {s.reason}</Text>)}
           </View>
         )}

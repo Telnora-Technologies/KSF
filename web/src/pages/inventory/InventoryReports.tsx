@@ -89,7 +89,7 @@ const InventoryReports: React.FC = () => {
             <ul className="divide-y divide-gray-100">
               {holders.map((h, i) => (
                 <li key={i} className="py-2 flex items-center gap-3 text-sm">
-                  <div className="flex-1 min-w-0"><b className="text-gray-900">{h.holder_name}</b> has {h.quantity} {itemSentence(h.item_name, h.item_code)}
+                  <div className="flex-1 min-w-0"><b className="text-gray-900">{h.holder_name}</b> has {h.quantity} {itemSentence(h.item_name, h.item_code, h.item_renamed)}
                     <div className="text-xs text-gray-500">since {new Date(h.since).toLocaleDateString([], { day: 'numeric', month: 'short' })}{h.due_at ? ` · back by ${new Date(h.due_at).toLocaleDateString([], { day: 'numeric', month: 'short' })}` : ''}{h.confirmed ? ' · confirmed' : ' · not confirmed yet'}</div></div>
                   {h.overdue && <span className="text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-red-100 text-red-800">Overdue</span>}
                 </li>

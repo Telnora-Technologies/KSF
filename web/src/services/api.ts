@@ -3695,11 +3695,11 @@ export interface ApiAnalyticsParams { period: 'today' | 'yesterday' | '7d' | '30
 // Inventory (the Guardian): what the force owns and who holds it. No prices or money anywhere.
 export interface ApiInventoryItem {
     id: number; code: string; name: string; category: string; kind: 'counted' | 'tracked'; condition: string;
-    location_name?: string; on_hand: number; out: number; low: boolean; due_service: boolean; min_level: number; serial?: string;
+    location_name?: string; on_hand: number; out: number; low: boolean; due_service: boolean; min_level: number; serial?: string; renamed?: boolean;
 }
-export interface ApiInventoryMove { id: number; item_id: number; item_code: string; item_name: string; kind: string; quantity: number; holder_name?: string; can_undo: boolean }
+export interface ApiInventoryMove { id: number; item_id: number; item_code: string; item_name: string; item_renamed?: boolean; kind: string; quantity: number; holder_name?: string; can_undo: boolean }
 export interface ApiInventoryResult { moves: ApiInventoryMove[]; warnings: string[]; message: string }
-export interface ApiInventoryHolder { item_id: number; item_code: string; item_name: string; holder_type: string; holder_id: number; holder_name: string; quantity: number; since: string; due_at?: string; overdue: boolean; confirmed: boolean }
+export interface ApiInventoryHolder { item_id: number; item_code: string; item_name: string; item_renamed?: boolean; holder_type: string; holder_id: number; holder_name: string; quantity: number; since: string; due_at?: string; overdue: boolean; confirmed: boolean }
 export interface ApiInventoryLow { item_id: number; name: string; on_hand: number; min: number; reason: string }
 export interface ApiInventoryAttention { low: ApiInventoryLow[]; overdue: ApiInventoryHolder[]; service: ApiInventoryLow[]; damaged: ApiInventoryLow[]; requests_waiting: number }
 export interface ApiInventoryRequest { id: number; operation_id: number; operation_name: string; requester_name: string; status: string; note?: string; decision_note?: string; created_at: string; lines: { name: string; quantity: number; available: number }[] }
@@ -3709,10 +3709,10 @@ export interface ApiInventoryChase { issued: number; back: number; out: number; 
 // The Hand-out desk (work from a person). No contact details are ever sent.
 export interface ApiInventoryPerson { id: number; name: string; roles: string[]; holding: number; overdue: number; waiting_confirm: number; inactive?: boolean }
 export interface ApiInventoryPersonHolding {
-    item_id: number; item_code: string; item_name: string; kind: 'counted' | 'tracked'; quantity: number; operation_id?: number; operation_name?: string;
+    item_id: number; item_code: string; item_name: string; item_renamed?: boolean; kind: 'counted' | 'tracked'; quantity: number; operation_id?: number; operation_name?: string;
     since: string; due_at?: string; overdue: boolean; confirmed: boolean; confirmed_at?: string; confirm_method?: string; recorded_by?: string;
 }
-export interface ApiInventoryPersonEarlier { move_id: number; at: string; outcome: 'returned' | 'lost'; item_code: string; item_name: string; quantity: number; condition?: string; note?: string; operation_name?: string }
+export interface ApiInventoryPersonEarlier { move_id: number; at: string; outcome: 'returned' | 'lost'; item_code: string; item_name: string; item_renamed?: boolean; quantity: number; condition?: string; note?: string; operation_name?: string }
 export interface ApiInventoryPersonView {
     id: number; name: string; roles: string[]; inactive?: boolean; holding: ApiInventoryPersonHolding[]; earlier: ApiInventoryPersonEarlier[];
     holding_count: number; overdue_count: number; waiting_confirm: number;

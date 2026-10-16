@@ -65,7 +65,7 @@ const TrafficDashboard: React.FC<TrafficDashboardProps> = ({ isLead }) => {
     { title: 'VIP Vehicles', subtitle: 'Entry & Exit', tour: 'traffic.vip_tile', Icon: Car, color: '#9333EA', onClick: go('vip-vehicles') },
     { title: 'Live Map', subtitle: 'Parking Zones', Icon: Map, color: COLORS.success, onClick: go('parking-zones') },
     { title: 'Incidents', subtitle: 'Report Traffic', tour: 'incident.report_button', Icon: AlertTriangle, color: COLORS.error, onClick: go('incident-report') },
-    { title: 'History', subtitle: 'Traffic Logs', Icon: List, color: COLORS.warning, onClick: go('incident-history') },
+    { title: 'History', subtitle: 'Traffic Logs', tour: 'traffic.history_tile', Icon: List, color: COLORS.warning, onClick: go('incident-history') },
     { title: 'My Team', subtitle: 'Lead duties', tour: 'team.my_team', Icon: Star, color: COLORS.warning, onClick: go('my-leadership') },
     { title: 'Vehicles', subtitle: 'Access & entry logs', Icon: Car, color: '#0EA5E9', onClick: go('vehicles') },
     ...(isLead ? [

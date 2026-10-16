@@ -197,10 +197,10 @@ const PersonPage: React.FC<{ id: number; onBack: () => void }> = ({ id, onBack }
                 <div className="flex items-start gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="font-extrabold text-gray-900">
-                      {h.kind === 'counted' ? `${h.quantity} ${h.item_name}` : itemParts(h.item_name, h.item_code).main}
+                      {h.kind === 'counted' ? `${h.quantity} ${h.item_name}` : itemParts(h.item_name, h.item_code, h.item_renamed).main}
                       {h.overdue && <span className="ml-2 text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-red-100 text-red-800">Overdue</span>}
                     </div>
-                    {h.kind !== 'counted' && itemParts(h.item_name, h.item_code).sub && <div className="text-xs text-gray-500">{itemParts(h.item_name, h.item_code).sub}</div>}
+                    {h.kind !== 'counted' && itemParts(h.item_name, h.item_code, h.item_renamed).sub && <div className="text-xs text-gray-500">{itemParts(h.item_name, h.item_code, h.item_renamed).sub}</div>}
                     <div className="text-sm text-gray-600">
                       Since {day(h.since)}{h.due_at ? ` · back by ${day(h.due_at)}` : ''}{h.operation_name ? ` · for ${h.operation_name}` : ''}
                     </div>
@@ -226,7 +226,7 @@ const PersonPage: React.FC<{ id: number; onBack: () => void }> = ({ id, onBack }
             <div className="text-sm text-gray-600 bg-white rounded-xl border border-gray-200 p-4">Nothing has been returned or lost yet.</div>
           ) : view.earlier.map((e) => (
             <div key={e.move_id} className="bg-white rounded-xl border border-gray-200 p-3 text-sm text-gray-800">
-              <b>{e.quantity > 1 ? `${e.quantity} ${e.item_name}` : itemSentence(e.item_name, e.item_code)}</b>{' '}
+              <b>{e.quantity > 1 ? `${e.quantity} ${e.item_name}` : itemSentence(e.item_name, e.item_code, e.item_renamed)}</b>{' '}
               {e.outcome === 'lost' ? <span className="text-red-700 font-bold">lost</span> : <span className="text-emerald-700 font-bold">returned</span>}
               <span className="text-gray-600"> · {day(e.at)}{e.condition ? ` · ${e.condition}` : ''}{e.operation_name ? ` · ${e.operation_name}` : ''}{e.note ? ` · “${e.note}”` : ''}</span>
             </div>
@@ -290,7 +290,7 @@ const LineDialogView: React.FC<{
     }
   };
 
-  const title = dialog.kind === 'all' ? `Take everything back from ${first}` : dialog.kind === 'return' ? `Mark returned: ${itemSentence(dialog.line.item_name, dialog.line.item_code)}` : `Lost: ${itemSentence(dialog.line.item_name, dialog.line.item_code)}`;
+  const title = dialog.kind === 'all' ? `Take everything back from ${first}` : dialog.kind === 'return' ? `Mark returned: ${itemSentence(dialog.line.item_name, dialog.line.item_code, dialog.line.item_renamed)}` : `Lost: ${itemSentence(dialog.line.item_name, dialog.line.item_code, dialog.line.item_renamed)}`;
   return (
     <div className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
       <div className="w-full max-w-md bg-white rounded-2xl p-5 space-y-3 max-h-[90vh] overflow-y-auto text-gray-900" onClick={(e) => e.stopPropagation()}>

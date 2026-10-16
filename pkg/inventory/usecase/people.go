@@ -179,6 +179,7 @@ type PersonHolding struct {
 	ItemID        uint       `json:"item_id"`
 	ItemCode      string     `json:"item_code"`
 	ItemName      string     `json:"item_name"`
+	ItemRenamed   bool       `json:"item_renamed"`
 	Kind          string     `json:"kind"` // counted or tracked
 	Quantity      int        `json:"quantity"`
 	OperationID   uint       `json:"operation_id,omitempty"`
@@ -200,6 +201,7 @@ type PersonEarlier struct {
 	Outcome       string    `json:"outcome"` // returned or lost
 	ItemCode      string    `json:"item_code"`
 	ItemName      string    `json:"item_name"`
+	ItemRenamed   bool      `json:"item_renamed"`
 	Quantity      int       `json:"quantity"`
 	Condition     string    `json:"condition,omitempty"`
 	Note          string    `json:"note,omitempty"`
@@ -270,7 +272,7 @@ func personHoldings(db *gorm.DB, userID uint) ([]PersonHolding, error) {
 			db.Select("id, kind").First(&it, h.ItemID)
 			kinds[h.ItemID] = it.Kind
 		}
-		out = append(out, PersonHolding{ItemID: h.ItemID, ItemCode: h.ItemCode, ItemName: h.ItemName, Kind: kinds[h.ItemID],
+		out = append(out, PersonHolding{ItemID: h.ItemID, ItemCode: h.ItemCode, ItemName: h.ItemName, ItemRenamed: h.ItemRenamed, Kind: kinds[h.ItemID],
 			Quantity: h.Quantity, OperationID: h.OperationID, OperationName: ops[h.OperationID], Since: h.Since, DueAt: h.DueAt,
 			Overdue: h.Overdue, Confirmed: h.Confirmed, ConfirmedAt: h.ConfirmedAt, ConfirmMethod: h.ConfirmMethod, RecordedBy: h.RecordedBy})
 	}
@@ -342,7 +344,7 @@ func PersonDesk(actor userModel.Users, userID uint) (PersonView, error) {
 		if m.Condition != "" && m.Condition != model.CondGood && m.Kind == model.MoveReturn {
 			cond = strings.ReplaceAll(m.Condition, "_", " ")
 		}
-		v.Earlier = append(v.Earlier, PersonEarlier{MoveID: m.ID, At: m.CreatedAt, Outcome: outcome, ItemCode: it.Code, ItemName: it.Name,
+		v.Earlier = append(v.Earlier, PersonEarlier{MoveID: m.ID, At: m.CreatedAt, Outcome: outcome, ItemCode: it.Code, ItemName: it.Name, ItemRenamed: it.Renamed,
 			Quantity: m.Quantity, Condition: cond, Note: m.Note, OperationName: ops[m.OperationID]})
 	}
 	return v, nil

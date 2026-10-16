@@ -356,6 +356,9 @@ func UpdateItem(actor userModel.Users, id uint, req UpdateItemRequest) (ItemView
 		if clash > 0 {
 			return ItemView{}, fmt.Errorf("There is already an item called %s.", newName)
 		}
+		if newName != oldName {
+			it.Renamed = true
+		}
 		it.Name = newName
 	}
 	if req.Category != nil {
@@ -457,11 +460,12 @@ type IssueRequest struct {
 
 type MoveView struct {
 	model.Move
-	ItemCode   string `json:"item_code"`
-	ItemName   string `json:"item_name"`
-	HolderName string `json:"holder_name,omitempty"`
-	ActorName  string `json:"actor_name,omitempty"`
-	CanUndo    bool   `json:"can_undo"`
+	ItemCode    string `json:"item_code"`
+	ItemName    string `json:"item_name"`
+	ItemRenamed bool   `json:"item_renamed"`
+	HolderName  string `json:"holder_name,omitempty"`
+	ActorName   string `json:"actor_name,omitempty"`
+	CanUndo     bool   `json:"can_undo"`
 }
 
 type IssueResult struct {
@@ -633,7 +637,7 @@ func moveViews(db *gorm.DB, moves []model.Move) []MoveView {
 			db.First(&it, m.ItemID)
 			cache[m.ItemID] = it
 		}
-		v := MoveView{Move: m, ItemCode: it.Code, ItemName: it.Name, HolderName: holderName(db, m.HolderType, m.HolderID)}
+		v := MoveView{Move: m, ItemCode: it.Code, ItemName: it.Name, ItemRenamed: it.Renamed, HolderName: holderName(db, m.HolderType, m.HolderID)}
 		v.CanUndo = m.UndoOf == nil && m.UndoneBy == nil && time.Since(m.CreatedAt) <= model.UndoWindowMinutes*time.Minute
 		out = append(out, v)
 	}
@@ -645,10 +649,16 @@ func moveViews(db *gorm.DB, moves []model.Move) []MoveView {
 // "Radio 3") shows the code alone. A name that is only the first letters of the code ("Radio 1" renamed from
 // "Radio 14") is a different name, so both are shown: "Radio 1 (Radio 14)".
 func itemLabel(it model.Item) string {
-	if it.Name == "" || strings.EqualFold(it.Name, it.Code) || codeStartsWithWholeName(it.Code, it.Name) {
-		return it.Code
+	return labelFor(it.Code, it.Name, it.Renamed)
+}
+
+// labelFor is itemLabel from the plain values. A renamed item always shows its name with the code in brackets (when
+// they differ); the "code starts with the name" shortcut only applies to items nobody renamed.
+func labelFor(code, name string, renamed bool) string {
+	if name == "" || strings.EqualFold(name, code) || (!renamed && codeStartsWithWholeName(code, name)) {
+		return code
 	}
-	return it.Name + " (" + it.Code + ")"
+	return name + " (" + code + ")"
 }
 
 // codeStartsWithWholeName: the code begins with the name and the name ends there (the code goes on with a space or a
@@ -1112,6 +1122,7 @@ type Holder struct {
 	ItemID      uint       `json:"item_id"`
 	ItemCode    string     `json:"item_code"`
 	ItemName    string     `json:"item_name"`
+	ItemRenamed bool       `json:"item_renamed"`
 	HolderType  string     `json:"holder_type"`
 	HolderID    uint       `json:"holder_id"`
 	HolderName  string     `json:"holder_name"`
@@ -1177,7 +1188,7 @@ func holdersWhere(db *gorm.DB, name string, operationID uint, holderType string,
 			db.First(&it, r.ItemID)
 			items[r.ItemID] = it
 		}
-		h := Holder{ItemID: r.ItemID, ItemCode: it.Code, ItemName: it.Name, HolderType: r.HolderType, HolderID: r.HolderID,
+		h := Holder{ItemID: r.ItemID, ItemCode: it.Code, ItemName: it.Name, ItemRenamed: it.Renamed, HolderType: r.HolderType, HolderID: r.HolderID,
 			HolderName: holderName(db, r.HolderType, r.HolderID), Quantity: r.N, OperationID: r.OperationID}
 		var last model.Move
 		db.Where("item_id = ? AND holder_type = ? AND holder_id = ? AND kind = ? AND undone_by IS NULL", r.ItemID, r.HolderType, r.HolderID, model.MoveIssue).Order("id DESC").First(&last)

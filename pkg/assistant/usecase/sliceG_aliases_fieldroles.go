@@ -36,6 +36,7 @@ func init() {
 	tutorAliases["traffic-home"] = []string{"traffic home", "traffic home screen", "my traffic home", "traffic dashboard", "vehicles in", "slots left", "my zone card"}
 	tutorAliases["traffic-reroute"] = []string{"reroute", "re route", "reroute cars", "send cars to other zones", "send cars to another zone", "send cars elsewhere", "where cars can go", "zone is full", "my zone is full", "zone history", "full zone"}
 	tutorAliases["traffic-vip-vehicles"] = []string{"vip vehicles", "vip vehicle", "vip cars", "vip car", "track vip vehicles", "vip entry and exit"}
+	tutorAliases["traffic-incident-history"] = []string{"traffic logs", "traffic reports history", "past traffic incidents", "past traffic reports", "traffic incident history", "traffic history"}
 	tutorAliases["traffic-lead-zones"] = []string{"create a zone", "create zones", "create a parking zone", "assign officers", "assign my officers", "assign officers to zones", "assign my team to zones", "assign team to zones", "assign zone officers"}
 
 	// ---- Gideon

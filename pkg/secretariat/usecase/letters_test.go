@@ -178,3 +178,46 @@ func TestPreviewIsShortAndPaging(t *testing.T) {
 	items, _, _ = MyLetters(w.mia, false, 2, 1)
 	require.LessOrEqual(t, len([]rune(items[0].Preview)), 140)
 }
+
+func TestCircularNotificationOpensTheLetterAndPlainNoticeStaysANotice(t *testing.T) {
+	w := newSecWorld(t)
+	c := sendLetter(t, w, DocIn{Template: "circular", Subject: "Parade", Body: "All hands on parade.", Audience: fmt.Sprintf("user:%d", w.mia.ID)})
+	ns := notesFor(w.db, w.mia.ID)
+	require.Len(t, ns, 1)
+	require.Equal(t, "sec_document", ns[0].ReferenceType, "a circular tap opens the letter")
+	require.NotNil(t, ns[0].ReferenceId)
+	require.Equal(t, c.ID, *ns[0].ReferenceId, "the id is the document id, not the notice id")
+	require.Equal(t, "Notice: Parade", ns[0].Title)
+	require.Contains(t, ns[0].Body, "parade")
+
+	// opening the letter by that id marks it read, and the card counts it once
+	require.Equal(t, 1, Summary(w.mia).LettersUnread)
+	require.Zero(t, Summary(w.mia).UnreadNotices, "a circular is never counted as a plain notice")
+	_, err := GetMyLetter(w.mia, *ns[0].ReferenceId)
+	require.NoError(t, err)
+	require.Zero(t, Summary(w.mia).LettersUnread)
+
+	// a plain notice keeps its own type and the notice id
+	before := len(notesFor(w.db, w.tom.ID))
+	nv, _, err := SendNotice(w.sec, "Water cut", "No water Monday.", fmt.Sprintf("user:%d", w.tom.ID))
+	require.NoError(t, err)
+	tn := notesFor(w.db, w.tom.ID)
+	require.Len(t, tn, before+1)
+	last := tn[len(tn)-1]
+	require.Equal(t, "sec_notice", last.ReferenceType)
+	require.NotNil(t, last.ReferenceId)
+	require.Equal(t, nv.ID, *last.ReferenceId)
+}
+
+func TestConfidentialCircularNotificationIsGenericButOpensTheLetter(t *testing.T) {
+	w := newSecWorld(t)
+	c := sendLetter(t, w, DocIn{Template: "circular", Subject: "Private matter", Body: "Secret text.", Audience: fmt.Sprintf("user:%d", w.mia.ID), Confidence: "restricted"})
+	ns := notesFor(w.db, w.mia.ID)
+	require.Len(t, ns, 1)
+	require.Equal(t, "You have a confidential notice", ns[0].Title)
+	require.Empty(t, ns[0].Body)
+	require.Equal(t, "sec_document", ns[0].ReferenceType)
+	require.NotNil(t, ns[0].ReferenceId)
+	require.Equal(t, c.ID, *ns[0].ReferenceId)
+	require.NotContains(t, ns[0].Title, "Private")
+}

@@ -64,10 +64,13 @@ type Item struct {
 	UpdatedAt time.Time `json:"updated_at"`
 	Code      string    `gorm:"type:varchar(80);uniqueIndex;not null" json:"code"`
 	Name      string    `gorm:"type:varchar(80);index;not null" json:"name"`
-	Category  string    `gorm:"type:varchar(60);index" json:"category"`
-	Kind      string    `gorm:"type:varchar(10);not null" json:"kind"`
-	Serial    string    `gorm:"type:varchar(80)" json:"serial,omitempty"`
-	Condition string    `gorm:"type:varchar(20);not null;default:'good'" json:"condition"`
+	// Renamed: somebody gave this item a new name. Then the name is always shown first with the code beside it, even
+	// when the new name is just the code's own word ("Radio" for "Radio 3").
+	Renamed   bool   `gorm:"default:false;not null" json:"renamed"`
+	Category  string `gorm:"type:varchar(60);index" json:"category"`
+	Kind      string `gorm:"type:varchar(10);not null" json:"kind"`
+	Serial    string `gorm:"type:varchar(80)" json:"serial,omitempty"`
+	Condition string `gorm:"type:varchar(20);not null;default:'good'" json:"condition"`
 	// LocationID: where it is kept when it is in the store.
 	LocationID *uint  `gorm:"index" json:"location_id,omitempty"`
 	Notes      string `gorm:"type:varchar(255)" json:"notes,omitempty"`

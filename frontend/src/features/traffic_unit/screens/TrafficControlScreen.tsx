@@ -79,7 +79,7 @@ const TrafficControlScreen = () => {
                     { icon: "car-sport", iconColor: "#9333EA", title: "VIP Vehicles", subtitle: "Entry & Exit", href: "/(app)/vipVehicles", tourId: "traffic.vip_tile" },
                     { icon: "map", iconColor: theme.colors.success, title: "Live Map", subtitle: "Parking Zones", href: "/(app)/map" },
                     { icon: "warning", iconColor: theme.colors.error, title: "Incidents", subtitle: "Report Traffic", href: "/(app)/reports" },
-                    { icon: "list", iconColor: theme.colors.warning, title: "History", subtitle: "Traffic Logs", href: "/(app)/incidentHistory" },
+                    { icon: "list", iconColor: theme.colors.warning, title: "History", subtitle: "Traffic Logs", href: "/(app)/incidentHistory", tourId: "traffic.history_tile" },
                     { icon: "star", iconColor: theme.colors.warning, title: "My Team", subtitle: "Lead duties", href: "/(app)/myLeadership", tourId: "team.my_team" },
                     // '#0EA5E9' is a distinct cyan accent, close to but not the same as
                     // theme.colors.info ('#3B82F6') — no exact matching token, left as a literal
