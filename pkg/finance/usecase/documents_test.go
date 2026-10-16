@@ -432,6 +432,7 @@ func TestPDFOfAnIssueAndOfAnotherSubject(t *testing.T) {
 	require.Contains(t, s, "One thousand, two hundred and fifty naira, fifty kobo only")
 	require.Contains(t, s, "KOINONIA SPECIAL FORCES")
 	require.Contains(t, s, "A department of Koinonia Global")
+	require.Contains(t, s, "/Subtype /Image", "the KSF badge is printed at the top")
 	require.Contains(t, s, "Mrs Ade")
 	require.Contains(t, s, `Received by \(the Steward\)`)
 	require.Contains(t, s, "Page 1 of 1")

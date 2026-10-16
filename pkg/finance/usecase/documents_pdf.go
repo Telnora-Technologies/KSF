@@ -7,6 +7,7 @@ package usecase
 
 import (
 	"bytes"
+	_ "embed"
 	"fmt"
 	"strings"
 	"time"
@@ -57,6 +58,11 @@ func clipLines(f *fpdf.Fpdf, text string, w float64, maxLines int) string {
 	}
 	return strings.Join(append(parts, last+"..."), " ")
 }
+
+// ksfLogoPNG is the KSF badge printed at the top left of every document (the same picture the apps use).
+//
+//go:embed assets/logoksf.png
+var ksfLogoPNG []byte
 
 type pdfRow struct{ label, value string }
 
@@ -155,7 +161,9 @@ func renderDocumentPDF(v DocView, issuedAt time.Time, hideAccount bool) (out []b
 	}
 	f.SetTextColor(0, 0, 0)
 
-	// Header.
+	// Header. The badge sits at the left; the name stays centred on the page.
+	f.RegisterImageOptionsReader("ksflogo", fpdf.ImageOptions{ImageType: "PNG"}, bytes.NewReader(ksfLogoPNG))
+	f.ImageOptions("ksflogo", margin, 11, 14, 0, false, fpdf.ImageOptions{ImageType: "PNG"}, 0, "")
 	f.SetXY(margin, 12)
 	f.SetFont("Helvetica", "B", 15)
 	f.CellFormat(contenW, 7, "KOINONIA SPECIAL FORCES", "", 1, "C", false, 0, "")
