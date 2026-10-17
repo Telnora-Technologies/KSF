@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search, Plus, Loader2, X, Undo2, Pencil } from 'lucide-react';
-import { apiClient, inventoryApi, chatApi, ApiInventoryItem, ApiInventoryPurchase, ApiChatParticipant } from '../../services/api';
+import { Search, Plus, Loader2, X, Undo2, Pencil, Archive, RotateCcw } from 'lucide-react';
+import { apiClient, inventoryApi, chatApi, ApiInventoryItem, ApiInventoryPurchase, ApiInventoryRetired, ApiChatParticipant } from '../../services/api';
 import { itemParts, itemSentence } from '../../utils/inventoryLabel';
 import { formatKobo } from '../finance/money';
 
@@ -16,10 +16,13 @@ type Dialog =
   | { kind: 'add' }
   | { kind: 'rename'; item: ApiInventoryItem }
   | { kind: 'count'; item: ApiInventoryItem }
+  | { kind: 'delete'; item: ApiInventoryItem }
   | null;
 
 // Short reasons to tap for Fix count.
 const COUNT_REASONS = ['Counted again', 'Entered by mistake', 'Bought more', 'Damaged'];
+// Short reasons to tap for Delete this item.
+const DELETE_REASONS = ['Damaged', 'Worn out', 'Entered by mistake', 'No longer used'];
 const todayWat = () => new Date(Date.now() + 3600000).toISOString().slice(0, 10);
 const prettyDay = (d: string) => {
   const t = new Date(`${d}T12:00:00Z`);
@@ -31,8 +34,13 @@ const InventoryItems: React.FC = () => {
   const [items, setItems] = useState<ApiInventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [note, setNote] = useState<{ text: string; undoId?: number; warn?: string[] } | null>(null);
+  const [note, setNote] = useState<{ text: string; undoId?: number; warn?: string[]; isError?: boolean } | null>(null);
   const [people, setPeople] = useState<ApiChatParticipant[]>([]);
+  // "Deleted items": what was taken off the lists (the server calls it retired), each with a Bring back button.
+  const [showDeleted, setShowDeleted] = useState(false);
+  const [deleted, setDeleted] = useState<ApiInventoryRetired[]>([]);
+  const [deletedLoading, setDeletedLoading] = useState(false);
+  const [restoringId, setRestoringId] = useState<number | null>(null);
 
   const load = useCallback(async (q: string) => {
     setLoading(true);
@@ -62,10 +70,41 @@ const InventoryItems: React.FC = () => {
     return Array.from(m.entries());
   }, [items]);
 
+  const loadDeleted = useCallback(async () => {
+    setDeletedLoading(true);
+    try {
+      const res = await inventoryApi.retired();
+      setDeleted(res.success && Array.isArray(res.data) ? res.data : []);
+    } catch {
+      setDeleted([]);
+    } finally {
+      setDeletedLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (showDeleted) loadDeleted();
+  }, [showDeleted, loadDeleted]);
+
   const done = (res: { message?: string; data?: any }, undoId?: number) => {
     setDialog(null);
     setNote({ text: res.data?.message || res.message || 'Done.', undoId, warn: res.data?.warnings });
     load(search);
+    if (showDeleted) loadDeleted();
+  };
+
+  const bringBack = async (it: ApiInventoryRetired) => {
+    setRestoringId(it.id);
+    try {
+      const r = await inventoryApi.restore(it.id);
+      setNote({ text: r.data?.message || r.message || `${itemSentence(it.name, it.code, it.renamed)} is back on the lists.` });
+      load(search);
+      loadDeleted();
+    } catch (e: any) {
+      setNote({ text: e?.message || 'Could not bring it back.', isError: true });
+    } finally {
+      setRestoringId(null);
+    }
   };
 
   const undo = async () => {
@@ -98,8 +137,15 @@ const InventoryItems: React.FC = () => {
             className="w-full h-12 pl-10 pr-3 rounded-xl border border-gray-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" aria-label="Search items" data-tour="inv.search" />
         </div>
 
+        <div className="flex items-center justify-between gap-3 -mt-2">
+          <button onClick={() => setShowDeleted((v) => !v)} aria-pressed={showDeleted}
+            className="min-h-[44px] px-3 -ml-3 rounded-lg text-sm font-extrabold text-indigo-700 hover:bg-indigo-50 flex items-center gap-2">
+            <Archive className="w-4 h-4" /> {showDeleted ? 'Back to the items' : 'Deleted items'}
+          </button>
+        </div>
+
         {note && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-gray-900 flex items-start gap-3">
+          <div className={`rounded-xl border p-4 text-sm text-gray-900 flex items-start gap-3 ${note.isError ? 'border-amber-300 bg-amber-50' : 'border-emerald-200 bg-emerald-50'}`}>
             <div className="flex-1">
               <div className="font-semibold">{note.text}</div>
               {note.warn?.map((w, i) => <div key={i} className="text-amber-700">Note: {w}</div>)}
@@ -109,7 +155,33 @@ const InventoryItems: React.FC = () => {
           </div>
         )}
 
-        {loading ? (
+        {showDeleted ? (
+          deletedLoading ? (
+            <div className="flex justify-center py-10"><Loader2 className="w-7 h-7 animate-spin text-indigo-600" /></div>
+          ) : deleted.length === 0 ? (
+            <div className="text-center text-sm text-gray-500 py-16 bg-white rounded-lg border border-gray-200">Nothing is deleted.</div>
+          ) : (
+            <div className="space-y-2">
+              <div className="text-xs font-extrabold uppercase tracking-wide text-gray-500">Deleted items</div>
+              {deleted.map((r) => (
+                <div key={r.id} className="bg-white rounded-xl border border-gray-200 p-4 flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-extrabold text-gray-900 break-words">{itemParts(r.name, r.code, r.renamed).main}</div>
+                    {itemParts(r.name, r.code, r.renamed).sub && <div className="text-xs text-gray-500">{itemParts(r.name, r.code, r.renamed).sub}</div>}
+                    <div className="text-sm text-gray-600 break-words">
+                      {r.retired_at ? `Deleted ${prettyDay(r.retired_at.slice(0, 10))}` : 'Deleted'}{r.retired_by ? ` by ${r.retired_by}` : ''}
+                      {r.reason ? ` · ${r.reason}` : ''}{r.hidden > 0 ? ` · ${r.hidden} were in the store` : ''}
+                    </div>
+                  </div>
+                  <button onClick={() => bringBack(r)} disabled={restoringId === r.id}
+                    className="shrink-0 min-h-[44px] px-4 rounded-lg border border-gray-300 text-gray-800 text-sm font-extrabold hover:bg-gray-50 disabled:opacity-60 flex items-center gap-2">
+                    {restoringId === r.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />} Bring back
+                  </button>
+                </div>
+              ))}
+            </div>
+          )
+        ) : loading ? (
           <div className="flex justify-center py-10"><Loader2 className="w-7 h-7 animate-spin text-indigo-600" /></div>
         ) : items.length === 0 ? (
           <div className="text-center text-sm text-gray-500 py-16 bg-white rounded-lg border border-gray-200">
@@ -168,6 +240,8 @@ const ActionDialog: React.FC<{
   const [boughtOn, setBoughtOn] = useState(todayWat());
   const [countVal, setCountVal] = useState('');
   const [reason, setReason] = useState('');
+  const [confirmText, setConfirmText] = useState<string | null>(null); // Delete: the second question when the store still has some
+  const [blocked, setBlocked] = useState<string | null>(null); // Delete: the server's plain "not now" sentence
   const [purchases, setPurchases] = useState<ApiInventoryPurchase[] | null>(null);
   const [showBuys, setShowBuys] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -190,14 +264,34 @@ const ActionDialog: React.FC<{
     return people.filter((p) => words.every((w) => `${p.name} ${p.user_name}`.toLowerCase().includes(w))).slice(0, 6);
   }, [people, personSearch]);
 
-  const single = dialog.kind !== 'add' && dialog.kind !== 'rename' && dialog.kind !== 'count' && dialog.item.kind === 'tracked';
-  const title = dialog.kind === 'add' ? 'Add stock' : dialog.kind === 'rename' ? `Edit ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}` : dialog.kind === 'count' ? `Fix count of ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}` : dialog.kind === 'issue' ? `Issue ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}` : `Take back ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}`;
+  const single = dialog.kind !== 'add' && dialog.kind !== 'rename' && dialog.kind !== 'count' && dialog.kind !== 'delete' && dialog.item.kind === 'tracked';
+  const plain = dialog.kind === 'add' || dialog.kind === 'rename' || dialog.kind === 'count' || dialog.kind === 'delete'; // no quantity / person fields
+  const title = dialog.kind === 'add' ? 'Add stock' : dialog.kind === 'rename' ? `Edit ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}` : dialog.kind === 'count' ? `Fix count of ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}` : dialog.kind === 'delete' ? `Delete ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}?` : dialog.kind === 'issue' ? `Issue ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}` : `Take back ${itemSentence(dialog.item.name, dialog.item.code, dialog.item.renamed)}`;
 
-  const go = async () => {
+  const go = async (confirmStock?: boolean) => {
     setError(null);
+    setBlocked(null);
     setBusy(true);
     try {
-      if (dialog.kind === 'rename') {
+      if (dialog.kind === 'delete') {
+        if (reason.trim().length < 3) throw new Error('Please say why, in a few words.');
+        const it = dialog.item;
+        const label = itemSentence(it.name, it.code, it.renamed);
+        try {
+          await inventoryApi.retire(it.id, reason.trim(), confirmStock);
+        } catch (e: any) {
+          if (e?.status === 409 && e?.data?.needs_confirm) {
+            setConfirmText(it.kind === 'tracked'
+              ? `This removes ${label} from the store lists (it stays in the history). Delete it?`
+              : `This removes ${it.on_hand} ${it.name} from the store lists (they stay in the history). Delete it?`);
+            return;
+          }
+          setConfirmText(null);
+          setBlocked(e?.message || 'Could not delete it now.');
+          return;
+        }
+        onDone({ message: `Deleted ${label}. You can bring it back from Deleted items.` });
+      } else if (dialog.kind === 'rename') {
         const newName = name.trim();
         if (!newName) throw new Error('Please type the new name.');
         const res = await apiClient.request<{ success: boolean; message?: string }>(`/inventory/items/${dialog.item.id}`, { method: 'PATCH', body: JSON.stringify({ name: newName }) });
@@ -270,6 +364,10 @@ const ActionDialog: React.FC<{
             ) : (
               <p className="text-sm text-gray-600">This is one single piece with a code, so it is either in the store or not. Use Take back when it returns, or tell the Assistant if it is lost or written off.</p>
             )}
+            <div className="border-t border-gray-100 pt-3 mt-1 space-y-1">
+              <button onClick={() => onSwitch({ kind: 'delete', item: dialog.item })} className="w-full min-h-[44px] rounded-lg border border-red-300 text-sm font-extrabold text-red-700 hover:bg-red-50 flex items-center justify-center gap-2"><Archive className="w-4 h-4" /> Delete this item</button>
+              <p className="text-xs text-gray-500">It disappears from the lists. Nothing is erased: the history stays, and you can bring it back.</p>
+            </div>
             <button onClick={() => (showBuys ? setShowBuys(false) : loadPurchases(dialog.item.id))} className="w-full h-11 rounded-lg border border-gray-300 text-sm font-extrabold text-gray-800 hover:bg-gray-50">{showBuys ? 'Hide recent purchases' : 'Recent purchases'}</button>
             {showBuys && (purchases === null ? (
               <div className="flex justify-center py-2"><Loader2 className="w-4 h-4 animate-spin text-indigo-600" /></div>
@@ -303,9 +401,33 @@ const ActionDialog: React.FC<{
           </>
         )}
 
-        {dialog.kind !== 'rename' && dialog.kind !== 'count' && !single && <input className={field} type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} aria-label="Quantity" placeholder="How many?" />}
+        {dialog.kind === 'delete' && (
+          <>
+            <input className={field} placeholder="Why? (a few words)" value={reason} onChange={(e) => { setReason(e.target.value); setBlocked(null); }} maxLength={240} aria-label="Reason" autoFocus disabled={confirmText !== null} />
+            {confirmText === null && (
+              <div className="flex flex-wrap gap-2">
+                {DELETE_REASONS.map((r) => (
+                  <button key={r} onClick={() => { setReason(r); setBlocked(null); }} className={`h-9 px-3 rounded-full border text-xs font-bold ${reason === r ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-200'}`}>{r}</button>
+                ))}
+              </div>
+            )}
+            <p className="text-sm text-gray-600">It disappears from the lists. Nothing is erased: the history stays, and you can bring it back.</p>
+            {blocked && <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm font-semibold text-amber-900">{blocked}</div>}
+            {confirmText !== null && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 space-y-3">
+                <div className="text-sm font-semibold text-amber-900">{confirmText}</div>
+                <div className="flex gap-2">
+                  <button onClick={() => go(true)} disabled={busy} className="flex-1 min-h-[44px] rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-extrabold disabled:opacity-60 flex items-center justify-center gap-2">{busy && <Loader2 className="w-4 h-4 animate-spin" />} Yes, delete</button>
+                  <button onClick={onClose} disabled={busy} className="flex-1 min-h-[44px] rounded-lg border border-gray-300 text-gray-800 text-sm font-extrabold hover:bg-gray-50">Cancel</button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
 
-        {dialog.kind !== 'add' && dialog.kind !== 'rename' && dialog.kind !== 'count' && (
+        {!plain && !single && <input className={field} type="number" min={1} value={qty} onChange={(e) => setQty(e.target.value)} aria-label="Quantity" placeholder="How many?" />}
+
+        {!plain && (
           <>
             <input className={field} placeholder="Search a person by name" value={personSearch} onChange={(e) => setPersonSearch(e.target.value)} aria-label="Search people" />
             <div className="space-y-1">
@@ -325,9 +447,9 @@ const ActionDialog: React.FC<{
         )}
 
         {error && <div className="text-sm font-semibold text-red-600">{error}</div>}
-        <button data-tour={dialog.kind === 'add' ? 'inv.add_confirm' : dialog.kind === 'rename' ? 'inv.rename_save' : dialog.kind === 'count' ? 'inv.count_save' : dialog.kind === 'issue' ? 'inv.issue_confirm' : 'inv.return_confirm'} onClick={go} disabled={busy} className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60 flex items-center justify-center gap-2">
-          {busy && <Loader2 className="w-4 h-4 animate-spin" />} {dialog.kind === 'add' ? 'Add' : dialog.kind === 'rename' ? 'Save' : dialog.kind === 'count' ? 'Save count' : dialog.kind === 'issue' ? 'Issue it' : 'Take it back'}
-        </button>
+        {!(dialog.kind === 'delete' && confirmText !== null) && <button data-tour={dialog.kind === 'add' ? 'inv.add_confirm' : dialog.kind === 'rename' ? 'inv.rename_save' : dialog.kind === 'count' ? 'inv.count_save' : dialog.kind === 'issue' ? 'inv.issue_confirm' : 'inv.return_confirm'} onClick={() => go()} disabled={busy} className="w-full h-12 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold disabled:opacity-60 flex items-center justify-center gap-2">
+          {busy && <Loader2 className="w-4 h-4 animate-spin" />} {dialog.kind === 'add' ? 'Add' : dialog.kind === 'rename' ? 'Save' : dialog.kind === 'count' ? 'Save count' : dialog.kind === 'delete' ? 'Delete it' : dialog.kind === 'issue' ? 'Issue it' : 'Take it back'}
+        </button>}
       </div>
     </div>
   );

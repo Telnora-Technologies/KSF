@@ -82,14 +82,15 @@ var inventoryGuides = []guideTopic{
 	{Topic: model.Topic{
 		ID: "inv-retire", Title: "How do I delete an item I no longer use?", Category: catInventory, Audience: forInventory,
 		Keywords: []string{"delete item", "delete an item", "remove item", "remove an item", "retire", "retire item", "hide item", "no longer use", "bring back item", "restore item", "retired items", "delete radio"},
-		Intro:    "Nothing is ever erased from the records, so “delete” hides the item (it is retired). Its history stays for good, and you can bring it back.",
+		Intro:    "Nothing is ever erased from the records, so “delete” takes the item off the lists. Its history stays for good, and you can bring it back.",
 		Steps: []string{
 			"Tell the Assistant: “delete radio 001” or “delete the vests”. You can add why: “because they are worn out”. It asks if you did not say.",
 			"If the store still has some, it asks once more: “This hides 40 Vest from the store (they stay in the history). Retire it?”. Then it shows a summary: “This takes it off the lists. Nothing is erased; the history stays.” Tap Yes.",
-			"It will not retire an item while someone still holds some of it (it tells you who, so you can take it back or record it lost), or while it is in an equipment request that is waiting.",
-			"To see what is retired, say “show retired items”. To bring one back, say “bring back radio 001”. It returns with the number it had when it was hidden.",
+			"It will not delete an item while someone still holds some of it (it tells you who, so you can take it back or record it lost), or while it is in an equipment request that is waiting.",
+			"On the website you can also open the pencil (Edit) on the item and press Delete this item. Deleted items, near the search box, lists them with a Bring back button.",
+			"To see what is deleted, say “show retired items”. To bring one back, say “bring back radio 001”. It returns with the number it had when it was hidden.",
 		},
-		Tip: "Only the Guardian and the Admin can do this. Retiring is not a mistake you can Undo with the 10 minute button: say “bring back” instead.",
+		Tip: "Only the Guardian and the Admin can do this. Deleting is not a mistake you can Undo with the 10 minute button: say “bring back” instead.",
 	}},
 	{Topic: model.Topic{
 		ID: "inv-undo", Title: "I made a mistake. How do I undo it?", Category: catInventory, Audience: forInventory,

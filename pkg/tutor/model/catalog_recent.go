@@ -105,7 +105,7 @@ func init() {
 				{ID: "count-save", Kind: KindUnderstand, Target: "inv.count_save", Screen: "inv-items",
 					Text: "Type the real number and why, for example “Counted again”, then tap the green “Save count”. Nothing is erased, and Undo works for 10 minutes. Do not tap it now."},
 				{ID: "sentence", Kind: KindLook, Target: "nav.assistant",
-					Text: "The Assistant can do it too: “update vests to 20”. To hide an item you no longer use, say “delete radio 001”. It is only hidden, the history stays, and “bring back radio 001” undoes it."},
+					Text: "The Assistant can do it too: “update vests to 20”. To delete an item you no longer use, say “delete radio 001” or use Delete this item in the website Edit sheet. Nothing is erased; “bring back radio 001” undoes it."},
 			},
 			Quiz: []Question{
 				{Text: "You rename an item. What stays the same?", Choices: []string{"Its code, count and history", "Nothing", "Only its count"}, Correct: 0,

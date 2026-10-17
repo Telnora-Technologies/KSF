@@ -1407,7 +1407,10 @@ class ApiClient {
         const message = errorJson?.message || errorJson?.error || errorText || `API Error: ${response.status} ${response.statusText}`;
         // The hat this tab sends is no longer one of the person's roles: check the roles again (once, never in a loop).
         noticeRoleChanged(response.status, errorJson?.message);
-        throw new Error(message);
+        const httpError: Error & { status?: number; data?: any } = new Error(message);
+        httpError.status = response.status;
+        httpError.data = errorJson?.data;
+        throw httpError;
       }
       
       const text = await response.text();
@@ -3118,6 +3121,17 @@ class ApiClient {
   async inventoryPurchases(id: number): Promise<{ success: boolean; data: ApiInventoryPurchase[] }> {
       return this.request(`/inventory/items/${id}/purchases`);
   }
+  // Retire ("delete"): hides an item, the history stays. HTTP 409 with data.needs_confirm means the store still has some:
+  // ask the person once more, then call again with confirmStock true.
+  async inventoryRetire(id: number, reason: string, confirmStock?: boolean): Promise<{ success: boolean; message?: string; data: { message: string; hidden: number } }> {
+      return this.request(`/inventory/items/${id}/retire`, { method: 'POST', body: JSON.stringify({ reason, confirm_stock: confirmStock ? true : undefined }) });
+  }
+  async inventoryRestore(id: number): Promise<{ success: boolean; message?: string; data: { message: string; hidden: number } }> {
+      return this.request(`/inventory/items/${id}/restore`, { method: 'POST' });
+  }
+  async inventoryRetired(): Promise<{ success: boolean; data: ApiInventoryRetired[] }> {
+      return this.request('/inventory/items/retired');
+  }
   async inventoryHolders(name?: string, operationId?: number): Promise<{ success: boolean; data: ApiInventoryHolder[] }> {
       return this.request(`/inventory/holders${this.invQs({ name, operation_id: operationId })}`);
   }
@@ -3724,6 +3738,7 @@ export interface ApiInventoryItem {
     id: number; code: string; name: string; category: string; kind: 'counted' | 'tracked'; condition: string;
     location_name?: string; on_hand: number; out: number; low: boolean; due_service: boolean; min_level: number; serial?: string; renamed?: boolean;
 }
+export interface ApiInventoryRetired extends ApiInventoryItem { hidden: number; reason: string; retired_at: string; retired_by: string }
 export interface ApiInventoryMove { id: number; item_id: number; item_code: string; item_name: string; item_renamed?: boolean; kind: string; quantity: number; holder_name?: string; can_undo: boolean }
 export interface ApiInventoryPurchase { id: number; move_id: number; bought_on: string; quantity: number; unit_price_kobo?: number; total_kobo?: number; supplier?: string; invoice?: string; added_by: string }
 export interface ApiInventoryResult { moves: ApiInventoryMove[]; warnings: string[]; message: string }
@@ -3762,6 +3777,9 @@ export const inventoryApi = {
     undo: (id: number) => apiClient.inventoryUndo(id),
     setCount: (id: number, count: number, reason: string) => apiClient.inventorySetCount(id, count, reason),
     purchases: (id: number) => apiClient.inventoryPurchases(id),
+    retire: (id: number, reason: string, confirmStock?: boolean) => apiClient.inventoryRetire(id, reason, confirmStock),
+    restore: (id: number) => apiClient.inventoryRestore(id),
+    retired: () => apiClient.inventoryRetired(),
     holders: (name?: string, operationId?: number) => apiClient.inventoryHolders(name, operationId),
     attention: () => apiClient.inventoryAttention(),
     requests: (status?: string) => apiClient.inventoryRequests(status),
